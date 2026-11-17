@@ -1,0 +1,7 @@
+sha256:d109140b8f17fc54f4fca998beb8124f4949404ec52e339eebd2250854a18b5a
+wrote ~/protoemu-flow/bi-hardcaml-synth/hc-syn/src/config.json: 3 banks at {0: (4.32, 3.78), 1: (1302.72, 3.78), 2: (653.28, 3.78)}
+ M info.yaml
+?? src/wirelingo_hc.v
+2026-11-17T16:11:17Z
+2026-11-17T16:12:26Z
+rc=0

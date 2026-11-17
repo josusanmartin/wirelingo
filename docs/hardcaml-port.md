@@ -1,8 +1,28 @@
-# The Hardcaml and OCaml port
+# Wirelingo in Hardcaml
 
-`ocaml/` is a second implementation of Wirelingo: the RTL in Hardcaml, and the
-assembler, cycle model and main host tools in OCaml. The chip stays the Verilog in
-`src/`, which this work does not edit.
+Wirelingo is described in Hardcaml: `ocaml/rtl/` describes the whole chip,
+and its generated Verilog is proven equivalent to the Verilog the chip is built
+from, `src/`. `ocaml/` also holds the assembler, cycle model and main host tools
+in OCaml.
+
+**What is built, and why.** The chip is hardened from `src/`'s Verilog, the
+copy that carries the release receipts (STA, gate level, precheck, netlist
+equivalence; [release.md](release.md)). The Hardcaml description is not a
+second chip: at the shipping commit `2c97c15` its generated Verilog
+(`wirelingo_hc.v`, sha256 `4f40aacf9b50895b7e7d11088a79a9c74df9ab4fd0073fbf73b35e722d87b4c2`)
+is formally equivalent to `src/`, so what is established for `src/` at RTL
+level holds for it. But it does not synthesize to the same netlist, so building
+the chip from it would be a new chip with its own harden and receipts
+([below](#through-the-release-flows-synthesis-2026-11-17)). So the design is
+presented in Hardcaml, ahead of `src/`, the hand-written Verilog it is proven
+equal to: the hardened, receipted copy. This work does not edit it.
+
+| Check (2026-11-17, at `2c97c15`) | Result | Level |
+|---|---|---|
+| Generated Verilog against `src/`, 3 cores | `EQUIVALENT`: 10763 of 10763 points, ABC `&cec` equivalent, 2349 of 2349 flops and 1618 of 1618 latches, clock gates and SRAMs matched, 10 of 10 planted bugs caught | Formal |
+| The same through the release flow's synthesis | a different netlist: 31343 cells against `src/`'s 30948 (+1.3 %), the same 2346 flops, 1536 latches, 79 clock gates and 3 SRAMs | Synthesis only |
+
+Records: [evidence/hardcaml-synth-20261117/](../evidence/hardcaml-synth-20261117/README.md).
 
 **Version.** The port is of the v0.3 RTL and ISA (docs/isa.md §8) on the 8x4 branch:
 the 3-core package (the third core with its own bank, CRC widths to 32 bits with
@@ -33,6 +53,10 @@ before the retime. For today's RTL the record is the formal equivalence only: th
 independent verifier's rerun of `ocaml/formal/equiv_port.sh -j 4 --mutants`, EQUIVALENT at
 3 cores (10763 of 10763 points, 10 of 10 planted bugs caught) and at 2 (7978 of 7978, 10
 of 10), in [evidence/hardcaml-equiv-20261112/](../evidence/hardcaml-equiv-20261112/README.md).
+Builder BI reran the 3-core proof on 2026-11-17 at the shipping commit `2c97c15`
+(`src/*.sv` and `ocaml/rtl/` unchanged since the retime) with the same result,
+on generated Verilog of sha256 `4f40aacf…`
+([evidence/hardcaml-synth-20261117/](../evidence/hardcaml-synth-20261117/README.md)).
 The other gates below (cocotb on the generated Verilog, assembler, cycle model, host
 tools) have not been rerun on the retimed RTL.
 
@@ -46,7 +70,8 @@ tools) have not been rerun on the retimed RTL.
   checkout of the same tree, `1ea4cc79…`; see the evidence folder's README.)
 
 The generated Verilog is the same at all of them: it has sha256 `26af0b599ca74cd2…`
-(tapeout) and `3c95ce7b28834149…` (fallback). The run's `summary.txt` and `rc.txt`, and the
+(tapeout) and `3c95ce7b28834149…` (fallback). Those are of the port before the CRC
+retime; the retimed port's tapeout Verilog is `4f40aacf…` (above). The run's `summary.txt` and `rc.txt`, and the
 reruns' output, are in
 [evidence/ocaml-parity-20261111/](../evidence/ocaml-parity-20261111/README.md). The step
 logs stay on runner1, in the branch's work directory.
@@ -207,8 +232,39 @@ Limits of the claim:
   the same unknown content, being the same cells. Delays, glitches and metastability are out
   of scope, as in [equivalence.md](equivalence.md).
 * No netlist is involved. [equivalence.md](equivalence.md)'s netlist run is for the 6x4 fo6
-  netlist against the v0.2 `src/`; this page cites no 8x4 netlist. The port was not
-  hardened and has no netlist of its own.
+  netlist against the v0.2 `src/`; the 3-core release netlist's equivalence with `src/` is
+  in [physical.md](physical.md#the-3-core-release-candidate-2026-11-15). The port was not
+  hardened. It was synthesized once, for comparison only (next section).
+
+### Through the release flow's synthesis (2026-11-17)
+
+The question was whether the chip could be built from the Hardcaml Verilog with
+no change to the chip: if the release flow synthesized it to the release
+netlist, the build source could switch and every receipt would still hold. It
+does not. Builder BI ran LibreLane `--to Yosys.Synthesis` (synthesis only) on
+two copies of the shipping commit `2c97c15`, in the release image
+(`ghcr.io/librelane/librelane:3.1.0.dev3`, digest `sha256:d109140b…`), with
+the release preset's config generation: one unchanged, one with `info.yaml`'s
+`source_files` swapped to `wirelingo_hc.v` and `pe_cg.sv`.
+
+| | `src/` | Hardcaml |
+|---|---|---|
+| synthesis netlist sha256 | `268dd8b4313c5bf2a1f73f43f97bf0531f10b450ac99687c4855159cc98dcf0c` | `bb1569ac95c706c7697109d5452085f501a9b446c27eb0a8d86228dd0e4bef8d` |
+| cells | 30948 | 31343 (+395, +1.3 %) |
+| flops, latches, clock gates, SRAMs | 2346, 1536, 79, 3 | 2346, 1536, 79, 3 |
+
+The `src/` netlist is byte-identical to the release run's own step-06 synthesis
+output (rehashed on runner1), so the comparison is against the netlist the chip
+went on to be built from. The Hardcaml one differs in structure and in names:
+instance and net names differ, the extra cells are spread across modules rather
+than in one, and, in BI's reading, they come from Hardcaml's fixed Verilog forms
+(mux chains, explicit barrel shifts), which ABC maps differently. The release
+flow's late-clock step picks flops by net name, and those names are absent from
+the Hardcaml netlist. BI found no small generator change that would close the
+gap. So the chip is built from `src/`, and this page never says otherwise:
+building from the Hardcaml Verilog would be a new chip, to be hardened, timed
+and receipted from the start. Records, with the evidence level of each figure:
+[evidence/hardcaml-synth-20261117/](../evidence/hardcaml-synth-20261117/README.md).
 
 ## Stage 2: assembler
 

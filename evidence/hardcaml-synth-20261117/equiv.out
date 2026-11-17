@@ -1,0 +1,32 @@
+[equiv 17:14:55] module ports: 11 modules, differing: []
+[equiv 17:14:55] gold elaborated
+[equiv 17:14:56] gate elaborated
+port_cut: flops gold 2349 gate 2349 matched 2349; instances gold 1618 gate 1618 matched 1618
+[equiv 17:15:08] ABC: equivalent
+[equiv 17:15:08] simple ...
+[equiv 17:17:27] simple done in 139.3 s
+[equiv 17:17:27] equiv_simple: 10763/10763 proven, 0 unproven
+[equiv 17:17:36]   mutant wrong-gate: abc not equivalent, state check clean
+[equiv 17:17:45]   mutant swapped-mux-legs: abc not equivalent, state check clean
+[equiv 17:17:53]   mutant falling-edge: abc not equivalent, state check failed
+[equiv 17:18:01]   mutant reset-to-set: abc not equivalent, state check failed
+[equiv 17:18:12]   mutant swapped-clock-gate-enables: abc not equivalent, state check clean
+[equiv 17:18:21]   mutant sram-address-swapped: abc not equivalent, state check clean
+[equiv 17:18:22]   mutant dropped-register: abc not run: flops unmatched, state check failed
+[equiv 17:18:35]   mutant reset-value: abc equivalent, state check failed
+[equiv 17:18:44]   mutant ticks-count-down: abc not equivalent, state check clean
+[equiv 17:18:52]   mutant table-word-dropped: abc not equivalent, state check clean
+
+==== port equivalence: tt_um_josusanmartin_protoemu, build tapeout 
+generated Verilog   4f40aacf9b50895b7e7d11088a79a9c74df9ab4fd0073fbf73b35e722d87b4c2
+checker             Yosys 0.69+158 (git sha1 a1a0ad7d4-dirty, Release, Clang /usr/bin/clang++ 21.1.8)
+module ports        11 modules: all equal
+state elements      flops gold 2349 / gate 2349: matched 2349
+                    instances (latches, clock gates, SRAMs) 1618/1618 by name
+compared points     {'port': 24, 'D': 2349, 'C': 2349, 'R': 2349, 'I:icg': 158, 'I:latch': 3072, 'I:sram': 462} (total 10763)
+ABC &cec            equivalent (src/ x values free)
+equiv_simple        10763/10763 proven, unproven: []
+mutants             wrong-gate:caught, swapped-mux-legs:caught, falling-edge:caught, reset-to-set:caught, swapped-clock-gate-enables:caught, sram-address-swapped:caught, dropped-register:caught, reset-value:caught, ticks-count-down:caught, table-word-dropped:caught
+time                238.4 s
+VERDICT             EQUIVALENT
+

@@ -1,0 +1,21 @@
+diff --git a/info.yaml b/info.yaml
+index c3b81df..1bdb9da 100644
+--- a/info.yaml
++++ b/info.yaml
+@@ -17,15 +17,8 @@ project:
+   # Source files must be in ./src and you must list each source file separately, one per line.
+   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+   source_files:
+-    - "project.v"
+-    - "pe_chip.sv"
+-    - "pe_core.sv"
+-    - "pe_fifo.sv"
+-    - "pe_fifos.sv"
++    - "wirelingo_hc.v"
+     - "pe_cg.sv"
+-    - "pe_imem.sv"
+-    - "pe_hostport.sv"
+-    - "pe_line.sv"
+ 
+ # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+ # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
