@@ -9,7 +9,7 @@ device on the Kria's own USB port").
     python3 fpga/kv260/host/usb_demo.py --model             # cycle model, anywhere
 
 With a separate Linux PC as the USB host (the cable to the PC, plus a GND wire;
-docs: fpga/kv260/README.md, "USB into a separate PC"):
+docs/kv260-3core-bench.md, "USB with a separate Linux PC as the host"):
 
     sudo python3 fpga/kv260/host/usb_demo.py --speed low --external-host [--timeout 20]
     sudo python3 fpga/kv260/host/usb_demo.py --firmware ep1 --speed full --external-host --ep1-walk 3
@@ -26,11 +26,14 @@ usb_enum; --ep1-walk S then steps ui[4:0] through EP1_WALK from the PS GPIO,
 S seconds each (no host-port access), while the PC runs `usb_pc.py ep1 --expect`.
 --detach (a run of its own, the app still loaded): the PMOD pin that carries
 uio1 is the pulled-up line at either speed; it is driven low (SE0) and core 0
-stopped, as --stop does at the end of a run.
+stopped, as --stop does at the end of a run. That pin stays enabled (driven
+low) after --detach exits: turn every pin off (`bench_parts.py off`, then
+pmod_state.py showing 00000000) before touching the wiring.
 
-Wiring (three connections, no GND, no VBUS): D+ through 27 ohm to J2
-silkscreen 1, D- through 27 ohm to silkscreen 3, 1.5 kohm from D- to 3.3 V
-(low speed). In the scripts' Digilent numbering those are J2-1 and J2-2, i.e.
+Wiring (three connections, no GND, no VBUS; with a separate PC, a GND wire too):
+D+ through 30-33 ohm to J2 silkscreen 1, D- through 30-33 ohm to silkscreen 3
+(full speed's driver window is 28-44 ohm: 27 ohm alone is below it), 1.5 kohm
+from D- to 3.3 V (low speed). In the scripts' Digilent numbering those are J2-1 and J2-2, i.e.
 pmod[0] and pmod[1] if the header's columns run the way kv260.xdc assumes, or
 pmod[3] and pmod[2] if they run the other way (the jumper loopback could not
 tell): `detect` finds out from which pin carries the pull-up.

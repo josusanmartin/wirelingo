@@ -90,9 +90,17 @@ copied (`usb_pc.py` and `usb_stress.py` use only Python's standard library):
 full- or low-speed device behind a high-speed hub goes through its transaction
 translator, as on the Kria's own port; a root port with no hub between is the more
 informative case for the SET_CONFIGURATION question (docs/usb-enumeration.md).
-Low speed first, then full speed (the 1.5 kohm moves to D+, then
-`--speed full`). Some `error -71` lines while the app loads or before the core
-starts are the pull-up attaching a silent device, not failures.
+Low speed first, then full speed: the 1.5 kohm moves to D+, then `--speed full`.
+Before moving it, turn every PMOD pin off, since `--detach` leaves the pulled-up
+line's pin enabled and driven low:
+
+    ssh "$WL_KRIA" sudo python3 protoemu3c48/fpga/kv260/host/bench_parts.py off      # works on any of our apps
+    ssh "$WL_KRIA" sudo python3 protoemu3c48/fpga/kv260/host/pmod_state.py          # PMOD0/1 = 00000000
+
+With the pins off, the pulled-up line floats high through the 1.5 kohm, so the PC
+may see a device attach that never answers (`error -71`, `unable to enumerate`)
+until the next run: expected, not a failure. Some `error -71` lines while the app
+loads or before the core starts are the same pull-up attaching a silent device.
 
 **Endpoint 1** (`firmware/usb_enum_ep1.pasm`, v0.3 only: an interrupt IN endpoint
 of 2 bytes, `[0]` = P16..P23, so ui[4:0] in bits 4..0, `[1]` = V0..V7):
