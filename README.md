@@ -37,8 +37,9 @@ written in firmware only, with no RTL change: DMX512, LIN, NEC and RC-5
 infrared, I2S, Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI,
 a quadrature encoder, HDMI-CEC, ISO 7816-3 T=0 and SMBus with PEC: 21
 programs, checked by sigrok's decoders where one exists. Their 16 tests pass in
-RTL simulation and on that chip's signed-off gate-level netlist, and all three
-rounds ran on the v0.2 RTL in FPGA fabric
+RTL simulation and on that chip's signed-off gate-level netlist, all three
+rounds ran on the v0.2 RTL in FPGA fabric, and CI still runs the 16 tests on
+today's 3-core RTL
 ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md)). A fresh agent
 later added HD44780 and an ATA PIO subset the same way
 ([docs/blind-test.md](docs/blind-test.md)).
@@ -98,8 +99,8 @@ model, flow or 2-core RTL tests); CI killed all 367 at the shipping commit
 The release build is three cores, ISA v0.3, at a 48 MHz project clock. A
 clean harden of the shipping commit `2c97c15` passed the release check on
 2026-11-16: signoff, STA at every corner, gate level with and without SDF
-delays, Tiny Tapeout's precheck, and netlist equivalence. GitHub's own GDS
-workflow rebuilds it and checks the result against the release hashes
+delays, Tiny Tapeout's precheck, and netlist equivalence. The repository's
+GDS workflow rebuilds it on GitHub and checks the result against the release hashes
 (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of this
 is silicon: nothing through the real pads has been measured
 ([docs/release.md](docs/release.md), [records](evidence/8x4-release-20261116/README.md)).
