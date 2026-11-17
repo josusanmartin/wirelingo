@@ -215,11 +215,12 @@ SET_CONFIG_1 = "0009010000000000"           # a SETUP as DeviceSoftware.requests
 
 
 def configured(sw):
-    """The device software's view: SET_CONFIGURATION 1 answered since the latest bus
-    reset (DeviceSoftware.bus_reset sets the address back to 0)."""
+    """The device software's view: the latest SET_CONFIGURATION is SET_CONFIGURATION 1,
+    with no SET_ADDRESS after it (a re-enumeration). A later SET_CONFIGURATION 0 (or
+    any other value) de-configures."""
     reqs = sw.requests
     for r in reversed(reqs):
-        if r.startswith("000901"):
+        if r.startswith("0009"):        # the latest SET_CONFIGURATION, whatever its value
             return r == SET_CONFIG_1
         if r.startswith("0005"):        # a SET_ADDRESS after the last SET_CONFIGURATION: re-enumerating
             return False

@@ -256,3 +256,20 @@ def test_ep1_walk_needs_ep1_and_detach_runs_alone():
                       (["--detach", "--stop"], "--detach is a run of its own")):
         r = subprocess.run([sys.executable, str(HOST / "usb_demo.py"), *argv], capture_output=True, text=True)
         assert r.returncode == 2 and why in r.stderr, r.stderr
+
+
+# ---------------------------------------------------------------- usb_fs_data_demo --serve's configured state
+
+@pytest.mark.parametrize("requests,want", [
+    ([], False),
+    (["0005050000000000", "0009010000000000"], True),
+    (["0005050000000000", "0009010000000000", "4010000000000800", "c011000000000800"], True),
+    (["0005050000000000", "0009010000000000", "0009000000000000"], False),       # SET_CONFIGURATION 0 later
+    (["0005050000000000", "0009010000000000", "0009020000000000"], False),       # an unknown configuration
+    (["0009000000000000", "0009010000000000"], True),
+    (["0009010000000000", "0005070000000000"], False),                           # re-enumerating
+    (["0009010000000100"], False),                                               # wIndex not 0: not the same request
+])
+def test_serve_configured_follows_the_latest_set_configuration(requests, want):
+    """Verifier 112 finding 5: a later SET_CONFIGURATION 0 or 2 de-configures."""
+    assert usb_fs_data_demo.configured(types.SimpleNamespace(requests=requests)) is want

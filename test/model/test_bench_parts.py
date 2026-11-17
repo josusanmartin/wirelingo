@@ -301,3 +301,57 @@ def test_list_and_show_touch_nothing(capsys, tmp_path):
     assert bp.main(["show", "eeprom"]) == 0
     out = capsys.readouterr().out
     assert "flash" in out and "PINS THIS STEP ENABLES: silkscreen 2 (pmod[4]), silkscreen 4 (pmod[5])" in out
+
+
+# ---------------------------------------------------------------- verifier 112 finding 7 (M24, M09)
+
+class RecordingMem:
+    """pe_spim's window, recorded: every write, and VERSION for the constructor."""
+    writes = []
+
+    def __init__(self):
+        pass
+
+    def rd(self, off):
+        import pe_spim
+        return pe_spim.VERSION_VALUE if off == pe_spim.VERSION else 0
+
+    def wr(self, off, v):
+        RecordingMem.writes.append((off, v))
+
+
+def test_off_really_writes_both_pmod_registers_zero(monkeypatch, capsys):
+    """M24: `off` (the recovery after a SIGKILL) goes through the real Spim.pmod({}):
+    PMOD0 and PMOD1 written 0, which kv260_top reads as every pad's OE off."""
+    import pe_spim
+    RecordingMem.writes = []
+    monkeypatch.setattr(pe_spim, "SpimMem", RecordingMem)
+    br.turn_off(guard=lambda: "protoemu3c48")
+    assert RecordingMem.writes == [(pe_spim.PMOD0, 0), (pe_spim.PMOD1, 0)]
+    assert "every PMOD pin is off" in capsys.readouterr().out
+
+
+def test_off_with_no_app_writes_nothing_and_says_so(monkeypatch):
+    import pe_spim
+    RecordingMem.writes = []
+    monkeypatch.setattr(pe_spim, "SpimMem", RecordingMem)
+    with pytest.raises(br.Refused, match="NOTHING WAS WRITTEN"):
+        br.turn_off(guard=lambda: (_ for _ in ()).throw(br.Refused("no app")))
+    assert RecordingMem.writes == []
+
+
+@pytest.mark.parametrize("script", ["bench_parts.py", "bench_eth.py"])
+def test_hw_day_refuses_while_a_bench_script_runs(tmp_path, script):
+    """M09: the exclusion from hw_day's side (the bench side's is tested above)."""
+    import time
+    import hw_day
+    proc = tmp_path / "proc"
+    (proc / "4242").mkdir(parents=True)
+    (proc / "4242" / "cmdline").write_bytes(b"python3\0protoemu3c/fpga/kv260/host/" + script.encode() + b"\0run\0x\0")
+    assert hw_day.other_board_scripts(str(proc)) == [f"4242: {script}"]
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"recover": time.time()}))
+    with pytest.raises(hw_day.Refused, match=f"other board scripts are running: \\['4242: {script}'\\]"):
+        hw_day.run_step(hw_day.BY_NAME["preflight"], str(state), make_rig=lambda: pytest.fail("mapped"),
+                        read=lambda _: pytest.fail("asked"), out=lambda *_: None,
+                        listapps_fn=lambda: pytest.fail("listapps"), proc=str(proc), lock=str(tmp_path / "lock"))
