@@ -201,6 +201,19 @@ def test_the_guard_refuses_before_anything_maps(tmp_path, guard, why):
                     lock=str(tmp_path / "l"), proc=str(tmp_path))
 
 
+@pytest.mark.parametrize("app", ["protoemu3c12ma", "protoemu", "protoemu40", "protoemu48"])
+def test_only_the_4_ma_3_core_apps_run_the_parts(tmp_path, app):
+    """The mirror of test_bench_eth's test_only_the_12_ma_app_runs_them: the 10BASE-T
+    app (12 mA PMOD pins) is refused for every parts step, before anything maps."""
+    for name, step in STEP.items():
+        assert step.apps == ("protoemu3c", "protoemu3c48"), name
+        with pytest.raises(br.Refused, match=f"step {name} needs protoemu3c or protoemu3c48, and {app} is active"):
+            br.run_step(step, bp, make_rig=lambda: pytest.fail("mapped"), guard=lambda: app,
+                        confirm=step.typed(), out=lambda *_: None, state_path=str(tmp_path / "s"),
+                        lock=str(tmp_path / "l"), model=True)
+    assert br.Step("x", "y").apps == ()                      # a step that names no app runs on none
+
+
 def test_the_real_guard_off_the_board_refuses_before_any_map(tmp_path, monkeypatch):
     monkeypatch.setattr(fabric_guard, "listapps", lambda: "not the table")
     with pytest.raises(br.Refused, match="No tool may run"):

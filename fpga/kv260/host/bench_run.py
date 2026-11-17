@@ -7,9 +7,10 @@ caught: `off`).
 
 What every run enforces (test/model/test_bench_parts.py checks it):
 
-* fabric_guard first: the active app must be one the step names (3-core apps:
-  protoemu3c, protoemu3c12ma, protoemu3c48) before anything maps the fabric, and
-  the fabric's clk_div must be that app's (fabric_guard.APP_BUILD).
+* fabric_guard first: the active app must be one the step names (Step.apps, no
+  default: the parts steps name protoemu3c and protoemu3c48, the Ethernet steps
+  protoemu3c12ma only) before anything maps the fabric, and the fabric's clk_div
+  must be that app's (fabric_guard.APP_BUILD).
 * One process: its own lock (/var/tmp/bench3c.lock), and a refusal while any
   other board script runs (hw_day.OTHER_BOARD_SCRIPTS, hw_day.py, the bench
   scripts, board_smoke.py's tools), its own process and its parents aside.
@@ -44,7 +45,6 @@ STATE = "/var/tmp/bench3c_state.json"
 LOCK = "/var/tmp/bench3c.lock"
 MAX_AGE_S = 12 * 3600
 EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
-APPS_3C = ("protoemu3c", "protoemu3c12ma", "protoemu3c48")
 BENCH_SCRIPTS = ("hw_day.py", "bench_parts.py", "bench_eth.py", "pmod_test.py", "board_smoke.py")
 
 # TT pin numbers in pe_spim.Spim.pmod(): 0-7 uio, 8-14 uo0-6, 16-20 ui0-4
@@ -58,7 +58,7 @@ SILK = hw_day.SILK
 class Step:
     name: str
     title: str
-    apps: tuple = APPS_3C             # fabric_guard names this step's board action accepts
+    apps: tuple = ()                  # fabric_guard names this step's board action accepts; none: refused
     pins: dict = field(default_factory=dict)   # pmod index -> set of TT pins it may enable
     action: str = ""                  # act_<action> in the script's module
     needs: tuple = ()                 # steps that must have PASSed within MAX_AGE_S

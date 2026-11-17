@@ -34,6 +34,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bench_run  # noqa: E402  (sets up the import paths)
 from bench_run import Step  # noqa: E402
+
+# The 4 mA apps only: a wiring slip on the parts breadboard (/CS or SCK on a rail, a
+# part's output on a pin the chip drives) costs several times the current at 12 mA,
+# so protoemu3c12ma (the 10BASE-T app) is refused here.
+APPS = ("protoemu3c", "protoemu3c48")
 from pe import asm, host, sim  # noqa: E402
 from pe.parts import crc8_maxim  # noqa: E402
 
@@ -373,7 +378,7 @@ POWER = (("100 nF", "from the part's VCC to its GND, at the part"),
          ("3.3 V and GND", "from J2 silkscreen 11/12 (3.3 V) and 9/10 (GND): measure 9 = GND with the meter first"))
 STEPS = [
     Step("flash", "SPI NOR flash: JEDEC ID, SFDP, erase, program, read", pins={p: {t} for p, t in FLASH_PADS.items()},
-         action="flash",
+         action="flash", apps=APPS,
          checks=("Winbond W25Q32JV / W25Q64JV (or ...FV): 2.7-3.6 V. Never a W25Q..FW (1.8 V)",
                  "A module: no regulator, no level shifter; /WP and /HOLD pulled to VCC"),
          wires=(("J2 silkscreen 1 (uio2 SCK)", "flash pin 6 CLK"), ("J2 silkscreen 3 (uio3 MOSI)", "flash pin 5 DI/IO0"),
@@ -384,7 +389,7 @@ STEPS = [
          ok="JEDEC EF 40 16/17/18, SFDP header, 3 sectors: 512 of 512 0xFF after erase, 256 of 256 equal, next page 0xFF",
          fail="FF FF FF: MISO, /CS or power. 00 00 00: MISO held low. WEL not set: /WP low"),
     Step("eeprom", "I2C EEPROM: ACK at 0x50, page writes, ACK polling, reads", pins={p: {t} for p, t in EEPROM_PADS.items()},
-         action="eeprom",
+         action="eeprom", apps=APPS,
          checks=("Microchip 24LC256 / 24AA256 (DIP-8, 2.5-5.5 V), or an AT24C256 module powered at 3.3 V",
                  "A module: its pull-ups go to its own VCC pin (3.3 V here), never to an on-board 5 V"),
          wires=(("J2 silkscreen 2 (uio0 SDA)", "24LC256 pin 5 SDA, and 4.7 kohm from it to 3.3 V"),
@@ -394,7 +399,7 @@ STEPS = [
          ok="ACK at 0x50, NACK at 0x51; 3 pages: 67 of 67 ACKed, 64 of 64 and 3 of 3 read back equal; no flagged reply",
          fail="no ACK at 0x50: A0-A2, SDA/SCL swapped, pull-ups. Bit 8 replies: SCL held low. Bit 9: SDA stuck low"),
     Step("onewire", "DS18B20: presence, ROM, conversions with CRC-8", pins={p: {t} for p, t in ONEWIRE_PADS.items()},
-         action="onewire",
+         action="onewire", apps=APPS,
          checks=("Maxim DS18B20 (TO-92, 3.0-5.5 V), externally powered (VDD wired), not parasitic",
                  "Or the 3-pin module that carries the 4.7 kohm"),
          wires=(("J2 silkscreen 6 (uio6 DQ)", "DS18B20 middle pin DQ, and 4.7 kohm from it to 3.3 V"),

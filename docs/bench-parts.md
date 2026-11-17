@@ -16,8 +16,10 @@ against the real parts.
 ## Rules the runner keeps
 
 * The active app is checked by `fabric_guard` before anything maps the fabric:
-  `protoemu3c`, `protoemu3c12ma` or `protoemu3c48`, with the fabric's clk_div
-  the app's. The firmware dividers follow the app's clock.
+  `protoemu3c` or `protoemu3c48` (the 4 mA apps), with the fabric's clk_div the
+  app's. The firmware dividers follow the app's clock. `protoemu3c12ma` (12 mA,
+  the 10BASE-T app) is refused: a wiring slip on this breadboard costs several
+  times the current at 12 mA.
 * No PMOD pin is enabled before the step's phrase (`wired flash`, `wired eeprom`,
   `wired onewire`): typed at the prompt, or passed with `--confirm` by the
   orchestrator only after the author has said the bench matches `show`.
@@ -59,8 +61,8 @@ part's datasheet.
 
 ## Commands
 
-The orchestrator, after the three-command load of `protoemu3c` (or
-`protoemu3c12ma`; `protoemu3c48` works too, at 48 MHz), one command at a time:
+The orchestrator, after the three-command load of `protoemu3c` (`protoemu3c48`
+works too, at 48 MHz; `protoemu3c12ma` is refused), one command at a time:
 
 ```
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/pmod_state.py
