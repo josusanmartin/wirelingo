@@ -234,7 +234,10 @@ needs a 50 MHz app, `usb_replay_demo.py` a 48 MHz one.
 RTL revision `1ea5cb7` (the CRC retime included), clean; one Vivado job at a time.
 Timing met in all three, 0 critical warnings in `vivado.log`. The PMOD pins' DRIVE
 read back from each routed checkpoint (`get_property DRIVE` on the 8 `pmod[*]`
-ports): 4, 4 and 12 mA, SLOW, LVCMOS33, as each `build_info.json` records.
+ports, with [reports/drive_readback.tcl](../fpga/kv260/reports/drive_readback.tcl);
+each build's output is its report directory's `drive_readback.txt`; the first
+readback's output was not kept, so it was rerun on the same checkpoints, no rebuild):
+4, 4 and 12 mA, SLOW, LVCMOS33, as each `build_info.json` records.
 
 | App | Built from | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
 |---|---|---|---|---|---|---|---|
