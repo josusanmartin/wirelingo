@@ -11,8 +11,9 @@ with `--out-dir DIR` (default fpga/kv260/out). Phases, in order; any refusal
 stops everything after it:
 
 check    (always, local) DIR/build_info.json is the build --app holds
-         (fabric_guard.APP_BUILD: 3 cores, clk_div 24 for protoemu3c) and comes
-         from this checkout's RTL, not dirty.
+         (fabric_guard.APP_BUILD: 3 cores, clk_div 24 for protoemu3c; clk_div 25
+         for protoemu3c48; APP_DRIVE: 12 mA PMOD pins for protoemu3c12ma) and
+         comes from this checkout's RTL, not dirty.
 board    (always, read-only, before anything reaches the board) `uptime`,
          then `pgrep -af 'xmutil|fpga/kv260/host/'`: nothing of ours running
          (one process at a time).
@@ -28,9 +29,9 @@ load     read-only first: `sudo xmutil listapps` printing its table (the app
          docs/hardware-day.md step 0.
 smoke    on the board, one at a time from ~/<app>, each to its end before the
          next: pmod_state.py (every PMOD pin disabled), bringup_kria.py (the
-         core count from the app), spim_test.py, v2_demo.py call la spi i2c,
-         pmod_state.py again. A test passes on status 0 and its ALL PASS line;
-         the first failure stops the run. None of them enables a PMOD pin or
+         core count and nominal clock from the app), spim_test.py, v2_demo.py
+         call la spi i2c, pmod_state.py again. A test passes on status 0 and
+         its ALL PASS line; the first failure stops the run. None of them enables a PMOD pin or
          touches eth0; nothing here reboots or power-cycles anything.
 
 Exit status: 0 all passed, 1 a test failed, 2 refused (nothing after it ran).
@@ -123,8 +124,10 @@ class Smoke:
         info = self.checkout_info()
         rec = pathlib.Path(a.out_dir) / "build_info.json"
         if not rec.is_file():
-            raise Refused(f"{rec} is missing: build it first (OUT_DIR={a.out_dir} fpga/kv260/build.sh "
-                          f"--cores {fabric_guard.APP_BUILD.get(a.app, ('?',))[0]})")
+            cores, clk_div = fabric_guard.APP_BUILD.get(a.app, ("?", "?"))
+            drive = fabric_guard.APP_DRIVE.get(a.app)
+            raise Refused(f"{rec} is missing: build it first ({f'PMOD_DRIVE={drive} ' if drive else ''}"
+                          f"OUT_DIR={a.out_dir} fpga/kv260/build.sh --cores {cores} {clk_div})")
         built = json.loads(rec.read_text())
         try:
             for line in app_build.check(a.app, info, built):

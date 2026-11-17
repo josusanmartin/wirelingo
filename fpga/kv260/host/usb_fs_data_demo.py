@@ -4,10 +4,11 @@ chip's RTL, pe.usbfsdata's device software on the SPI port, and a Linux process
 as the USB client. The client writes random data with vendor control transfers
 through the kernel, reads it back and compares.
 
-Run as root on the Kria with the 48 MHz app (protoemu48) loaded and the
+Run as root on the Kria with a 48 MHz app (protoemu3c48, or protoemu48 for the
+2-core chip) loaded and the
 full-speed wiring of fpga/kv260/README.md:
 
-    sudo python3 protoemu48/fpga/kv260/host/usb_fs_data_demo.py [--sizes 8,64,1024] [--rounds 20]
+    sudo python3 protoemu3c48/fpga/kv260/host/usb_fs_data_demo.py [--sizes 8,64,1024] [--rounds 20]
 
 Unlike usb_demo.py the chip is not autonomous here: Python answers every request
 over the SPI port, so the throughput measures this loop, not the chip. Exit
@@ -470,8 +471,9 @@ def main():
         lab.mode(Lab.GPIO)
         if ident["clk_div"] != 25:
             sys.exit("FAIL: this needs the 48 MHz build. Load it one command at a time, reading what each prints:\n"
-                     "  sudo xmutil unloadapp\n  sudo xmutil loadapp protoemu48\n  sudo xmutil listapps\n"
-                     "and run nothing unless the table shows protoemu48 as its one active row")
+                     "  sudo xmutil unloadapp\n  sudo xmutil loadapp protoemu3c48\n  sudo xmutil listapps\n"
+                     "and run nothing unless the table shows protoemu3c48 as its one active row (protoemu48: the "
+                 "2-core chip)")
         board = Board()
         board.reset()
         spim = Spim()

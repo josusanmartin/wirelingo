@@ -46,13 +46,21 @@ import pathlib
 import re
 import subprocess
 
-KNOWN = ("protoemu", "protoemu40", "protoemu48", "protoemu3c")   # our apps, by exact name
+KNOWN = ("protoemu", "protoemu40", "protoemu48", "protoemu3c", "protoemu3c48", "protoemu3c12ma")   # our apps, by exact name
 APP_FOR_MHZ = {50: "protoemu", 40: "protoemu40", 48: "protoemu48"}   # install.sh's names for build.sh's 2-core clocks
 # What each app holds: (cores, build.sh's clk_div). install.sh refuses a bitstream that
 # doesn't match its app, and bringup_kria.py refuses a chip ID with another core count.
-# protoemu3c is the 8x4 package's 3-core build (v0.3, ID 0x50453303) at 50 MHz; the
-# 2-core apps hold a v0.2 bitstream (0x50450002) or a v0.3 2-core one (0x50452203).
-APP_BUILD = {"protoemu": (2, 24), "protoemu40": (2, 30), "protoemu48": (2, 25), "protoemu3c": (3, 24)}
+# protoemu3c is the 8x4 package's 3-core build (v0.3, ID 0x50453303) at 50 MHz,
+# protoemu3c48 the same chip at 48 MHz (USB), protoemu3c12ma the 50 MHz one with 12 mA
+# PMOD pins (10BASE-T TX); the 2-core apps hold a v0.2 bitstream (0x50450002) or a
+# v0.3 2-core one (0x50452203).
+APP_BUILD = {"protoemu": (2, 24), "protoemu40": (2, 30), "protoemu48": (2, 25), "protoemu3c": (3, 24),
+             "protoemu3c48": (3, 25), "protoemu3c12ma": (3, 24)}
+# PMOD pin drive in mA (build.sh's PMOD_DRIVE, recorded in build_info.json as pmod_drive);
+# an app not named here holds kv260.xdc's default. The bitstream can't report it, so
+# install.sh (app_build.py) is where it is checked; the app's name is what the board knows.
+PMOD_DRIVE_DEFAULT = 4
+APP_DRIVE = {"protoemu3c12ma": 12}
 HEADER = ["Accelerator", "Accel_type", "Base", "Pid", "Base_type", "#slots(RPU+PL+AIE)", "slot->handle"]
 SLOTS = re.compile(r"\(\d+\+\d+\+\d+\)")
 ACTIVE = re.compile(r"\d+->\d+,")
@@ -168,16 +176,24 @@ def check(read=None, state=None, firmware=None, firmware_dir=None):
 _checked = None
 
 
+def apps_at(mhz, cores=None):
+    """Our apps whose protoemu clock is `mhz` (1200 / clk_div), in KNOWN's order;
+    cores: only those with that core count."""
+    return tuple(a for a in KNOWN if APP_BUILD[a][1] * mhz == 1200 and cores in (None, APP_BUILD[a][0]))
+
+
 def require_app(expect=None, **kw):
     """Every opener's first line. Once per process: a script doesn't load apps.
-    expect: the one app this run is for (a clock, a pin map); any other active app,
-    ours or not, refuses, on the first call and on every later one."""
+    expect: the app this run is for (a clock, a pin map), or a tuple of them (any one
+    will do, e.g. apps_at(48)); any other active app, ours or not, refuses, on the
+    first call and on every later one."""
     global _checked
-    if expect is not None and expect not in KNOWN:
+    want = (expect,) if isinstance(expect, str) else tuple(expect or ())
+    if expect is not None and (not want or any(e not in KNOWN for e in want)):
         raise NoActiveApp(f"{expect!r} is not one of our apps {list(KNOWN)}. {STOP}")
     if _checked is None:
         _checked = check(**kw)
-    if expect is not None and _checked != expect:
-        raise NoActiveApp(f"the active app is {_checked!r}, and this run needs {expect!r}. "
-                          f"{SEQUENCE.replace('protoemu', expect)}. {STOP}")
+    if expect is not None and _checked not in want:
+        raise NoActiveApp(f"the active app is {_checked!r}, and this run needs {' or '.join(map(repr, want))}. "
+                          f"{SEQUENCE.replace('protoemu', want[0])}. {STOP}")
     return _checked

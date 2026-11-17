@@ -4,12 +4,15 @@
 #   WL_KRIA=ubuntu@kria.example fpga/kv260/install.sh   # after build.sh
 #   APP=protoemu48 fpga/kv260/install.sh   # a second app (e.g. the 48 MHz build), the first one kept
 #   APP=protoemu3c LOAD=0 fpga/kv260/install.sh   # the 3-core build (build.sh --cores 3), not loaded
+#   APP=protoemu3c48 LOAD=0 OUT_DIR=out3c48 fpga/kv260/install.sh      # build.sh --cores 3 25 (48 MHz, USB)
+#   APP=protoemu3c12ma LOAD=0 OUT_DIR=out3c12 fpga/kv260/install.sh    # PMOD_DRIVE=12 build.sh --cores 3 24
 #
 # WL_KRIA is the board's ssh address (a LAN IP or a tailnet name); the older
 # name KRIA is still read when WL_KRIA is unset. With neither, it stops.
 # OUT_DIR is build.sh's output (default fpga/kv260/out). The bitstream must be
-# the build APP holds (host/fabric_guard.py APP_BUILD: core count and clk_div,
-# from OUT_DIR/build_info.json), or it stops before copying anything.
+# the build APP holds (host/fabric_guard.py APP_BUILD: core count and clk_div;
+# APP_DRIVE: the PMOD drive; from OUT_DIR/build_info.json), or it stops before
+# copying anything.
 # On the Kria: /lib/firmware/xilinx/$APP/{$APP.bit.bin,$APP.dtbo,shell.json}
 # (dtbo compiled there from protoemu.dtsi, firmware-name = $APP.bit.bin),
 # `xmutil unloadapp`, then `xmutil loadapp $APP`, then `xmutil listapps` (LOAD=0 skips it), and

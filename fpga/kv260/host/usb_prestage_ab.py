@@ -4,8 +4,8 @@ backlog item F): single attaches of usb_fs_data_demo alternating between two
 checkouts, A without the pre-stage (the baseline, e.g. improve-2026-11 at
 fe3c7ab) and B with it (this branch: usb_fs_dev answers SET_CONFIGURATION's
 status IN itself), counting the attaches that stall at SET_CONFIGURATION in
-each. For the orchestrator; run as root on the Kria with protoemu48 the one
-active app, each checkout copied whole (tools, firmware, fpga/kv260/host):
+each. For the orchestrator; run as root on the Kria with a 48 MHz app
+(protoemu48 or protoemu3c48) the one active app, each checkout copied whole (tools, firmware, fpga/kv260/host):
 
     sudo python3 B/fpga/kv260/host/usb_prestage_ab.py --a A --b B [--pairs 300] [--out DIR]
 
@@ -142,7 +142,7 @@ def main(argv=None):
             sys.exit("run as root (sudo): the demo maps the fabric and the capture writes /sys/kernel/tracing")
         import fabric_guard
         try:
-            fabric_guard.require_app("protoemu48")
+            fabric_guard.require_app(fabric_guard.apps_at(48))
         except fabric_guard.NoActiveApp as e:
             sys.exit(f"STOP: {e}")
     trees = {"A": a.a.resolve(), "B": a.b.resolve()}
@@ -161,7 +161,7 @@ def main(argv=None):
         print(s, flush=True)
         lines.append(s)
 
-    say(f"[run] {'cycle model' if a.model else 'KV260, protoemu48'}; {a.pairs} attaches per arm, order ABBA; "
+    say(f"[run] {'cycle model' if a.model else 'KV260, a 48 MHz app'}; {a.pairs} attaches per arm, order ABBA; "
         f"logs in {out}")
     for k in "AB":
         words, pre, sums = idents[k]

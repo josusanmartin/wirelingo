@@ -40,7 +40,16 @@ for sub in ("tools", "tools/micropython"):
 from pe import asm, host, i2c_controller, i2cdev, la, sim  # noqa: E402
 
 FW = ROOT / "firmware"
-ALT_RATIO = 26.125 / 24          # protoemu ticks per alternate-clock cycle (same 1200 MHz VCO)
+ALT_DIV = 26.125                 # kv260_top.v: the alternate clock is 1200 MHz / ALT_DIV (45.93 MHz)
+
+
+def alt_ratio(f_clk):
+    """protoemu ticks per alternate-clock cycle: ALT_DIV / CLK_DIV, both from the 1200 MHz
+    VCO. CLK_DIV is the build's (24 at 50 MHz, 25 at 48), the nearest to the measured clock."""
+    return ALT_DIV / round(1200e6 / f_clk)
+
+
+ALT_RATIO = alt_ratio(50e6)      # the 50 MHz builds' (26.125 / 24)
 FIFO = lambda c: sim.core_reg(c, sim.C_FIFO)
 STATUS = lambda c: sim.core_reg(c, sim.C_STATUS)
 
@@ -143,7 +152,7 @@ def la_run_hw(hw, sched, alt):
     time.sleep(0.001)
     words = [w for w in pe.read(FIFO(0), 8, fixed=True) if w]
     lab.pg_start()
-    t_end = time.monotonic() + hw.timeout + sched[-1][0] / hw.f_clk * (ALT_RATIO if alt else 1)
+    t_end = time.monotonic() + hw.timeout + sched[-1][0] / hw.f_clk * (alt_ratio(hw.f_clk) if alt else 1)
     reads, empty = 0, 0
     while True:
         check(time.monotonic() < t_end, "pattern generator still busy")
@@ -180,15 +189,16 @@ def la_model_records(sched, start=1000):
     return words
 
 
-def la_analyse(sched, words, alt=False, log=print):
-    """Timestamps vs the driven edges. Returns a summary dict."""
+def la_analyse(sched, words, alt=False, log=print, ratio=ALT_RATIO):
+    """Timestamps vs the driven edges. Returns a summary dict. ratio: alt_ratio() of the
+    build's clock (alt runs)."""
     cap = la.decode_records(words, MASK)
     res = {"records": len(words), "exact": cap.exact, "gaps": len(cap.gaps), "idles": len(cap.idles),
            "pulses": len(cap.pulses)}
     driven, state = [], 0
     for t, v, sec in sched:
         if (v ^ state) & MASK:
-            driven.append((t * (ALT_RATIO if alt else 1), v & MASK, sec))
+            driven.append((t * (ratio if alt else 1), v & MASK, sec))
         state = v
     got = cap.edges[1:]
     if alt:
@@ -263,7 +273,7 @@ def demo_la(hw, save=None, sched=None, run_async=True):
         return out
     sched_a = la_async_schedule()
     words_a, info_a = la_run_hw(hw, sched_a, alt=True)
-    res_a = la_analyse(sched_a, words_a, alt=True)
+    res_a = la_analyse(sched_a, words_a, alt=True, ratio=alt_ratio(hw.f_clk))
     out["async"] = {"sched": sched_a, "words": words_a, "result": res_a}
     print(f"  async histogram (capture - ideal, ticks above the minimum: count): {res_a['hist']}")
     check(res_a["exact"] and res_a["spread"] < 1.05, "async timestamps spread over more than a tick")

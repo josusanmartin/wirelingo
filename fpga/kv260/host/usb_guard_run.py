@@ -3,7 +3,8 @@
 of usb_fs_data_demo (the SET_CONFIGURATION stall), then zero-length vendor
 writes, then zero-length reads (10, then 200), with the firmware and software
 identified by sha256 and word count first. For the orchestrator; run as root on
-the Kria from a checkout of this branch, with protoemu48 the one active app:
+the Kria from a checkout of this branch, with a 48 MHz app (protoemu48, or protoemu3c48 for
+the 3-core chip) the one active app:
 
     sudo python3 fpga/kv260/host/usb_guard_run.py [--attaches 200] [--writes 1000] [--reads 10,200] [--out DIR]
 
@@ -12,7 +13,7 @@ place of the board and Linux; no tracing):
 
     python3 fpga/kv260/host/usb_guard_run.py --model --attaches 3 --writes 20 --reads 2,5
 
-On the board it refuses unless fabric_guard finds protoemu48 active (it maps
+On the board it refuses unless fabric_guard finds a 48 MHz app active (it maps
 nothing itself), and like the orchestrator's hunt.sh it records xHCI trace
 events and usbmon (bus 1) per attach, keeping the trace, usbmon text, kernel
 log and demo log of every attach that fails. One process at a time: it runs
@@ -255,7 +256,7 @@ def main(argv=None):
         sys.path.insert(0, str(HERE))
         import fabric_guard
         try:
-            fabric_guard.require_app("protoemu48")
+            fabric_guard.require_app(fabric_guard.apps_at(48))
         except fabric_guard.NoActiveApp as e:
             sys.exit(f"STOP: {e}")
     out = a.out or pathlib.Path.home() / "usbguard" / time.strftime("run-%Y%m%dT%H%M%SZ", time.gmtime())
@@ -269,7 +270,7 @@ def main(argv=None):
     tracer = None
     stopper = Stopper()
     extra = ["--model-no-device"] if a.model_no_device else []
-    say(f"[run] {'cycle model' if a.model else 'KV260, protoemu48'}; logs in {out}")
+    say(f"[run] {'cycle model' if a.model else 'KV260, a 48 MHz app'}; logs in {out}")
     if not identity(say):
         sys.exit("STOP: firmware/usb_fs_dev.pasm has no got_in guard: this is not the usb-guard checkout")
     fake_run = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=(a.trace_root / "journal.txt").read_text()

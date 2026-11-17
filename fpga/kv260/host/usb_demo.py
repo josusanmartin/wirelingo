@@ -3,7 +3,8 @@
 USB-A port, through PMOD J2 (wiring and safety: fpga/kv260/README.md, "USB
 device on the Kria's own USB port").
 
-    sudo python3 fpga/kv260/host/usb_demo.py                # on the Kria, protoemu48 app loaded
+    sudo python3 fpga/kv260/host/usb_demo.py                # on the Kria, a 48 MHz app loaded
+                                                            # (protoemu3c48, or protoemu48: 2 cores)
     sudo python3 fpga/kv260/host/usb_demo.py --dry-run      # no PMOD pin is touched
     python3 fpga/kv260/host/usb_demo.py --model             # cycle model, anywhere
 
@@ -341,8 +342,9 @@ def main():
     if ident["clk_div"] != 25:
         sys.exit(f"FAIL: this bitstream runs protoemu at 1200/{ident['clk_div']} MHz; USB needs the 48 MHz "
                  "build (clk_div 25). Load it one command at a time, reading what each prints:\n"
-                 "  sudo xmutil unloadapp\n  sudo xmutil loadapp protoemu48\n  sudo xmutil listapps\n"
-                 "and run nothing unless the table shows protoemu48 as its one active row")
+                 "  sudo xmutil unloadapp\n  sudo xmutil loadapp protoemu3c48\n  sudo xmutil listapps\n"
+                 "and run nothing unless the table shows protoemu3c48 as its one active row (protoemu48: the "
+                 "2-core chip)")
     board = Board()
     board.reset()
     f = board.clk_hz()

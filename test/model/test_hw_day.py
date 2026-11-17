@@ -484,8 +484,10 @@ def test_a_refusal_for_another_app_gives_the_load_one_step_at_a_time(run):
 
 def test_hw_day_knows_the_guards_apps():
     import fabric_guard
-    # hw_day's steps are for the 2-core apps; the guard also knows protoemu3c (board_smoke.py's)
-    assert tuple(hw_day.APPS) + ("protoemu3c",) == fabric_guard.KNOWN
+    # hw_day's steps are for the 2-core apps (the Pi runbook); the guard also knows the 3-core
+    # apps (board_smoke.py's, usb_demo.py's, bench_parts.py's and bench_eth.py's)
+    assert tuple(hw_day.APPS) + ("protoemu3c", "protoemu3c48", "protoemu3c12ma") == fabric_guard.KNOWN
+    assert all(fabric_guard.APP_BUILD[a][0] == 2 for a in hw_day.APPS)
     assert hw_day.APPS == {a: fabric_guard.APP_BUILD[a][1] for a in hw_day.APPS}
 
 

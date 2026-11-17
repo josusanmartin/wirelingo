@@ -277,7 +277,10 @@ INFO = {"rtl_rev": "a" * 40, "head": "b" * 40, "dirty": False}
 @pytest.mark.parametrize("app,built", [("protoemu3c", dict(INFO, cores=3, clk_div=24)),
                                        ("protoemu", dict(INFO, cores=2, clk_div=24)),
                                        ("protoemu48", dict(INFO, cores=2, clk_div=25)),
-                                       ("protoemu", dict(INFO))])          # a record from before 2026-11-10
+                                       ("protoemu", dict(INFO)),          # a record from before 2026-11-10
+                                       ("protoemu3c", dict(INFO, cores=3, clk_div=24, pmod_drive=4)),
+                                       ("protoemu3c48", dict(INFO, cores=3, clk_div=25, pmod_drive=4)),
+                                       ("protoemu3c12ma", dict(INFO, cores=3, clk_div=24, pmod_drive=12))])
 def test_a_build_installs_as_its_app(app, built):
     lines = app_build.check(app, INFO, built)
     assert not any("WARNING" in ln for ln in lines)
@@ -288,6 +291,12 @@ def test_a_build_installs_as_its_app(app, built):
     ("protoemu", dict(INFO, cores=3, clk_div=24), "holds a 2-core"),
     ("protoemu48", dict(INFO, cores=2, clk_div=24), "clk_div 25"),
     ("protoemu3c", dict(INFO), "doesn't say how many cores"),
+    ("protoemu3c48", dict(INFO, cores=3, clk_div=24, pmod_drive=4), "clk_div 25"),
+    ("protoemu3c48", dict(INFO, cores=2, clk_div=25, pmod_drive=4), "holds a 3-core"),
+    ("protoemu3c12ma", dict(INFO, cores=3, clk_div=24, pmod_drive=4), "holds a 12 mA PMOD build; this one is 4 mA"),
+    ("protoemu3c12ma", dict(INFO, cores=3, clk_div=24), "doesn't record the drive"),
+    ("protoemu3c", dict(INFO, cores=3, clk_div=24, pmod_drive=12), "holds a 4 mA PMOD build; this one is 12 mA"),
+    ("protoemu48", dict(INFO, cores=2, clk_div=25, pmod_drive=8), "holds a 4 mA"),
     ("k26-starter-kits", dict(INFO, cores=2, clk_div=24), "not one of our apps")])
 def test_a_build_doesnt_install_as_another_app(app, built, why):
     with pytest.raises(SystemExit, match=why):
@@ -334,8 +343,31 @@ def test_build_sh_stages_the_asked_core_count(tmp_path, argv, cores, clk_div):
     assert len(vivado) == 1 and "nice -n 10 vivado" in vivado[0] and f"-tclargs rtl/src out {clk_div}" in vivado[0]
     assert "nice -n 10 bootgen" in vivado[0]
     rec = json.loads((tmp_path / "out/build_info.json").read_text())
-    assert (rec["cores"], rec["clk_div"]) == (cores, clk_div)
+    assert (rec["cores"], rec["clk_div"], rec["pmod_drive"]) == (cores, clk_div, 4)   # kv260.xdc's drive
     assert not any(ln.startswith("rsync") and "protoemu.bit.bin" in ln for ln in log.splitlines())   # FETCH=0
+
+
+@pytest.mark.parametrize("drive", ["12", "8"])
+def test_build_sh_records_the_pmod_drive(tmp_path, drive):
+    """G3: PMOD_DRIVE reaches the staged .xdc (the last DRIVE for pmod[*] wins in Vivado)
+    and build_info.json, read back from that .xdc; app_build.py then holds it to the app."""
+    r, log = build_sh(tmp_path, "--cores", "3", "24", FETCH="0", PMOD_DRIVE=drive)
+    assert r.returncode == 0, r.stderr
+    xdc = (tmp_path / "staged/kv260.xdc").read_text()
+    assert xdc.rstrip().endswith(f"set_property DRIVE {drive} [get_ports {{pmod[*]}}]")
+    rec = json.loads((tmp_path / "out/build_info.json").read_text())
+    assert rec["pmod_drive"] == int(drive) and (rec["cores"], rec["clk_div"]) == (3, 24)
+    app = {"12": "protoemu3c12ma"}.get(drive)
+    if app:
+        assert any("PMOD drive 12 mA, as protoemu3c12ma" in ln for ln in app_build.check(app, INFO, rec))
+    for other in ("protoemu3c", "protoemu3c12ma") if not app else ("protoemu3c",):
+        with pytest.raises(SystemExit, match=f"this one is {drive} mA"):
+            app_build.check(other, INFO, rec)
+
+
+def test_build_sh_refuses_an_unknown_drive(tmp_path):
+    r, log = build_sh(tmp_path, "--cores", "3", "24", FETCH="0", PMOD_DRIVE="6")
+    assert r.returncode != 0 and "PMOD_DRIVE must be 4, 8, 12 or 16" in r.stderr and "vivado" not in log
 
 
 def leaves_cores_to_default(line):

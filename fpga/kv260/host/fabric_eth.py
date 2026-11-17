@@ -41,7 +41,8 @@ must be at most 64 bytes. Carrier sense is exercised only against a quiet line,
 and RX and TX never overlap.
 
 fabric_guard runs before anything maps the fabric (board_rig): it refuses unless
-the app for this clock is the one active row. Nothing here loads an app.
+an app for this clock (fabric_guard.apps_at:
+2 or 3 cores) is the one active row. Nothing here loads an app.
 """
 import math
 import pathlib
@@ -386,14 +387,14 @@ class BoardCloser:
 
 
 def board_rig(clock_hz, hold, parts=None):
-    """The KV260, after fabric_guard: the app for this clock must be the one active
-    row, or nothing maps the fabric. Never loads an app. hold (board_hold.Held.hold,
+    """The KV260, after fabric_guard: an app for this clock (apps_at) must be the one
+    active row, or nothing maps the fabric. Never loads an app. hold (board_hold.Held.hold,
     from eth_tap.run_closing) gets the board's closer before the first write that
     changes anything, so whatever ends the run from there on, the holder gives it
     back; nothing here catches anything."""
     if clock_hz not in (40e6, 50e6):
         raise ValueError("10BASE-T needs 40 or 50 MHz")
-    fabric_guard.require_app(expect=fabric_guard.APP_FOR_MHZ[round(clock_hz / 1e6)])
+    fabric_guard.require_app(expect=fabric_guard.apps_at(round(clock_hz / 1e6)))
     if hold is None:
         raise ValueError("the board needs a holder (eth_tap.run_closing's) before anything touches it")
     from v2_demo import Hw

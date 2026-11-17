@@ -12,7 +12,8 @@ commit; build.sh refuses that unless ALLOW_DIRTY=1. The digest is the first
 32 bits of the SHA-256 over the staged RTL (flow/fpga_profile.py output) and
 the fabric sources, the exact bytes Vivado read. The record (build_info.json)
 also gives the staged chip's core count (its project.v) and, from build.sh,
-clk_div: install.sh checks both against the app it installs. Two builds from
+clk_div, and the PMOD pins' drive in mA (pmod_drive: the staged kv260.xdc's,
+PMOD_DRIVE in build.sh): install.sh checks all three against the app it installs. Two builds from
 one checkout (2 and 3 cores) differ there and in the digest, not in the
 revision; on the board the chip's ID register gives the core count.
 """
@@ -60,10 +61,21 @@ def staged_cores(stage):
     return int(found[0])
 
 
+def staged_drive(stage):
+    """The PMOD pins' DRIVE (mA) Vivado reads: the last `set_property DRIVE N` on
+    {pmod[*]} in the staged kv260.xdc (build.sh appends PMOD_DRIVE's line there)."""
+    found = re.findall(r"^set_property DRIVE ([0-9]+) \[get_ports \{pmod\[\*\]\}\]$",
+                       (stage / "kv260.xdc").read_text(), re.M)
+    if not found:
+        raise ValueError("staged kv260.xdc: no DRIVE for the PMOD pins")
+    return int(found[-1])
+
+
 def write_vh(stage, vh, record, clk_div=None):
     d = info()
     d["digest"] = digest(stage)
     d["cores"] = staged_cores(stage)
+    d["pmod_drive"] = staged_drive(stage)
     if clk_div is not None:
         d["clk_div"] = int(clk_div)
     d["build_time"] = int(time.time())

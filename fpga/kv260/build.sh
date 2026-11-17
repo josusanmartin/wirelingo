@@ -58,7 +58,8 @@ fi
 # the chip: $cores cores, a 256-word bank each, 8-deep FIFOs
 python3 "$root/flow/fpga_profile.py" --output "$stage/rtl" --cores "$cores" --fifo-log2 3
 cp "$here/build.tcl" "$here/kv260_top.v" "$here/pe_spim.v" "$here/pe_lab.v" "$here/kv260.xdc" "$stage/"
-# PMOD_DRIVE=12: stronger PMOD pins for 10BASE-T TX (build_info.json records it)
+# PMOD_DRIVE=12: stronger PMOD pins for 10BASE-T TX (build_info.json records pmod_drive,
+# read back from the staged .xdc by build_id.py; install it as protoemu3c12ma)
 pmod_drive=${PMOD_DRIVE:-}
 if [ -n "$pmod_drive" ]; then
   case "$pmod_drive" in 4|8|12|16) ;; *) echo "PMOD_DRIVE must be 4, 8, 12 or 16" >&2; exit 1;; esac

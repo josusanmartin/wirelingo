@@ -732,8 +732,8 @@ def main(argv=None):
     if a.compare:
         return compare(*a.compare)
     if a.measure_spim:
-        try:                                   # the app for this clock, or nothing is mapped
-            fabric_guard.require_app(expect=fabric_guard.APP_FOR_MHZ[int(a.clock)])
+        try:                                   # an app for this clock, or nothing is mapped
+            fabric_guard.require_app(expect=fabric_guard.apps_at(int(a.clock)))
         except fabric_guard.NoActiveApp as e:
             print(f"refusing to run: {e}", file=sys.stderr)
             return 2

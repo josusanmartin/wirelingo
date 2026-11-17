@@ -132,6 +132,18 @@ def test_the_boards_own_lines_refuse_inactive_and_pass_active(kernel):
     assert check(f"{REAL_HEADER}\n{active}\n", kernel) == "protoemu40"
 
 
+@pytest.mark.parametrize("app", ["protoemu3c48", "protoemu3c12ma"])
+def test_the_3_core_apps_in_the_boards_layout(kernel, app):
+    """The longer names, laid out as xmutil laid out protoemu40 (right-aligned in Base's
+    column); one with no space before it, as the 2026-11-03 table merged longer names."""
+    kernel["firmware"].write_bytes(app.encode() + b".bit.bin\0")
+    spaced = REAL_ROW.replace("    protoemu40    XRT_FLAT              protoemu40",
+                              f"{app:>14}    XRT_FLAT          {app:>14}")[:-len("-1")] + "0->0,"
+    assert check(f"{REAL_HEADER}\n{REAL_ROW}\n{spaced}\n", kernel) == app
+    merged = f"{app}    XRT_FLAT{app}  id_ok    XRT_FLAT             (0+0+0)           0->0,"
+    assert check(f"{REAL_HEADER}\n{REAL_ROW}\n{merged}\n", kernel) == app
+
+
 def test_an_uninstalled_app_refuses(kernel):
     (kernel["firmware_dir"] / "protoemu40" / "protoemu40.bit.bin").unlink()
     with pytest.raises(fg.NoActiveApp, match="isn't installed"):
@@ -141,7 +153,7 @@ def test_an_uninstalled_app_refuses(kernel):
 def test_the_real_paths_are_the_boards():
     assert fg.FIRMWARE_NAME == "/proc/device-tree/fpga-region/firmware-name"
     assert fg.FIRMWARE_DIR == "/lib/firmware/xilinx" and fg.FPGA_STATE == "/sys/class/fpga_manager/fpga0/state"
-    assert fg.KNOWN == ("protoemu", "protoemu40", "protoemu48", "protoemu3c")
+    assert fg.KNOWN == ("protoemu", "protoemu40", "protoemu48", "protoemu3c", "protoemu3c48", "protoemu3c12ma")
     assert set(fg.APP_BUILD) == set(fg.KNOWN)
 
 
@@ -293,10 +305,37 @@ def test_require_app_expect_still_needs_every_check(monkeypatch, kernel):
 
 def test_app_names_for_the_clocks():
     assert fg.APP_FOR_MHZ == {50: "protoemu", 40: "protoemu40", 48: "protoemu48"}
-    # every 2-core app has its clock; protoemu3c (the 8x4 package's 3-core build) is the one more
-    assert set(fg.APP_FOR_MHZ.values()) | {"protoemu3c"} == set(fg.KNOWN)
+    # every 2-core app has its clock; the 8x4 package's 3-core builds are the others
+    assert set(fg.APP_FOR_MHZ.values()) | {"protoemu3c", "protoemu3c48", "protoemu3c12ma"} == set(fg.KNOWN)
     assert {fg.APP_FOR_MHZ[mhz]: 1200 // mhz for mhz in fg.APP_FOR_MHZ} == {a: fg.APP_BUILD[a][1] for a in fg.APP_FOR_MHZ.values()}
-    assert {a: c for a, (c, _) in fg.APP_BUILD.items()} == {"protoemu": 2, "protoemu40": 2, "protoemu48": 2, "protoemu3c": 3}
+    assert {a: c for a, (c, _) in fg.APP_BUILD.items()} == {"protoemu": 2, "protoemu40": 2, "protoemu48": 2, "protoemu3c": 3,
+                                                           "protoemu3c48": 3, "protoemu3c12ma": 3}
+    assert {a: d for a, (_, d) in fg.APP_BUILD.items() if a.startswith("protoemu3c")} == {
+        "protoemu3c": 24, "protoemu3c48": 25, "protoemu3c12ma": 24}
+    assert fg.APP_DRIVE == {"protoemu3c12ma": 12} and fg.PMOD_DRIVE_DEFAULT == 4
+    # kv260.xdc's default is the one the guard assumes for every other app
+    assert "set_property DRIVE 4 [get_ports {pmod[*]}]" in (HOST.parent / "kv260.xdc").read_text()
+
+
+def test_apps_at_a_clock():
+    assert fg.apps_at(50) == ("protoemu", "protoemu3c", "protoemu3c12ma")
+    assert fg.apps_at(48) == ("protoemu48", "protoemu3c48") and fg.apps_at(40) == ("protoemu40",)
+    assert fg.apps_at(48, cores=3) == ("protoemu3c48",) and fg.apps_at(50, cores=2) == ("protoemu",)
+    assert fg.apps_at(45) == ()
+
+
+def test_require_app_takes_a_tuple_of_apps(monkeypatch, kernel):
+    monkeypatch.setattr(fg, "_checked", None)
+    kernel["firmware"].write_bytes(b"protoemu48.bit.bin\0")
+    text = table("protoemu48")
+    assert fg.require_app(expect=fg.apps_at(48), read=lambda: text, **kernel) == "protoemu48"
+    with pytest.raises(fg.NoActiveApp, match="this run needs 'protoemu3c48'"):
+        fg.require_app(expect=("protoemu3c48",))
+    with pytest.raises(fg.NoActiveApp, match="needs 'protoemu' or 'protoemu3c' or 'protoemu3c12ma'"):
+        fg.require_app(expect=fg.apps_at(50))
+    for bad in ((), ("protoemu48", "k26-starter-kits")):
+        with pytest.raises(fg.NoActiveApp, match="not one of our apps"):
+            fg.require_app(expect=bad)
 
 
 # ---------------------------------------------------------------- the board's whole table, verbatim

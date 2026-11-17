@@ -36,6 +36,7 @@ import zlib
 import json
 import pathlib
 
+import fabric_guard
 import pe_kria
 from pe_kria import ROOT, Board, QuadTransport
 
@@ -436,7 +437,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", help="steps to run: " + " ".join(n for n, _ in STEPS))
     ap.add_argument("--model", action="store_true", help="run against the cycle model")
-    ap.add_argument("--mhz", type=float, default=50.0, help="nominal protoemu clock")
+    ap.add_argument("--mhz", type=float, help="nominal protoemu clock (default: on the board the active app's, "
+                                              "1200 / its clk_div in fabric_guard.APP_BUILD; otherwise 50)")
     ap.add_argument("--settle", type=int, default=1, help="extra GPIO input reads per sample")
     ap.add_argument("--expect", help="expected RTL revision (default: expected_build.json)")
     ap.add_argument("--allow-dirty", action="store_true", help="accept a bitstream built from uncommitted RTL")
@@ -454,6 +456,7 @@ def run(a, regs=None):
         ctx.cores = a.cores or 3
         regs = ModelRegs(ctx.cores)
     ctx.board = Board(regs, settle=a.settle)
+    mhz = a.mhz or 50.0
     if not a.model:
         ctx.cores = a.cores
         if regs is None:                      # on the board: the app the guard saw active (DevMem checked it)
@@ -462,9 +465,11 @@ def run(a, regs=None):
             except ValueError as e:
                 print(e)
                 return 2
-            print(f"active app {app} ({ctx.cores}-core build)")
+            if a.mhz is None:
+                mhz = 1200 / fabric_guard.APP_BUILD[app][1]
+            print(f"active app {app} ({ctx.cores}-core build, {mhz:g} MHz nominal)")
     ctx.pe = ctx.board.protoemu()
-    ctx.f_nominal = ctx.f_clk = a.mhz * 1e6
+    ctx.f_nominal = ctx.f_clk = mhz * 1e6
     ctx.expect, ctx.allow_dirty = a.expect, a.allow_dirty
     names = a.only or [n for n, _ in STEPS]
     failed = 0
