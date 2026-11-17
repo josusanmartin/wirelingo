@@ -187,30 +187,75 @@ def test_laptop_frames_never_hold_a_zero_receive_word():
     assert len(body + eth_laptop.fcs(body)) * 8 % 24 == 0                                  # whole words
 
 
-def net_tree(tmp_path, iface="enx0", carrier="1", wireless=False):
+V6_DEFAULT = "00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000400 00000001 00000000 00000003 {}\n"
+V6_LINKLOCAL = "fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 {}\n"
+
+
+def net_tree(tmp_path, iface="enx0", carrier="1", speed="10", wireless=False, v6_default=None):
     d = tmp_path / "net" / iface
     (d / "statistics").mkdir(parents=True)
     (d / "carrier").write_text(carrier + "\n")
+    if speed is not None:
+        (d / "speed").write_text(speed + "\n")
     if wireless:
         (d / "wireless").mkdir()
     route = tmp_path / "route"
     route.write_text("Iface\tDestination\tGateway\nwlp0\t00000000\t0101A8C0\n")
-    return str(tmp_path / "net"), str(route)
+    route6 = tmp_path / "ipv6_route"
+    route6.write_text(V6_LINKLOCAL.format(iface) + V6_DEFAULT.format("wlp0")
+                      + (V6_DEFAULT.format(v6_default) if v6_default else ""))
+    return str(tmp_path / "net"), str(route), str(route6)
 
 
-@pytest.mark.parametrize("kw,ipv4,why", [
-    (dict(), False, None),
-    (dict(carrier="0"), False, "no carrier"),
-    (dict(wireless=True), False, "wireless"),
-    (dict(), True, "IPv4 address"),
-    (dict(iface="wlp0"), False, "default route"),
+@pytest.mark.parametrize("kw,ipv4,ipv6,why", [
+    (dict(), False, False, None),
+    (dict(carrier="0"), False, False, "no carrier"),
+    (dict(speed="100"), False, False, "speed 100, not 10"),
+    (dict(speed="1000"), False, False, "not 10"),
+    (dict(speed=None), False, False, "speed None, not 10"),               # no speed file: refused
+    (dict(wireless=True), False, False, "wireless"),
+    (dict(), True, False, "IPv4 address"),
+    (dict(), False, True, "global IPv6 address"),
+    (dict(iface="wlp0"), False, False, "IPv4 default route"),
+    (dict(v6_default="enx0"), False, False, "IPv6 default route"),       # an IPv6-only network
 ])
-def test_send_refuses_anything_but_the_isolated_cable(tmp_path, kw, ipv4, why):
-    net, route = net_tree(tmp_path, **kw)
+def test_send_refuses_anything_but_the_isolated_cable(tmp_path, kw, ipv4, ipv6, why):
+    net, route, route6 = net_tree(tmp_path, **kw)
     iface = kw.get("iface", "enx0")
-    got = eth_laptop.refuse_iface(iface, net=net, route=route, has_ipv4=lambda i: ipv4)
+    got = eth_laptop.refuse_iface(iface, net=net, route=route, route6=route6, has_ipv4=lambda i: ipv4,
+                                  has_ipv6=lambda i: ipv6)
     assert (got is None) if why is None else (why in got), got
-    assert "no interface" in eth_laptop.refuse_iface("nope", net=net, route=route, has_ipv4=lambda i: False)
+    assert "no interface" in eth_laptop.refuse_iface("nope", net=net, route=route, route6=route6,
+                                                     has_ipv4=lambda i: False, has_ipv6=lambda i: False)
+
+
+def test_send_fails_closed_when_it_cant_tell(tmp_path):
+    """Verifier 112 M22/M23: an unreadable route table, or `ip` missing, failing or
+    slow, refuses, as if the interface were on a network."""
+    net, route, route6 = net_tree(tmp_path)
+    ok = dict(net=net, route=route, route6=route6, has_ipv4=lambda i: False, has_ipv6=lambda i: False)
+    assert eth_laptop.refuse_iface("enx0", **ok) is None
+    gone = str(tmp_path / "missing")
+    assert "IPv4 default route (or the table can't be read)" in eth_laptop.refuse_iface("enx0", **dict(ok, route=gone))
+    assert "IPv6 default route (or the table can't be read)" in eth_laptop.refuse_iface("enx0", **dict(ok, route6=gone))
+    assert eth_laptop.default_route_on("enx0", gone) and eth_laptop.default_route6_on("enx0", gone)
+
+    def raising(exc):
+        def run(*a, **k):
+            raise exc
+        return run
+    failed = lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr="Device not found")   # noqa: E731
+    for run in (raising(FileNotFoundError("ip")), raising(eth_laptop.subprocess.TimeoutExpired("ip", 10)), failed):
+        for fam, scope in (("4", None), ("6", "global")):
+            assert eth_laptop.addr_on("enx0", fam, scope, run=run) is True
+    seen = []
+
+    def ip(cmd, **k):
+        seen.append(cmd)
+        out = {"4": "", "6": "2: enx0    inet6 2001:db8::5/64 scope global dynamic"}[cmd[1][1]]
+        return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+    assert eth_laptop.addr_on("enx0", "4", run=ip) is False and eth_laptop.addr_on("enx0", "6", "global", run=ip)
+    assert seen[1][-2:] == ["scope", "global"] and "inet6" not in seen[0]
 
 
 def pcap_with(tmp_path, frames, name="c.pcap"):

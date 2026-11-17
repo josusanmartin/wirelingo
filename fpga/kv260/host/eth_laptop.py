@@ -19,9 +19,10 @@ send     frames for the chip's receiver (bench_eth.py's eth-rx): broadcast, sour
          receive record's unit. The payload carries a sequence number in ASCII and
          no zero byte, and a salt byte is chosen so that no 24-bit word of the
          frame, FCS included, is all zeros: the Kria's blind burst can't tell such
-         a word from an empty FIFO. Refuses an interface with a default route, an
-         IPv4 address, a wireless one, or no carrier (the chip's link pulses
-         give carrier).
+         a word from an empty FIFO. Refuses a wireless interface, one with an
+         IPv4 or an IPv6 default route, an IPv4 address or a global IPv6
+         address, no carrier, or a speed other than 10 (the chip's link pulses
+         give carrier at 10 Mbit/s); each check refuses when it can't tell.
 check    frames from CHIP_MAC with ethertype 0x88B5 in a classic pcap (tcpdump -w):
          their payloads (bench_eth.tx_frame's), sequence numbers, missing ones,
          and, when the capture kept the FCS (ethtool -K IF rx-fcs on), each FCS
@@ -104,6 +105,8 @@ def read(path):
 
 
 def default_route_on(iface, route="/proc/net/route"):
+    """An IPv4 default route (destination 00000000) on the interface? True when the
+    table can't be read."""
     try:
         lines = pathlib.Path(route).read_text().splitlines()[1:]
     except OSError:
@@ -111,30 +114,66 @@ def default_route_on(iface, route="/proc/net/route"):
     return any(x.split()[0] == iface and x.split()[1] == "00000000" for x in lines if x.split())
 
 
-def ipv4_on(iface):
-    """Any IPv4 address on the interface (`ip -4 -o addr`)? True when it can't tell."""
+def default_route6_on(iface, route6="/proc/net/ipv6_route"):
+    """An IPv6 default route (::/0) on the interface? Each line of /proc/net/ipv6_route:
+    destination (32 hex digits), its prefix length (hex), source, its prefix length,
+    next hop, metric, refcount, use, flags, device. True when the table can't be read."""
     try:
-        r = subprocess.run(["ip", "-4", "-o", "addr", "show", "dev", iface], capture_output=True, text=True,
-                           timeout=10)
+        lines = pathlib.Path(route6).read_text().splitlines()
+    except OSError:
+        return True
+    for x in lines:
+        t = x.split()
+        if len(t) >= 10 and t[9] == iface and t[0] == "0" * 32 and t[1] == "00":
+            return True
+    return False
+
+
+def addr_on(iface, family, scope=None, run=subprocess.run):
+    """Any address of `family` ("4" or "6") on the interface, from `ip -<family> -o addr`
+    (with `scope`, only that scope, e.g. global)? True when it can't tell: `ip`
+    missing, failing or slow."""
+    cmd = ["ip", f"-{family}", "-o", "addr", "show", "dev", iface] + (["scope", scope] if scope else [])
+    try:
+        r = run(cmd, capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return True                                  # can't tell: refuse
-    return " inet " in f" {r.stdout} "
+    if r.returncode != 0:
+        return True
+    return (" inet6 " if family == "6" else " inet ") in f" {r.stdout} "
 
 
-def refuse_iface(iface, net=NET, route="/proc/net/route", has_ipv4=ipv4_on):
-    """The reason this interface may not send, or None."""
+def ipv4_on(iface):
+    return addr_on(iface, "4")
+
+
+def ipv6_global_on(iface):
+    return addr_on(iface, "6", scope="global")
+
+
+def refuse_iface(iface, net=NET, route="/proc/net/route", route6="/proc/net/ipv6_route", has_ipv4=ipv4_on,
+                 has_ipv6=ipv6_global_on):
+    """The reason this interface may not send, or None. Each check fails closed."""
     d = pathlib.Path(net) / iface
     if not d.is_dir():
         return f"no interface {iface}"
     if (d / "wireless").exists() or (d / "phy80211").exists():
         return f"{iface} is wireless: the demo is one patch cable to the chip"
     if default_route_on(iface, route):
-        return f"{iface} carries a default route: it is on a network, and this would flood it"
+        return f"{iface} carries an IPv4 default route (or the table can't be read): it is on a network"
+    if default_route6_on(iface, route6):
+        return f"{iface} carries an IPv6 default route (or the table can't be read): it is on a network"
     if has_ipv4(iface):
-        return (f"{iface} has an IPv4 address: take it out of NetworkManager first "
+        return (f"{iface} has an IPv4 address (or `ip` can't tell): take it out of NetworkManager first "
                 f"(nmcli device set {iface} managed no; sudo ip addr flush dev {iface})")
+    if has_ipv6(iface):
+        return (f"{iface} has a global IPv6 address (or `ip` can't tell): it is on a network; take it out "
+                f"of NetworkManager first")
     if read(d / "carrier") != "1":
         return f"{iface} has no carrier: the chip's link pulses aren't reaching it (is bench_eth.py running?)"
+    if read(d / "speed") != "10":
+        return (f"{iface} reads speed {read(d / 'speed')}, not 10: the chip gives only 10BASE-T link pulses, "
+                f"so this link is to something else")
     return None
 
 
