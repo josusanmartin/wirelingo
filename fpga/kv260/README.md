@@ -1256,6 +1256,9 @@ id/regs/pins/loopback/quad.
 
 ## PMOD J2
 
+Real parts on J2 (W25Q flash, 24LC256 EEPROM, DS18B20) with the 3-core apps:
+[docs/bench-parts.md](../../docs/bench-parts.md) (`host/bench_parts.py`; model only so far).
+
 **Hardware result (2026-10-07, v2 build): `pmod_test.py` PASSES.** All four
 loopback pairs connect (each pin toggled six times, the partner must follow
 every time), UART at 115200 from core 0 on pmod0 reaches core 1 on pmod4
