@@ -556,6 +556,22 @@ def test_the_wrong_bitstream_refuses_before_any_remote_command(tmp_path, built, 
     assert rc == board_smoke.EXIT_REFUSED and why in lines[-1] and kria.cmds == []
 
 
+def test_the_smoke_tests_per_app():
+    """bringup_kria.py takes its clock from the app; v2_demo's spi window table only at
+    clk_div 24, where pe_lab's SPI device clock is exactly 8x protoemu's."""
+    v2 = {app: [c for _, c, _ in board_smoke.tests(app) if "v2_demo" in c][0].split("v2_demo.py ")[1]
+          for app in fabric_guard.APP_BUILD}
+    assert v2 == {"protoemu": "call la spi i2c", "protoemu40": "call la i2c", "protoemu48": "call la i2c",
+                  "protoemu3c": "call la spi i2c", "protoemu3c48": "call la i2c", "protoemu3c12ma": "call la spi i2c"}
+    assert all("--mhz" not in c for app in fabric_guard.APP_BUILD for _, c, _ in board_smoke.tests(app))
+
+
+def test_bringup_takes_the_nominal_clock_from_the_app():
+    assert {a: bringup_kria.app_mhz(a) for a in fabric_guard.APP_BUILD} == {
+        "protoemu": 50, "protoemu40": 40, "protoemu48": 48, "protoemu3c": 50, "protoemu3c48": 48, "protoemu3c12ma": 50}
+    assert "mhz = app_mhz(app)" in (HOST / "bringup_kria.py").read_text()
+
+
 def test_smoke_alone_checks_the_loaded_app_first(tmp_path):
     kria = Kria()
     kria.active = "protoemu3c"

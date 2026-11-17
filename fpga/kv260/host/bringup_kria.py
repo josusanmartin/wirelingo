@@ -449,6 +449,11 @@ def main():
     sys.exit(run(a))
 
 
+def app_mhz(app):
+    """An app's nominal protoemu clock: 1200 MHz / its clk_div (fabric_guard.APP_BUILD)."""
+    return 1200 / fabric_guard.APP_BUILD[app][1]
+
+
 def run(a, regs=None):
     """main() without the exit: the status. regs: a DevMem stand-in (tests)."""
     ctx = Ctx()
@@ -466,7 +471,7 @@ def run(a, regs=None):
                 print(e)
                 return 2
             if a.mhz is None:
-                mhz = 1200 / fabric_guard.APP_BUILD[app][1]
+                mhz = app_mhz(app)
             print(f"active app {app} ({ctx.cores}-core build, {mhz:g} MHz nominal)")
     ctx.pe = ctx.board.protoemu()
     ctx.f_nominal = ctx.f_clk = mhz * 1e6

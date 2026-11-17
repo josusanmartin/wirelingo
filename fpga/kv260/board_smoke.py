@@ -30,7 +30,7 @@ load     read-only first: `sudo xmutil listapps` printing its table (the app
 smoke    on the board, one at a time from ~/<app>, each to its end before the
          next: pmod_state.py (every PMOD pin disabled), bringup_kria.py (the
          core count and nominal clock from the app), spim_test.py, v2_demo.py
-         call la spi i2c, pmod_state.py again. A test passes on status 0 and
+         call la spi i2c (call la i2c on a 48 MHz app), pmod_state.py again. A test passes on status 0 and
          its ALL PASS line; the first failure stops the run. None of them enables a PMOD pin or
          touches eth0; nothing here reboots or power-cycles anything.
 
@@ -72,12 +72,16 @@ class Failed(Exception):
 
 
 def tests(app):
-    """(name, remote command run from ~/<app>, needs an ALL PASS line)."""
+    """(name, remote command run from ~/<app>, needs an ALL PASS line). v2_demo's spi
+    window table needs pe_lab's SPI device clock at exactly 8x protoemu's, which only
+    clk_div 24 (50 MHz) gives (build.sh; at 48 MHz it is 400 MHz, not 384, and
+    build.tcl cuts the crossings): a 48 MHz app runs call, la and i2c."""
     py = f"sudo python3 {TOOLS}"
+    v2 = "call la spi i2c" if fabric_guard.APP_BUILD.get(app, (0, 24))[1] == 24 else "call la i2c"
     return [("pmod before", py + "pmod_state.py", False),
             ("bringup", py + "bringup_kria.py", True),
             ("spim", py + "spim_test.py", True),
-            ("v2 demos", py + "v2_demo.py call la spi i2c", True),
+            ("v2 demos", py + "v2_demo.py " + v2, True),
             ("pmod after", py + "pmod_state.py", False)]
 
 
