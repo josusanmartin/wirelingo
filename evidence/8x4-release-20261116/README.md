@@ -157,7 +157,7 @@ have no extract.
 | `github/<commit>-gds.txt` (`a84401f`, `2c97c15`) and `github/bc8882b-gds-attempt3.txt` | a one-job `gds` job that succeeded: its steps and times, the preset check, the tool versions it used, the late-clock count, detailed routing's start and end, the flow's signoff summary, and the hash comparison's printed lines |
 | `github/bc8882b-gds-attempt1.txt`, `-attempt2.txt` | the two `gds` jobs at `bc8882b` that GitHub cancelled at its 6 h limit: their steps and times, the preset check, the tools, the late-clock count, detailed routing's start and end, the last LibreLane step started (and, in attempt 2, the flow's end and the artifacts uploaded), and the cancellation |
 | `github/00cd1c6-gds_place.txt`, `-gds_route.txt`, `-gds.txt`, and the same three `github/main-00cd1c6-*` | the three build jobs of the split workflow at `00cd1c6`, on the test branch and on `main`: for each its steps and times, the preset check, the run directory it received and its config hashes checked (`gds_route`, `gds`), the tools, the first and last LibreLane steps it ran and the flow's end, the boundary check, the artifacts it uploaded; the late-clock count in `gds_place`; the signoff summary and the hash comparison in `gds` |
-| `github/<commit>-precheck.txt` | the `precheck` job (`a84401f`, `2c97c15`, `bc8882b`, `00cd1c6`): its steps and times, each KLayout check it ran with the error totals it printed, the start of the main DRC run's connectivity setup and of its rules, and the verdict |
+| `github/<commit>-precheck.txt` | the `precheck` job (`a84401f`, `2c97c15`, `bc8882b`, `00cd1c6`, and `main-00cd1c6` added with `runs.txt` re-read at 18:31 UTC): its steps and times, each KLayout check it ran with the error totals it printed, the start of the main DRC run's connectivity setup and of its rules, and the verdict |
 | `github/<commit>-gl_test.txt` | the `gl_test` job (the same four, and `main-00cd1c6-gl_test.txt`): its steps and times, the netlist it tests, the suite's total |
 | `github/<commit>-viewer.txt` | the `viewer` job (the same four, and `main-00cd1c6-viewer.txt`): the GitHub Pages deployment |
 | `github/<commit>-test.txt` | the `test` job (`a84401f`, `2c97c15`, `bc8882b`, `00cd1c6`, and `main-00cd1c6-test.txt`): the model suite's total, the Tcl version, the 31 skips by reason, each cocotb suite's total |
@@ -394,8 +394,11 @@ gives them (the time it states):
   from `main`.
 * **`gl_test`** (job `134056766024`) succeeded, 13:00:03 to 14:26:55 (1 h 26 min
   52 s): `TESTS=30 PASS=30 FAIL=0 SKIP=0` (`github/main-00cd1c6-gl_test.txt`).
-* **`precheck`** (job `134056765985`), started 13:00:03, had not finished
-  when `github/runs.txt` was read; its result is not recorded here.
+* **`precheck`** (job `134056765985`) succeeded: `Precheck passed`, 13:00:03
+  to 17:11:08; the step "Run Tiny Tapeout Precheck" took 4 h 10 min 59 s
+  (`github/main-00cd1c6-precheck.txt`, read with `github/runs.txt` at
+  18:31 UTC, after the first version of this folder had recorded it as
+  unfinished).
 * **The `test` run** (`44034950943`) succeeded: `test` (`3719 passed,
   31 skipped`), `mutants` (`367 of 367 mutants killed`) and `formal` (14
   tasks `DONE (PASS, rc=0)`). The `docs` run (`44034950997`) succeeded.
@@ -403,7 +406,7 @@ gives them (the time it states):
 ### The precheck's time: a measured risk
 
 The `precheck` job is Tiny Tapeout's precheck action, unchanged by the split:
-one job, one KLayout process for its main DRC run. On the four green runs
+one job, one KLayout process for its main DRC run. On the five green runs
 above, whose `gds` jobs each printed the release identity's two hashes as
 `(match)`, its step "Run Tiny Tapeout Precheck" took:
 
@@ -413,14 +416,15 @@ above, whose `gds` jobs each printed the release identity's two hashes as
 | `2c97c15` (`S`) | `133122030720` | 4 h 28 min 24 s (268 min) | 06:05:10 to 10:09:50 (4 h 05 min) |
 | `bc8882b` (`main`) | `133654739439` | 5 h 03 min 47 s (304 min) | 22:20:06 to 03:06:21 (4 h 46 min) |
 | `00cd1c6` (test branch) | `133743926009` | 5 h 30 min 10 s (330 min) | 01:22:44 to 06:30:25 (5 h 08 min) |
+| `00cd1c6` (`main`) | `134056765985` | 4 h 10 min 59 s (251 min) | 13:02:06 to 16:58:15 (3 h 56 min) |
 
-GitHub's limit for a job is 6 h (360 min). Most of the step (245 to 308
+GitHub's limit for a job is 6 h (360 min). Most of the step (236 to 308
 min of it) is one phase of the main KLayout DRC run, from its line "Starting IHP-SG13CMOS5L DRC
 connectivity setup" to its line "Starting IHP-SG13CMOS5L DRC rules." (the
 run's own timestamps; the extracts quote both lines). The slowest, the split
 run's, ended 29 min 44 s before the limit (the job, 01:20:00 to 06:50:16).
 The precheck has not timed out on GitHub in these runs, but the margin is
-small: that is a measured risk, from four runs. If one timed out, the plan is
+small: that is a measured risk, from five runs. If one timed out, the plan is
 to re-run the failed job on the same GDS. That has not been exercised. The
 basis is how run 43811275309 kept its artifacts: after its third attempt, the
 `tt_submission` artifact of the cancelled second attempt (artifact

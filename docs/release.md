@@ -82,9 +82,8 @@ the final netlist's sha256 and the GDS's sha256 with its dates zeroed. Every
 green build so far printed both as matching, netlist `453d0af7…` and GDS
 `357ea15b…`: at `a84401f`, at the shipping commit `2c97c15`, at `bc8882b` and
 at `00cd1c6`, on a test branch and on `main`. Tiny Tapeout's precheck, a
-separate job, took 268 to 330 min of the 360 min limit in those runs; on
-`main`'s run at `00cd1c6` it had not finished when the records were written,
-and nothing is claimed for it. Details and times:
+separate job, passed in each of those runs and took 251 to 330 min of the
+360 min limit. Details and times:
 [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate);
 the route if a job ever hits the limit, not tried here:
 [the custom GDS fallback](release-evidence.md#the-fallback-route-a-local-harden-and-tiny-tapeouts-custom-gds-action);

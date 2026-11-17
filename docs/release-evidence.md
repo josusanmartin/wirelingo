@@ -490,7 +490,7 @@ with the image tag resolved to the digest above:
 | `2c97c15` = `S` (test branch) | 43787610261 | one job, 4 h 21 min 58 s | 4 h 28 min | all green; `mutants` 367 of 367 |
 | `bc8882b` (`main`) | 43811275309 | attempts 1 and 2 cancelled at the 6 h limit; attempt 3 one job, 4 h 29 min 53 s | 5 h 04 min | all green; `mutants` 367 of 367 |
 | `00cd1c6` (test branch) | 43956712707 | three jobs: 44 min 38 s, 2 h 51 min 36 s, 36 min 46 s | 5 h 30 min | all green; `mutants` 367 of 367 |
-| `00cd1c6` (`main`) | 44034950929 | three jobs: 45 min 09 s, 4 h 41 min 14 s, 36 min 41 s | still running when this was written (started 13:00:03 UTC) | `viewer` green; `gl_test` green; `test`, `formal` green; `mutants` 367 of 367 |
+| `00cd1c6` (`main`) | 44034950929 | three jobs: 45 min 09 s, 4 h 41 min 14 s, 36 min 41 s | 4 h 11 min | all green; `mutants` 367 of 367 |
 
 On `main`, attempt 1 of the one-job build was still in LibreLane (its
 `KLayout.DRC` step) when GitHub cancelled it; attempt 2's flow completed
@@ -500,16 +500,18 @@ it, so its hash step did not run. Detailed routing alone took from 2 h 49 min
 fast-forwarded to `00cd1c6` on 2026-11-17. Its `gds_route` job took 281 min
 (07:42:03 to 12:23:17 UTC) against the workflow's own `timeout-minutes: 350`
 for the job, 69 min of margin, measured once; its `gds` job's hash step printed
-both pairs as `(match)`. Its `gl_test` succeeded (`TESTS=30 PASS=30 FAIL=0 SKIP=0`); its `precheck`,
-started at 13:00:03 UTC, had not finished when this was written, and no result
-of it is claimed here.
+both pairs as `(match)`. Its `gl_test` succeeded (`TESTS=30 PASS=30 FAIL=0 SKIP=0`), and its `precheck`
+(job 134056765985) succeeded: `Precheck passed`, its step from 13:00:06 to
+17:11:05 UTC (251 min). So every green build in this table has a green
+precheck.
 Records, with every job's result, times and the log lines quoted:
 [evidence/8x4-release-20261116/](../evidence/8x4-release-20261116/README.md).
 
 **The precheck's time on GitHub (a measured risk).** The `precheck` job is
 Tiny Tapeout's own action, one job running one KLayout process for its main
-DRC run; the split does not change it. Its step took 268 min (`S`), 279 min
-(`a84401f`), 304 min (`bc8882b`) and 330 min (`00cd1c6`, the split run's),
+DRC run; the split does not change it. Its step took 251 min (`00cd1c6` on
+`main`), 268 min (`S`), 279 min (`a84401f`), 304 min (`bc8882b`) and 330 min
+(`00cd1c6` on the test branch),
 against GitHub's 6 h (360 min) limit for a job. Most of it is one phase of
 that DRC run, from "Starting IHP-SG13CMOS5L DRC connectivity setup" to
 "Starting IHP-SG13CMOS5L DRC rules.": 01:22:44 to 06:30:25 UTC (5 h 08 min)
@@ -559,9 +561,8 @@ step directory, so the directories are named as in one run, and each job
 checks the boundary directory. The `gds` job keeps the job id, the artifact
 names and the steps after the build, so `precheck`, `gl_test` and `viewer`
 read the same artifacts as before (`gl_test` and `viewer` ran green on both
-split runs, 43956712707 and 44034950929; `precheck` ran green on the
-test-branch split run 43956712707, and on `main`'s 44034950929 it had not
-finished when this was written). That
+split runs, 43956712707 and 44034950929; `precheck` ran green on both
+too). That
 Tiny Tapeout's app reads a split run as it reads a one-job run is an
 expectation only: the app's source is not public, and nothing in these
 records tests it. The hash step, unchanged
@@ -674,7 +675,7 @@ follow it
   [8x4-release-expected.json](../evidence/8x4-release-expected.json).
 * It would not shorten the precheck. The precheck stays a separate job running
   Tiny Tapeout's own precheck action on GitHub, and that is the job nearest the
-  limit here (268 to 330 min of 360, above).
+  limit here (251 to 330 min of 360, above).
 * At `3412659` the action's `pdk` input lists `sky130A`, `ihp-sg13g2` and
   `gf180mcuD` as options; `ihp-sg13cmos5l`, this design's PDK, is not among
   them. GitHub's metadata syntax for an action's inputs has no options list, so

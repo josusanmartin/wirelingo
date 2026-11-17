@@ -1,12 +1,15 @@
 # Wirelingo in Hardcaml
 
-Wirelingo is described in Hardcaml: `ocaml/rtl/` describes the whole chip,
-and its generated Verilog is proven equivalent to the Verilog the chip is built
-from, `src/`. `ocaml/` also holds the assembler, cycle model and main host tools
+Wirelingo is described in Hardcaml: `ocaml/rtl/` describes the whole chip. It
+is a port of `src/`, the hand-written Verilog the design began in and the chip
+is built from, and its generated Verilog is proven equivalent to `src/`.
+`src/` came first (`src/pe_core.sv` from 2026-09-30); the port was added on
+2026-11-02 and follows `src/` (the CRC retime, for example, landed in `src/`
+and was then mirrored in the port). `ocaml/` also holds the assembler, cycle model and main host tools
 in OCaml.
 
-**What is built, and why.** The chip is hardened from `src/`'s Verilog, the
-copy that carries the release receipts (STA, gate level, precheck, netlist
+**What is built, and why.** The chip is hardened from `src/`'s Verilog, which
+carries the release receipts (STA, gate level, precheck, netlist
 equivalence; [release.md](release.md)). The Hardcaml description is not a
 second chip: at the shipping commit `2c97c15` its generated Verilog
 (`wirelingo_hc.v`, sha256 `4f40aacf9b50895b7e7d11088a79a9c74df9ab4fd0073fbf73b35e722d87b4c2`)
@@ -14,8 +17,9 @@ is formally equivalent to `src/`, so what is established for `src/` at RTL
 level holds for it. But it does not synthesize to the same netlist, so building
 the chip from it would be a new chip with its own harden and receipts
 ([below](#through-the-release-flows-synthesis-2026-11-17)). So the design is
-presented in Hardcaml, ahead of `src/`, the hand-written Verilog it is proven
-equal to: the hardened, receipted copy. This work does not edit it.
+presented in Hardcaml, ahead of `src/`, the hand-written Verilog it was ported
+from and is proven equal to, which is hardened and carries the receipts. This
+work does not edit it.
 
 | Check (2026-11-17, at `2c97c15`) | Result | Level |
 |---|---|---|

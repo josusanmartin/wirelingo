@@ -143,7 +143,7 @@ The repository's layout (this table was the README's):
 | `firmware/` | `.pasm` programs |
 | `test/` | cocotb top-level and lockstep tests; `test/model/` pytest firmware tests |
 | `formal/` | SymbiYosys proofs |
-| `ocaml/` | the chip described in Hardcaml (`ocaml/rtl/`, proven equivalent to `src/`), and the assembler, cycle model and host tools in OCaml ([hardcaml-port.md](hardcaml-port.md)) |
+| `ocaml/` | the chip described in Hardcaml (`ocaml/rtl/`, a port of `src/`, proven equivalent to it), and the assembler, cycle model and host tools in OCaml ([hardcaml-port.md](hardcaml-port.md)) |
 | `fpga/kv260/` | Kria KV260 build, app packaging, fabric SPI master and hardware bring-up tests |
 | `flow/`, `librelane_plugin_protoemu.py` | hardening config generator, SRAM power stripes, experiment and GL scripts |
 

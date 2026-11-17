@@ -1,7 +1,8 @@
 # protoemu against RP2040 PIO on standard protocols
 
-This page compares protoemu's firmware with the official Raspberry Pi PIO
-programs for the same protocols: UART TX/RX, SPI, I2C and low-speed USB.
+This page compares protoemu's firmware with PIO programs for the same
+protocols: Raspberry Pi's official pico-examples for UART TX/RX, SPI and I2C,
+and the third-party Pico-PIO-USB library for low-speed USB.
 Sources and measurements are kept apart, and the page says where PIO is better.
 For the ISA-level differences see [isa.md §1](isa.md). For the program
 occupancy table see [guide.md](guide.md).

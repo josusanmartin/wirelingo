@@ -22,8 +22,8 @@ No protocol is fixed in the silicon. UART, SPI, I2C, CAN, USB, 10BASE-T and
 the rest are files in [`firmware/`](firmware/), assembled on a PC
 ([docs/asm.md](docs/asm.md)) and loaded over SPI. A fixed-function chip has
 the protocols it was built with. A PIO-style block leaves much of a protocol
-to a CPU (in the RP2040's reference programs, I2C's START and STOP, and USB's
-CRCs and handshake timing). Here a core has 256 instructions, WAITs that time
+to a CPU (in Raspberry Pi's pico-examples, I2C's START and STOP; in the
+third-party Pico-PIO-USB library, USB's CRCs and handshake timing). Here a core has 256 instructions, WAITs that time
 out and catch edges at full clock resolution, an ALU and a CRC tap of up to 32
 bits, so a whole protocol, handshakes included, runs in the engine
 ([docs/pio-comparison.md](docs/pio-comparison.md), with where PIO is better).
@@ -49,22 +49,23 @@ later added HD44780 and an ATA PIO subset the same way
 The levels each row reached. "Gate level" is the 3-core release netlist
 unless it says fo6 (the earlier 6x4 chip). FPGA runs used the v0.2 two-core
 RTL; † marks an earlier version of the firmware there. **Any** means the bit
-rate is a divider setting, so the program runs at the 48 MHz release clock.
+rate is a divider setting, so the program can run at the 48 MHz release clock;
+most of the RTL results were simulated at 50 MHz, `test/test.py`'s default.
 
 | Protocol | Firmware | Clock | Evidence |
 |---|---|---|---|
 | UART 8N1 | `uart_tx`, `uart_rx` | any | model, RTL, gate level, FPGA† |
 | SPI master, modes 0-3, 4 clocks per SCK | `spi_master*` | any | model; RTL and gate level (mode 0); FPGA (all modes) |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL and gate level (master, target); FPGA (master†) |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL and gate level (master, target); FPGA (all three; master†) |
 | Logic analyzer, then a clone of the captured I2C device | `la_capture` + `i2c_device` | any | model, RTL, gate level, FPGA |
 | USB low speed device on two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | 48 MHz exactly | model, RTL, gate level |
 | USB low and full speed device, one core and the line unit | `usb_ls_dev`, `usb_fs_dev` | 48 MHz exactly | model, RTL, gate level (full speed also with SDF), FPGA† (full speed also against Linux) |
-| USB device that enumerates with no host software | `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model, RTL, gate level (`usb_enum` also with SDF), FPGA† (`usb_enum`, also against Linux) |
+| USB device that enumerates with no host software | `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model; RTL and gate level (`usb_enum` both speeds, also with SDF; `usb_enum_ep1` full speed only); FPGA† (`usb_enum`, also against Linux) |
 | 10BASE-T transmit and receive; FCS in the engine | `eth10_tx`, `eth10_rx`, `eth10_*_fcs` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model, RTL, gate level; FPGA (not the FCS pair) |
 | 10BASE-T with carrier sense: ARP, ping and UDP echo | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz | model, RTL, gate level (fo6), FPGA against Linux, one frame at a time |
 | 10BASE-T match, and match and reply with no host | `eth10_match`, `eth10_reply` | 40 or 50 MHz | model; RTL (`eth10_reply`); FPGA (`eth10_match`) |
 | RMII, 100 Mbit/s through an external PHY (a study) | `rmii_*` | 50 MHz | model, RTL |
-| CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (`can_rx`†) |
+| CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (all five; `can_rx`†) |
 | The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (fo6, with SDF), FPGA |
 | MDIO, a QSFP-style module map, PMBus; pulse timestamps | `mdio_*`, `smbus_host`, `pps_capture` | any | model, RTL |
 | UART to a PC over USB | `usb_uart_*` | 48 MHz exactly | model; RTL and gate level (fo6) for three of four |
@@ -76,12 +77,13 @@ each program's limits: [docs/verification.md](docs/verification.md#what-runs-on-
 
 ## How the design is described
 
-The chip is described in **Hardcaml** ([`ocaml/rtl/`](ocaml/rtl/)), proven
-equivalent to the Verilog the chip is built from ([`src/`](src/)): the
+The chip is described in **Hardcaml** ([`ocaml/rtl/`](ocaml/rtl/)), a port
+of the hand-written Verilog in [`src/`](src/), proven equivalent to it: the
 generated Verilog and `src/` are `EQUIVALENT` on 10763 of 10763 compared
 points, and the check caught 10 of 10 planted bugs (formal; rerun on
 2026-11-17 at the shipping commit). The chip is hardened from `src/`, the
-hand-written copy that carries the release receipts. The Hardcaml Verilog
+hand-written Verilog the design began in (2026-09-30) and the port was made
+from (2026-11-02), which carries the release receipts. The Hardcaml Verilog
 synthesizes to a different netlist (395 more cells, +1.3 %), so building from
 it would be a new chip ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
 

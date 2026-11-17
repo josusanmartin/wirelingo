@@ -102,12 +102,14 @@ commits carry one `Co-Authored-By` line, and none carries two:
 
 The 78 without a trailer, by date: 20 of 2026-09-30 and 2026-10-01, the
 project's opening two days, whose records do not name the agent; 8 of
-2026-10-07, the earlier Codex sessions' release-tool fixes (their handoff,
-outside this repository, lists six release-tool commits and two more, which
-are these eight); 41 of 2026-10-11 to 2026-10-14, while the Codex team above
-worked (its final handoff lists 17 of them as its accepted delivery
-sequence; the records kept here do not attribute the other 24 one by one);
-and 9 merge commits of 2026-11-02 and 03. Every commit is authored and
+2026-10-07, the earlier Codex sessions' release-tool fixes; 41 of 2026-10-11
+to 2026-10-14, while the Codex team above worked; and
+9 merge commits of 2026-11-02 and 03. Which of the 8 and the 41 each
+session wrote rests on those sessions' handoff notes, which are records
+outside this repository (the Codex sessions' release-tool handoff lists eight
+commits; the team's final handoff lists 17 of the 41 as its accepted
+delivery sequence and does not attribute the other 24 one by one); nothing
+in the repository checks it. Every commit is authored and
 committed under the author's GitHub identity, so the trailer is what records,
 commit by commit, which model wrote it.
 
@@ -115,8 +117,10 @@ commit by commit, which model wrote it.
 revised by the agents, as their commits' trailers show; the author's own words
 are the section "In the author's words" above. The author chose what the
 write-up leads with and reviews the README. Since 2026-11-02 the independent
-verifier agent has checked each batch of changes against the records before
-it is merged.
+verifier agent has checked the batches sent to it against the records; its
+items and reports 000 to 078b are in
+[evidence/verifier/](../evidence/verifier/README.md), and the later reports
+are not yet published.
 
 ## The rule: no claim without independent evidence
 
