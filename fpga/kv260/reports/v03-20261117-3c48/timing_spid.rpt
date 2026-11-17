@@ -1,0 +1,610 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date              : Tue Nov 17 18:08:09 2026
+| Host              : <build host>
+| Command           : report_timing -from [get_clocks -of_objects [get_pins u_mmcm/CLKOUT1]] -to [get_clocks -of_objects [get_pins u_mmcm/CLKOUT2]] -delay_type min_max -max_paths 4 -file <build>/out/timing_spid.rpt
+| Design            : kv260_top
+| Device            : xck26-sfvc784
+| Speed File        : -2LV  PRODUCTION 1.31 12-08-2025
+| Design State      : Routed
+| Temperature Grade : C
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack:                    inf
+  Source:                 u_pe/u_chip/u_line/cfg_reg[0]/C
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Destination:            u_lab/s1_reg/D
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        3.349ns  (logic 0.666ns (19.887%)  route 2.683ns (80.113%))
+  Logic Levels:           4  (LUT2=1 LUT4=1 LUT6=2)
+  Clock Path Skew:        0.324ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    5.481ns
+    Source Clock Delay      (SCD):    5.158ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      2.290ns (routing 1.172ns, distribution 1.118ns)
+  Clock Net Delay (Destination): 2.069ns (routing 1.092ns, distribution 0.977ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.229     0.229    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.038     0.267 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.304     2.571    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                     -0.103     2.468 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.356     2.824    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.044     2.868 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        2.290     5.158    u_pe/u_chip/u_line/clk
+    SLICE_X13Y168        FDCE                                         r  u_pe/u_chip/u_line/cfg_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X13Y168        FDCE (Prop_EFF_SLICEM_C_Q)
+                                                      0.113     5.271 r  u_pe/u_chip/u_line/cfg_reg[0]/Q
+                         net (fo=45, routed)          0.828     6.099    u_pe/u_chip/u_line/cfg_reg[0]_0[0]
+    SLICE_X12Y200        LUT4 (Prop_C6LUT_SLICEM_I1_O)
+                                                      0.186     6.285 r  u_pe/u_chip/u_line/pe_ps_i_i_66/O
+                         net (fo=4, routed)           0.215     6.500    u_pe/u_chip/u_line/pe_ps_i_i_66_n_0
+    SLICE_X12Y198        LUT6 (Prop_F6LUT_SLICEM_I0_O)
+                                                      0.080     6.580 r  u_pe/u_chip/u_line/pe_ps_i_i_41/O
+                         net (fo=2, routed)           0.107     6.687    u_pe/u_chip/u_line/line_mask[2]
+    SLICE_X12Y197        LUT6 (Prop_H6LUT_SLICEM_I4_O)
+                                                      0.138     6.825 r  u_pe/u_chip/u_line/pe_ps_i_i_42/O
+                         net (fo=2, routed)           0.099     6.924    u_pe/u_chip/u_line/pe_ps_i_i_42_n_0
+    SLICE_X12Y197        LUT2 (Prop_C6LUT_SLICEM_I0_O)
+                                                      0.149     7.073 r  u_pe/u_chip/u_line/pe_ps_i_i_14/O
+                         net (fo=12, routed)          1.434     8.506    u_lab/p_1_in
+    SLICE_X8Y173         FDRE                                         r  u_lab/s1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.181     0.181    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.035     0.216 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.107     2.323    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                      0.739     3.062 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.311     3.373    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.039     3.412 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         2.069     5.481    u_lab/CLK
+    SLICE_X8Y173         FDRE                                         r  u_lab/s1_reg/C
+
+Slack:                    inf
+  Source:                 u_pe/u_chip/u_line/tx_on_reg/C
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Destination:            u_lab/m1_reg/D
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        2.750ns  (logic 0.636ns (23.124%)  route 2.114ns (76.876%))
+  Logic Levels:           4  (LUT2=2 LUT6=2)
+  Clock Path Skew:        0.366ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    5.526ns
+    Source Clock Delay      (SCD):    5.161ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      2.293ns (routing 1.172ns, distribution 1.121ns)
+  Clock Net Delay (Destination): 2.114ns (routing 1.092ns, distribution 1.022ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.229     0.229    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.038     0.267 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.304     2.571    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                     -0.103     2.468 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.356     2.824    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.044     2.868 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        2.293     5.161    u_pe/u_chip/u_line/clk
+    SLICE_X13Y169        FDCE                                         r  u_pe/u_chip/u_line/tx_on_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X13Y169        FDCE (Prop_BFF_SLICEM_C_Q)
+                                                      0.112     5.273 r  u_pe/u_chip/u_line/tx_on_reg/Q
+                         net (fo=40, routed)          0.520     5.792    u_pe/u_chip/u_line/line_r_stat[16]
+    SLICE_X14Y199        LUT2 (Prop_C6LUT_SLICEL_I1_O)
+                                                      0.221     6.013 r  u_pe/u_chip/u_line/pe_ps_i_i_36/O
+                         net (fo=31, routed)          0.406     6.419    u_pe/u_chip/u_line/pe_ps_i_i_36_n_0
+    SLICE_X12Y199        LUT6 (Prop_H6LUT_SLICEM_I4_O)
+                                                      0.060     6.479 f  u_pe/u_chip/u_line/pe_ps_i_i_52/O
+                         net (fo=2, routed)           0.067     6.546    u_pe/u_chip/u_line/pe_ps_i_i_52_n_0
+    SLICE_X12Y199        LUT6 (Prop_C6LUT_SLICEM_I2_O)
+                                                      0.186     6.732 r  u_pe/u_chip/u_line/pe_ps_i_i_40/O
+                         net (fo=2, routed)           0.110     6.842    u_pe/u_chip/u_line/pe_ps_i_i_40_n_0
+    SLICE_X12Y199        LUT2 (Prop_E6LUT_SLICEM_I0_O)
+                                                      0.057     6.899 r  u_pe/u_chip/u_line/pe_ps_i_i_13/O
+                         net (fo=12, routed)          1.012     7.911    u_lab/p_1_in2_in
+    SLICE_X7Y184         FDRE                                         r  u_lab/m1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.181     0.181    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.035     0.216 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.107     2.323    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                      0.739     3.062 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.311     3.373    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.039     3.412 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         2.114     5.526    u_lab/CLK
+    SLICE_X7Y184         FDRE                                         r  u_lab/m1_reg/C
+
+Slack:                    inf
+  Source:                 u_pe/u_chip/od_mask_reg[3]/C
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Destination:            u_lab/m1_reg/D
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        0.576ns  (logic 0.149ns (25.862%)  route 0.427ns (74.138%))
+  Logic Levels:           1  (LUT2=1)
+  Clock Path Skew:        -0.333ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    3.112ns
+    Source Clock Delay      (SCD):    3.445ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      1.266ns (routing 0.652ns, distribution 0.614ns)
+  Clock Net Delay (Destination): 1.414ns (routing 0.719ns, distribution 0.695ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.129     0.129    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.022     0.151 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.256     1.407    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                      0.566     1.973 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.183     2.156    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.023     2.179 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        1.266     3.445    u_pe/u_chip/clk
+    SLICE_X12Y199        FDCE                                         r  u_pe/u_chip/od_mask_reg[3]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X12Y199        FDCE (Prop_EFF_SLICEM_C_Q)
+                                                      0.082     3.527 f  u_pe/u_chip/od_mask_reg[3]/Q
+                         net (fo=2, routed)           0.030     3.557    u_pe/u_chip/u_line/syncstages_ff_reg[0][23][3]
+    SLICE_X12Y199        LUT2 (Prop_E6LUT_SLICEM_I1_O)
+                                                      0.067     3.624 r  u_pe/u_chip/u_line/pe_ps_i_i_13/O
+                         net (fo=12, routed)          0.397     4.021    u_lab/p_1_in2_in
+    SLICE_X7Y184         FDRE                                         r  u_lab/m1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.164     0.164    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.023     0.187 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.359     1.546    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                     -0.079     1.467 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.205     1.672    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.026     1.698 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         1.414     3.112    u_lab/CLK
+    SLICE_X7Y184         FDRE                                         r  u_lab/m1_reg/C
+
+Slack:                    inf
+  Source:                 u_pe/u_chip/od_mask_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Destination:            u_lab/s1_reg/D
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        0.820ns  (logic 0.173ns (21.093%)  route 0.647ns (78.907%))
+  Logic Levels:           1  (LUT2=1)
+  Clock Path Skew:        -0.371ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    3.075ns
+    Source Clock Delay      (SCD):    3.446ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      1.267ns (routing 0.652ns, distribution 0.615ns)
+  Clock Net Delay (Destination): 1.377ns (routing 0.719ns, distribution 0.658ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.129     0.129    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.022     0.151 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.256     1.407    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                      0.566     1.973 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.183     2.156    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.023     2.179 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        1.267     3.446    u_pe/u_chip/clk
+    SLICE_X12Y197        FDCE                                         r  u_pe/u_chip/od_mask_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X12Y197        FDCE (Prop_HFF_SLICEM_C_Q)
+                                                      0.083     3.529 f  u_pe/u_chip/od_mask_reg[2]/Q
+                         net (fo=2, routed)           0.029     3.558    u_pe/u_chip/u_line/syncstages_ff_reg[0][23][2]
+    SLICE_X12Y197        LUT2 (Prop_C6LUT_SLICEM_I1_O)
+                                                      0.090     3.648 r  u_pe/u_chip/u_line/pe_ps_i_i_14/O
+                         net (fo=12, routed)          0.618     4.266    u_lab/p_1_in
+    SLICE_X8Y173         FDRE                                         r  u_lab/s1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.164     0.164    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.023     0.187 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.359     1.546    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                     -0.079     1.467 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.205     1.672    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.026     1.698 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         1.377     3.075    u_lab/CLK
+    SLICE_X8Y173         FDRE                                         r  u_lab/s1_reg/C
+
+
+
+
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date              : Tue Nov 17 18:08:09 2026
+| Host              : <build host>
+| Command           : report_timing -from [get_clocks -of_objects [get_pins u_mmcm/CLKOUT2]] -to [get_clocks -of_objects [get_pins u_mmcm/CLKOUT1]] -delay_type min_max -max_paths 4 -append -file <build>/out/timing_spid.rpt
+| Design            : kv260_top
+| Device            : xck26-sfvc784
+| Speed File        : -2LV  PRODUCTION 1.31 12-08-2025
+| Design State      : Routed
+| Temperature Grade : C
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack:                    inf
+  Source:                 u_lab/miso_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Destination:            u_pe/u_chip/rx_n1_reg/D
+                            (falling edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        2.225ns  (logic 0.939ns (42.203%)  route 1.286ns (57.797%))
+  Logic Levels:           7  (LUT5=2 LUT6=5)
+  Clock Path Skew:        0.320ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    5.517ns = ( 15.934 - 10.417 ) 
+    Source Clock Delay      (SCD):    5.197ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      2.332ns (routing 1.187ns, distribution 1.145ns)
+  Clock Net Delay (Destination): 2.103ns (routing 1.078ns, distribution 1.025ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.229     0.229    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.038     0.267 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.304     2.571    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                     -0.103     2.468 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.353     2.821    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.044     2.865 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         2.332     5.197    u_lab/CLK
+    SLICE_X4Y183         FDRE                                         r  u_lab/miso_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X4Y183         FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.113     5.310 r  u_lab/miso_reg/Q
+                         net (fo=1, routed)           0.126     5.436    u_lab/dev_miso
+    SLICE_X3Y183         LUT5 (Prop_D6LUT_SLICEL_I4_O)
+                                                      0.221     5.657 r  u_lab/sync1[4]_i_17/O
+                         net (fo=1, routed)           0.176     5.833    u_spim/sync1[4]_i_7_0
+    SLICE_X3Y189         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.081     5.914 r  u_spim/sync1[4]_i_15/O
+                         net (fo=1, routed)           0.045     5.959    u_spim/sync1[4]_i_15_n_0
+    SLICE_X3Y189         LUT6 (Prop_B6LUT_SLICEL_I2_O)
+                                                      0.083     6.042 r  u_spim/sync1[4]_i_7/O
+                         net (fo=1, routed)           0.155     6.197    u_spim/sync1[4]_i_7_n_0
+    SLICE_X3Y189         LUT6 (Prop_C6LUT_SLICEL_I2_O)
+                                                      0.056     6.253 r  u_spim/sync1[4]_i_3/O
+                         net (fo=1, routed)           0.104     6.357    u_spim/sync1[4]_i_3_n_0
+    SLICE_X3Y188         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.152     6.509 r  u_spim/sync1[4]_i_1/O
+                         net (fo=2, routed)           0.342     6.851    u_spim/g_pmod[0].u_io[4]
+    SLICE_X10Y188        LUT6 (Prop_H6LUT_SLICEM_I5_O)
+                                                      0.084     6.935 r  u_spim/rx_n1_i_2/O
+                         net (fo=1, routed)           0.099     7.034    u_pe/u_chip/u_line/rx_n1_reg
+    SLICE_X10Y188        LUT5 (Prop_C6LUT_SLICEM_I0_O)
+                                                      0.149     7.183 r  u_pe/u_chip/u_line/rx_n1_i_1/O
+                         net (fo=1, routed)           0.239     7.422    u_pe/u_chip/rx_n1_reg0
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/rx_n1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_mmcm fall edge)
+                                                     10.417    10.417 f  <hidden>
+    PS8_X0Y0             PS8                          0.000    10.417 f  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.181    10.598    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.035    10.633 f  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.107    12.740    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                      0.739    13.479 f  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.313    13.792    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.039    13.831 f  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        2.103    15.934    u_pe/u_chip/clk
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/rx_n1_reg/C  (IS_INVERTED)
+
+Slack:                    inf
+  Source:                 u_lab/miso_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Destination:            u_pe/u_chip/sync1_reg[4]/D
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        1.806ns  (logic 0.706ns (39.093%)  route 1.100ns (60.907%))
+  Logic Levels:           5  (LUT5=1 LUT6=4)
+  Clock Path Skew:        0.320ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    5.517ns
+    Source Clock Delay      (SCD):    5.197ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      2.332ns (routing 1.187ns, distribution 1.145ns)
+  Clock Net Delay (Destination): 2.103ns (routing 1.078ns, distribution 1.025ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.229     0.229    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.038     0.267 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.304     2.571    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                     -0.103     2.468 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.353     2.821    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.044     2.865 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         2.332     5.197    u_lab/CLK
+    SLICE_X4Y183         FDRE                                         r  u_lab/miso_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X4Y183         FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.113     5.310 r  u_lab/miso_reg/Q
+                         net (fo=1, routed)           0.126     5.436    u_lab/dev_miso
+    SLICE_X3Y183         LUT5 (Prop_D6LUT_SLICEL_I4_O)
+                                                      0.221     5.657 r  u_lab/sync1[4]_i_17/O
+                         net (fo=1, routed)           0.176     5.833    u_spim/sync1[4]_i_7_0
+    SLICE_X3Y189         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.081     5.914 r  u_spim/sync1[4]_i_15/O
+                         net (fo=1, routed)           0.045     5.959    u_spim/sync1[4]_i_15_n_0
+    SLICE_X3Y189         LUT6 (Prop_B6LUT_SLICEL_I2_O)
+                                                      0.083     6.042 r  u_spim/sync1[4]_i_7/O
+                         net (fo=1, routed)           0.155     6.197    u_spim/sync1[4]_i_7_n_0
+    SLICE_X3Y189         LUT6 (Prop_C6LUT_SLICEL_I2_O)
+                                                      0.056     6.253 r  u_spim/sync1[4]_i_3/O
+                         net (fo=1, routed)           0.104     6.357    u_spim/sync1[4]_i_3_n_0
+    SLICE_X3Y188         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.152     6.509 r  u_spim/sync1[4]_i_1/O
+                         net (fo=2, routed)           0.494     7.003    u_pe/u_chip/sync1_reg[12]_0[4]
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/sync1_reg[4]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.181     0.181    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.035     0.216 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        2.107     2.323    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                      0.739     3.062 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.313     3.375    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.039     3.414 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        2.103     5.517    u_pe/u_chip/clk
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/sync1_reg[4]/C
+
+Slack:                    inf
+  Source:                 u_lab/miso_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Destination:            u_pe/u_chip/sync1_reg[4]/D
+                            (rising edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        0.788ns  (logic 0.358ns (45.427%)  route 0.430ns (54.573%))
+  Logic Levels:           5  (LUT5=1 LUT6=4)
+  Clock Path Skew:        -0.359ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    3.105ns
+    Source Clock Delay      (SCD):    3.464ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      1.287ns (routing 0.659ns, distribution 0.628ns)
+  Clock Net Delay (Destination): 1.404ns (routing 0.709ns, distribution 0.695ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.129     0.129    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.022     0.151 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.256     1.407    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                      0.566     1.973 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.181     2.154    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.023     2.177 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         1.287     3.464    u_lab/CLK
+    SLICE_X4Y183         FDRE                                         r  u_lab/miso_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X4Y183         FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.082     3.546 r  u_lab/miso_reg/Q
+                         net (fo=1, routed)           0.059     3.605    u_lab/dev_miso
+    SLICE_X3Y183         LUT5 (Prop_D6LUT_SLICEL_I4_O)
+                                                      0.103     3.708 r  u_lab/sync1[4]_i_17/O
+                         net (fo=1, routed)           0.076     3.784    u_spim/sync1[4]_i_7_0
+    SLICE_X3Y189         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.037     3.821 r  u_spim/sync1[4]_i_15/O
+                         net (fo=1, routed)           0.021     3.842    u_spim/sync1[4]_i_15_n_0
+    SLICE_X3Y189         LUT6 (Prop_B6LUT_SLICEL_I2_O)
+                                                      0.038     3.880 r  u_spim/sync1[4]_i_7/O
+                         net (fo=1, routed)           0.068     3.948    u_spim/sync1[4]_i_7_n_0
+    SLICE_X3Y189         LUT6 (Prop_C6LUT_SLICEL_I2_O)
+                                                      0.021     3.969 r  u_spim/sync1[4]_i_3/O
+                         net (fo=1, routed)           0.049     4.018    u_spim/sync1[4]_i_3_n_0
+    SLICE_X3Y188         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.077     4.095 r  u_spim/sync1[4]_i_1/O
+                         net (fo=2, routed)           0.157     4.252    u_pe/u_chip/sync1_reg[12]_0[4]
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/sync1_reg[4]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.164     0.164    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.023     0.187 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.359     1.546    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                     -0.079     1.467 r  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.208     1.675    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.026     1.701 r  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        1.404     3.105    u_pe/u_chip/clk
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/sync1_reg[4]/C
+
+Slack:                    inf
+  Source:                 u_lab/miso_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk_d_mmcm  {rise@0.000ns fall@1.250ns period=2.500ns})
+  Destination:            u_pe/u_chip/rx_n1_reg/D
+                            (falling edge-triggered cell FDCE clocked by clk_mmcm  {rise@0.000ns fall@10.417ns period=20.833ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        0.992ns  (logic 0.472ns (47.577%)  route 0.520ns (52.423%))
+  Logic Levels:           7  (LUT5=2 LUT6=5)
+  Clock Path Skew:        -0.357ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    3.107ns = ( 13.524 - 10.417 ) 
+    Source Clock Delay      (SCD):    3.464ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+  Clock Uncertainty:      0.195ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.131ns
+    Phase Error              (PE):    0.120ns
+  Clock Net Delay (Source):      1.287ns (routing 0.659ns, distribution 0.628ns)
+  Clock Net Delay (Destination): 1.406ns (routing 0.709ns, distribution 0.697ns)
+  Timing Exception:       Asynchronous Clock Groups
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_d_mmcm rise edge)
+                                                      0.000     0.000 r  <hidden>
+    PS8_X0Y0             PS8                          0.000     0.000 r  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.129     0.129    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.022     0.151 r  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.256     1.407    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT2)
+                                                      0.566     1.973 r  u_mmcm/CLKOUT2
+                         net (fo=1, routed)           0.181     2.154    clk_d_mmcm
+    BUFGCE_X0Y17         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.023     2.177 r  u_dclk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=310, routed)         1.287     3.464    u_lab/CLK
+    SLICE_X4Y183         FDRE                                         r  u_lab/miso_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X4Y183         FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.082     3.546 r  u_lab/miso_reg/Q
+                         net (fo=1, routed)           0.059     3.605    u_lab/dev_miso
+    SLICE_X3Y183         LUT5 (Prop_D6LUT_SLICEL_I4_O)
+                                                      0.103     3.708 r  u_lab/sync1[4]_i_17/O
+                         net (fo=1, routed)           0.076     3.784    u_spim/sync1[4]_i_7_0
+    SLICE_X3Y189         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.037     3.821 r  u_spim/sync1[4]_i_15/O
+                         net (fo=1, routed)           0.021     3.842    u_spim/sync1[4]_i_15_n_0
+    SLICE_X3Y189         LUT6 (Prop_B6LUT_SLICEL_I2_O)
+                                                      0.038     3.880 r  u_spim/sync1[4]_i_7/O
+                         net (fo=1, routed)           0.068     3.948    u_spim/sync1[4]_i_7_n_0
+    SLICE_X3Y189         LUT6 (Prop_C6LUT_SLICEL_I2_O)
+                                                      0.021     3.969 r  u_spim/sync1[4]_i_3/O
+                         net (fo=1, routed)           0.049     4.018    u_spim/sync1[4]_i_3_n_0
+    SLICE_X3Y188         LUT6 (Prop_D6LUT_SLICEL_I2_O)
+                                                      0.077     4.095 r  u_spim/sync1[4]_i_1/O
+                         net (fo=2, routed)           0.132     4.227    u_spim/g_pmod[0].u_io[4]
+    SLICE_X10Y188        LUT6 (Prop_H6LUT_SLICEM_I5_O)
+                                                      0.038     4.265 r  u_spim/rx_n1_i_2/O
+                         net (fo=1, routed)           0.048     4.313    u_pe/u_chip/u_line/rx_n1_reg
+    SLICE_X10Y188        LUT5 (Prop_C6LUT_SLICEM_I0_O)
+                                                      0.076     4.389 r  u_pe/u_chip/u_line/rx_n1_i_1/O
+                         net (fo=1, routed)           0.067     4.456    u_pe/u_chip/rx_n1_reg0
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/rx_n1_reg/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_mmcm fall edge)
+                                                     10.417    10.417 f  <hidden>
+    PS8_X0Y0             PS8                          0.000    10.417 f  u_ps/pe_ps_i/ps/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.164    10.581    u_ps/pe_ps_i/ps/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y73        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.023    10.604 f  u_ps/pe_ps_i/ps/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=3408, routed)        1.359    11.963    pl_clk0
+    MMCM_X0Y0            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT1)
+                                                     -0.079    11.884 f  u_mmcm/CLKOUT1
+                         net (fo=3, routed)           0.208    12.092    clk_mmcm
+    BUFGCE_X0Y23         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.026    12.118 f  u_clk_buf/O
+    X0Y2 (CLOCK_ROOT)    net (fo=3700, routed)        1.406    13.524    u_pe/u_chip/clk
+    SLICE_X10Y188        FDCE                                         r  u_pe/u_chip/rx_n1_reg/C  (IS_INVERTED)
+
+
+
+

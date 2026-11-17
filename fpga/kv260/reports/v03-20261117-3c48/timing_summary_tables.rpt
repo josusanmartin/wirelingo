@@ -1,0 +1,214 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date              : Tue Nov 17 18:07:46 2026
+| Host              : <build host>
+| Command           : report_timing_summary -max_paths 20 -file <build>/out/timing_summary.rpt
+| Design            : kv260_top
+| Device            : xck26-sfvc784
+| Speed File        : -2LV  PRODUCTION 1.31 12-08-2025
+| Design State      : Routed
+| Temperature Grade : C
+--------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Summary Report
+
+------------------------------------------------------------------------------------------------
+| Timer Settings
+| --------------
+------------------------------------------------------------------------------------------------
+
+  Enable Multi Corner Analysis               :  Yes
+  Enable Pessimism Removal                   :  Yes
+  Pessimism Removal Resolution               :  Nearest Common Node
+  Enable Input Delay Default Clock           :  No
+  Enable Preset / Clear Arcs                 :  No
+  Disable Flight Delays                      :  No
+  Ignore I/O Paths                           :  No
+  Timing Early Launch at Borrowing Latches   :  No
+  Borrow Time for Max Delay Exceptions       :  Yes
+  Merge Timing Exceptions                    :  Yes
+  Inter-SLR Compensation                     :  Conservative
+
+  Corner  Analyze    Analyze    
+  Name    Max Paths  Min Paths  
+  ------  ---------  ---------  
+  Slow    Yes        Yes        
+  Fast    Yes        Yes        
+
+
+------------------------------------------------------------------------------------------------
+| Report Methodology
+| ------------------
+------------------------------------------------------------------------------------------------
+
+No report available as report_methodology has not been run prior. Run report_methodology on the current design for the summary of methodology violations.
+
+
+
+check_timing report
+
+Table of Contents
+-----------------
+1. checking no_clock (0)
+2. checking constant_clock (0)
+3. checking pulse_width_clock (0)
+4. checking unconstrained_internal_endpoints (0)
+5. checking no_input_delay (8)
+6. checking no_output_delay (8)
+7. checking multiple_clock (0)
+8. checking generated_clocks (0)
+9. checking loops (0)
+10. checking partial_input_delay (0)
+11. checking partial_output_delay (0)
+12. checking latch_loops (0)
+
+1. checking no_clock (0)
+------------------------
+ There are 0 register/latch pins with no clock.
+
+
+2. checking constant_clock (0)
+------------------------------
+ There are 0 register/latch pins with constant_clock.
+
+
+3. checking pulse_width_clock (0)
+---------------------------------
+ There are 0 register/latch pins which need pulse_width check
+
+
+4. checking unconstrained_internal_endpoints (0)
+------------------------------------------------
+ There are 0 pins that are not constrained for maximum delay.
+
+ There are 0 pins that are not constrained for maximum delay due to constant clock.
+
+
+5. checking no_input_delay (8)
+------------------------------
+ There are 0 input ports with no input delay specified.
+
+ There are 8 input ports with no input delay but user has a false path constraint. (MEDIUM)
+
+
+6. checking no_output_delay (8)
+-------------------------------
+ There are 0 ports with no output delay specified.
+
+ There are 8 ports with no output delay but user has a false path constraint (MEDIUM)
+
+ There are 0 ports with no output delay but with a timing clock defined on it or propagating through it
+
+
+7. checking multiple_clock (0)
+------------------------------
+ There are 0 register/latch pins with multiple clocks.
+
+
+8. checking generated_clocks (0)
+--------------------------------
+ There are 0 generated clocks that are not connected to a clock source.
+
+
+9. checking loops (0)
+---------------------
+ There are 0 combinational loops in the design.
+
+
+10. checking partial_input_delay (0)
+------------------------------------
+ There are 0 input ports with partial input delay specified.
+
+
+11. checking partial_output_delay (0)
+-------------------------------------
+ There are 0 ports with partial output delay specified.
+
+
+12. checking latch_loops (0)
+----------------------------
+ There are 0 combinational latch loops in the design through latch input
+
+
+
+------------------------------------------------------------------------------------------------
+| Design Timing Summary
+| ---------------------
+------------------------------------------------------------------------------------------------
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      0.529        0.000                      0                23007        0.012        0.000                      0                23007        0.975        0.000                       0                  7999  
+
+
+All user specified timing constraints are met.
+
+
+------------------------------------------------------------------------------------------------
+| Clock Summary
+| -------------
+------------------------------------------------------------------------------------------------
+
+Clock           Waveform(ns)         Period(ns)      Frequency(MHz)
+-----           ------------         ----------      --------------
+clk_pl_0        {0.000 5.000}        10.000          100.000         
+  clk_alt_mmcm  {0.000 10.885}       21.771          45.933          
+    gclk_alt    {0.000 10.885}       21.771          45.933          
+    mclk_alt    {0.000 10.885}       21.771          45.933          
+  clk_d_mmcm    {0.000 1.250}        2.500           400.000         
+  clk_mmcm      {0.000 10.417}       20.833          48.000          
+    gclk_pe     {0.000 10.417}       20.833          48.000          
+    mclk_pe     {0.000 10.417}       20.833          48.000          
+sck             {0.000 10.416}       20.833          48.001          
+
+
+------------------------------------------------------------------------------------------------
+| Intra Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+Clock               WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----               -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+clk_pl_0              2.976        0.000                      0                11613        0.012        0.000                      0                11613        2.000        0.000                       0                  3408  
+  clk_alt_mmcm                                                                                                                                                   20.392        0.000                       0                     3  
+    gclk_alt         18.394        0.000                      0                  342        0.079        0.000                      0                  342       10.610        0.000                       0                   139  
+    mclk_alt          5.160        0.000                      0                  949        0.025        0.000                      0                  949       10.308        0.000                       0                   432  
+  clk_d_mmcm          0.529        0.000                      0                  778        0.022        0.000                      0                  778        0.975        0.000                       0                   312  
+  clk_mmcm            5.217        0.000                      0                 7024        0.029        0.000                      0                 7024        9.840        0.000                       0                  3704  
+    gclk_pe          17.457        0.000                      0                  342        0.079        0.000                      0                  342       10.142        0.000                       0                   139  
+    mclk_pe           4.692        0.000                      0                  949        0.025        0.000                      0                  949        9.840        0.000                       0                   432  
+sck                   7.534        0.000                      0                  261        0.100        0.000                      0                  261       10.141        0.000                       0                   138  
+
+
+------------------------------------------------------------------------------------------------
+| Inter Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+clk_mmcm      mclk_alt           15.616        0.000                      0                   92                                                                        
+gclk_alt      clk_mmcm            2.422        0.000                      0                    9                                                                        
+mclk_alt      clk_mmcm           15.764        0.000                      0                   76                                                                        
+gclk_pe       clk_mmcm            7.227        0.000                      0                    9        0.606        0.000                      0                    9  
+mclk_pe       clk_mmcm            7.388        0.000                      0                   76        0.648        0.000                      0                   76  
+sck           clk_mmcm           20.005        0.000                      0                   70                                                                        
+clk_mmcm      mclk_pe            10.849        0.000                      0                   39        0.351        0.000                      0                   39  
+clk_mmcm      sck                15.616        0.000                      0                   86                                                                        
+
+
+------------------------------------------------------------------------------------------------
+| Other Path Groups Table
+| -----------------------
+------------------------------------------------------------------------------------------------
+
+Path Group         From Clock         To Clock               WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------         ----------         --------               -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+**async_default**  clk_mmcm           clk_mmcm                 5.181        0.000                      0                 2026        2.081        0.000                      0                 2026  
+**async_default**  clk_pl_0           clk_pl_0                 8.471        0.000                      0                   96        0.270        0.000                      0                   96  
+**async_default**  mclk_alt           mclk_alt                 7.932        0.000                      0                   84        0.977        0.000                      0                   84  
+**async_default**  clk_mmcm           mclk_pe                 18.149        0.000                      0                   53        0.414        0.000                      0                   53  
+**async_default**  mclk_pe            mclk_pe                  7.464        0.000                      0                   84        0.977        0.000                      0                   84  
+
+

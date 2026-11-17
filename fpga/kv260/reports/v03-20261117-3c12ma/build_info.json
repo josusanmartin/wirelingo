@@ -1,0 +1,11 @@
+{
+ "rtl_rev": "1ea5cb7eda89f28e955332b2563a18eb53eabf1a",
+ "head": "260ddb12107e837bea9582e1dabdb0d974cea1b2",
+ "dirty": false,
+ "digest": "d33ded58",
+ "cores": 3,
+ "pmod_drive": 12,
+ "clk_div": 24,
+ "build_time": 1794937036,
+ "build_utc": "2026-11-17 17:37:16"
+}

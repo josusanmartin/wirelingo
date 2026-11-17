@@ -219,6 +219,33 @@ needs a 50 MHz app, `usb_replay_demo.py` a 48 MHz one.
 
 ## Results
 
+### The three bitstreams (2026-11-17, Vivado 2026.1 on runner1, `nice -n 19`)
+
+RTL revision `1ea5cb7` (the CRC retime included), clean; one Vivado job at a time.
+Timing met in all three, 0 critical warnings in `vivado.log`. The PMOD pins' DRIVE
+read back from each routed checkpoint (`get_property DRIVE` on the 8 `pmod[*]`
+ports): 4, 4 and 12 mA, SLOW, LVCMOS33, as each `build_info.json` records.
+
+| App | Built from | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
+|---|---|---|---|---|---|---|---|
+| `protoemu3c48` (clk_div 25) | 1658d7a | 63ce1510 | 4 mA | +0.529 / +0.012 | SPI device clock (400 MHz) internal; its crossings are cut at this clock | 13605 / 7211 | `37284f02c2cff8abd295e6ad017c5b8a90dac0036f84ac75645a6e64f3905035` |
+| `protoemu3c` (clk_div 24) | 0dc5765 | 63ce1510 | 4 mA | +0.050 / +0.018 | SPI device -> protoemu clock (2.5 ns budget) | 13608 / 7211 | `a7c0ede7a0a603c172c1e8efd3e57645f3e5fd1918b78b3d5fa293bb76706dbf` |
+| `protoemu3c12ma` (clk_div 24) | 260ddb1 | d33ded58 | 12 mA | +0.148 / +0.017 | protoemu clock -> SPI device (2.5 ns budget) | 13596 / 7211 | `8d9c3a1f7eecfd4f6df7564c031338585c18bd3392aeaad027fa8156affb8a8d` |
+
+The commits differ only in host software, tests and docs, not in any RTL input, so
+the three carry one RTL revision; the digest covers the staged RTL and fabric
+sources (the 12 mA build's staged `kv260.xdc` has the DRIVE line, hence its own
+digest). `protoemu3c`'s +0.050 ns is below the v0.3 builds recorded in
+fpga/kv260/README.md (+0.133, +0.202 and +0.276 ns, on the same class of 2.5 ns
+crossing, which moves by a few hundred ps between placements). It is met, and the
+path is pe_lab's SPI device (the v2 spi demo's test fixture), not the chip. Reports, build host
+and paths redacted: [v03-20261117-3c48](../fpga/kv260/reports/v03-20261117-3c48/),
+[v03-20261117-3c](../fpga/kv260/reports/v03-20261117-3c/),
+[v03-20261117-3c12ma](../fpga/kv260/reports/v03-20261117-3c12ma/). The bitstreams stay
+on the build host (`~/protoemu-flow/bl-fpga-3core/fpga-{3c48,3c,3c12ma}/build/out/`)
+and in the builder's untracked output directories; install with the commands above.
+None has been on the board yet.
+
 ### KV260 RTL simulation at 3 cores (2026-11-17, runner1)
 
 `make -C fpga/kv260/sim KV260_CORES=3` (kv260_top, pe_spim, pe_lab and the staged
