@@ -10,7 +10,7 @@ RTL on tested traces, and that is all that connects these results to the RTL
 
 The sweep found six weaknesses. Branch `fault-fixes` fixed four of them in the
 firmware (1, 2, 5 and 6 below; base `0232d4d`) and left two (3: expected I2C
-behaviour; 4: a CAN check outside the README's scope). **The KV260 runs,
+behaviour; 4: a CAN check outside the firmware table's scope). **The KV260 runs,
 including Linux's enumeration of `usb_enum`, were made with the firmware
 before these fixes.** `uart_rx`, `i2c_master`, `can_rx` and `usb_enum` as
 they are now have not run on the FPGA, and those results apply to them only
@@ -211,7 +211,7 @@ status 1 and ACKs. The payload is intact. A check of the CRC delimiter alone
 would be a few words, but the ACK delimiter and EOF come after the status
 word is pushed, so checking them means pushing it about 8 bits later, a
 change to when the host learns of a frame. That is beyond "frames, not a full
-controller" in the README, so it is left.
+controller" in the firmware table ([verification.md](verification.md#what-runs-on-it)), so it is left.
 
 **5. `can_rx` answered a glitch on the idle bus with an error flag. Fixed.**
 Then one clock low on the idle bus (up to 47 tested) started a frame, and the

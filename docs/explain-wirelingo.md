@@ -353,8 +353,8 @@ was written after the RTL was frozen (`firmware/dmx512_tx.pasm:1-2`).
 
 **Evidence:** RTL simulation at 50 MHz measures BREAK 176.000 us and MAB
 12.000 us, and sigrok's `dmx512` decoder agrees (`docs/post-freeze-protocols.md`,
-the results table and the DMX512 section). The KV260 run is in the README's
-`dmx512_tx` row.
+the results table and the DMX512 section). The KV260 run is in the firmware
+table's `dmx512_tx` row ([verification.md](verification.md#what-runs-on-it)).
 
 With SDF at the typical corner, BREAK measures 175999.83 ns, because the pad's
 rise and fall delays differ. The test first failed on exact equality. It now

@@ -2,7 +2,8 @@
 
 protoemu is a protocol emulator built as **firmware on small bit-banging
 cores**, not as fixed peripherals. This page maps each claim to its evidence
-and the command that reproduces it. Setup is in the README (Python venv, OSS
+and the command that reproduces it. Setup is in the README and in
+[verification.md](verification.md#verification-in-one-paragraph) (Python venv, OSS
 CAD Suite).
 
 ## What is new
@@ -130,6 +131,23 @@ board measurements still need their own evidence.
   delay validation needs STA.
 
 ## Where things are
+
+The repository's layout (this table was the README's):
+
+| Path | What |
+|------|------|
+| `docs/` | `release.md` (the release build), `summary.md` (two pages), `status.md` (status in detail), `line-unit-settings.md`, `isa.md` (spec), `asm.md` (assembler), `methodology.md` (AI-assisted design and verification), `verification.md`, `physical.md`, `info.md` (TT datasheet) |
+| `src/` | RTL: `pe_core`, `pe_fifos`/`pe_fifo`, `pe_chip` (cores + IMEM + pins), `pe_imem`, `pe_hostport` (SPI, 1-bit or quad), TT top `project.v` |
+| `tools/pe/` | `isa`, `asm` (assembler), `sim` (golden model), `host` (register writes), `modelhost`, `randprog`, USB/CAN helpers, `postfreeze` (host side and pins-only models of the post-freeze protocols) |
+| `tools/micropython/` | demo-board driver and generated firmware bundle |
+| `firmware/` | `.pasm` programs |
+| `test/` | cocotb top-level and lockstep tests; `test/model/` pytest firmware tests |
+| `formal/` | SymbiYosys proofs |
+| `ocaml/` | the chip described in Hardcaml (`ocaml/rtl/`, proven equivalent to `src/`), and the assembler, cycle model and host tools in OCaml ([hardcaml-port.md](hardcaml-port.md)) |
+| `fpga/kv260/` | Kria KV260 build, app packaging, fabric SPI master and hardware bring-up tests |
+| `flow/`, `librelane_plugin_protoemu.py` | hardening config generator, SRAM power stripes, experiment and GL scripts |
+
+And in particular:
 
 * [isa.md](isa.md): the spec.
 * [verification.md](verification.md): the method, its limits, bugs found.

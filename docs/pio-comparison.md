@@ -378,6 +378,42 @@ benchmarked against PRU code.
   serial interface block, such as an SPI or I2C controller" (§3.1), on a 40 nm
   process. No per-mm² comparison is made here.
 
+## What the ISA adds to PIO
+
+This list was the README's section "What we'd do differently from PIO". The
+ISA starts from the RP2040's PIO and adds what real protocols kept asking
+for ([isa.md](isa.md) is normative):
+
+- **Room for real programs:** 256 instructions per core, in its own bank (PIO: 32
+  shared).
+- **Registers and arithmetic:** 16-bit R0–R3, a 16-bit immediate load, an ALU
+  with Z/C flags.
+- **WAITs that can't hang and don't miss edges:** any WAIT can time out; it can
+  wait on a rise, fall or any edge, caught at full clock resolution even when
+  the core ticks slowly; and it can be qualified by a second pin ("SDA falls
+  while SCL is high" is one instruction). v2: or wait until any of 8 pins
+  differs from a register, with the timeout counter as the timestamp.
+- **Pins:** per-pin open drain, `PIN p, hi/lo/toggle/hiz` on any pin, 8 virtual
+  pins as wires between cores, per-pin ownership.
+- **A CRC tap** (any polynomial of 1 to 32 bits) fed by the shift registers, and
+  **FIFO join** (RXF as a second TX stage) for line rates above what the SPI
+  host port can stream.
+- **A line unit** beside core 0: NRZI, bit stuffing, end-of-packet detection
+  and Manchester decoding with a phase-tracking loop, so one core runs a whole
+  USB device, low or full speed (at 48 MHz), and 10BASE-T receive meets
+  802.3's ±13.5 ns edge jitter at 50 MHz (model and RTL simulation; the
+  release build closes 50 MHz at the typical and fast corners only, and at
+  40 MHz, which closes everywhere by inference from the 48 MHz STA (no run at
+  25 ns), receive tolerates ±12 ns).
+- **A host link that keeps up:** quad SPI at SCK = clk, 193 Mbit/s of payload
+  at a 50 MHz clock in RTL simulation and 193.6 Mbit/s on the FPGA, against
+  its fabric SPI master on the same clock; not yet measured through the pads
+  or from the demo board. STA at the tile's pins (not silicon) closes 50 MHz
+  SCK only while the pads and board add at most about 6.8 ns for SCK in plus
+  data back, 3.4 ns each way if equal (an earlier 3-core layout,
+  GRT-estimated; about 3.6 ns each way at 48 MHz, an estimate;
+  [isa.md §6.1](isa.md)).
+
 ## Where PIO wins
 
 1. **Speed.** 133 MHz (200 MHz overvolted) on 40 nm against 50 MHz on 130 nm:

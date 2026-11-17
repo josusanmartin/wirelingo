@@ -42,9 +42,9 @@ program, not a new chip. v0.3 adds three: `eth10_tx_fcs` and `eth10_rx_fcs`
 append and check the 10BASE-T FCS in the engine (model, RTL simulation and
 the 3-core netlist, functional; `eth10_rx_fcs` needs 50 MHz), and
 `usb_enum_ep1` is the autonomous USB device with an interrupt IN endpoint
-(model, RTL at full speed, the 3-core netlist, functional). The README's
-protocol table gives each program's clock and where timing closes at it
-([README](../README.md#what-runs-on-it-and-how-far-each-is-proven)).
+(model, RTL at full speed, the 3-core netlist, functional). The protocol table
+in [status.md](status.md#what-runs-on-it-and-how-far-each-is-proven) gives each
+program's clock and where timing closes at it.
 
 **The line unit is a fixed menu that software picks from.** It offers line
 codings (NRZ, NRZI, Manchester), stuffing rules, frame endings and receive
@@ -176,11 +176,11 @@ receipts (`uart_rx`, `i2c_master`, `can_rx`, `usb_enum`, `usb_fs_dev`,
 `usb_ls_dev`, `usb_ls_tx`). The 3-core release run's gate-level suite
 (2026-11-16) ran the current version of all of them but `can_rx`, which has
 no gate-level test; their FPGA results apply to them only after a rerun; the
-[README's firmware table](../README.md#what-runs-on-it) and
+[firmware table](verification.md#what-runs-on-it) and
 [verification-story.md](verification-story.md) say which run used which
 version. SWD exists on the model only and is parked.
 
-**Read next:** the [README](../README.md) for the full tables;
+**Read next:** [status.md](status.md) and [verification.md](verification.md) for the full tables;
 [guide.md](guide.md) maps each claim to the command that reproduces it;
 [explain-wirelingo.md](explain-wirelingo.md) walks through the design for a
 reader with no hardware background.

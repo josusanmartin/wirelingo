@@ -74,7 +74,7 @@ SMBus with PEC and RC-5 infrared, and, new with v0.3, a 10BASE-T transmitter
 that appends the FCS and a receiver that checks it in the engine
 (`eth10_tx_fcs`, `eth10_rx_fcs`) and the autonomous USB device with an
 interrupt IN endpoint (`usb_enum_ep1`). The level differs by program, and the
-README's firmware table gives it for each: most run through the SPI port in
+firmware table ([verification.md](verification.md#what-runs-on-it)) gives it for each: most run through the SPI port in
 RTL simulation, while CAN, JTAG, 1-Wire, PS/2, WS2812 and the I2C sniffer are
 checked on the cycle model, which is lockstep-checked against the RTL. An SWD
 debug probe exists on the model only, and is parked.

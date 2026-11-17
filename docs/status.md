@@ -25,6 +25,75 @@ results below belong to the earlier 6x4, 2-core v0.2 chip.
 | **Historical signed-off layout (6x4 run fo6)** | Netlist formally equivalent to the RTL; 50 MHz at all three corners; DRC, LVS and antenna clean; Tiny Tapeout precheck passes; all 29 top-level tests at gate level | Timing-annotated gate level covers directed subsets, and analogue behaviour is not simulated |
 | **Simulation and formal** | A Python model and the RTL compared cycle by cycle; formal proofs of the FIFOs, host port, core invariants and line unit; injected bugs caught | Proofs cover the listed properties, not the whole chip |
 
+## What runs on it, and how far each is proven
+
+This section and its table were the README's; the README now has a shorter table.
+
+Columns: **M** model (cycle-accurate, lockstep-checked against the RTL),
+**R** RTL simulation through the real SPI host port, **G** gate level on
+fo6's signed-off netlist (the historical 6x4, 2-core v0.2 chip) unless the
+row says "3-core", **F** RTL in FPGA fabric (Kria KV260) against the
+other core, a pattern generator or, where it says so, Linux. Column F's
+results are for the v0.2 two-core RTL: the 3-core v0.3 RTL that ships has one
+board run, a smoke test on 2026-11-10 (bring-up, a UART ring over the three
+cores, CRC32 on each, the quad host port), made before the CRC retime of
+2026-11-12 ([fpga/kv260](../fpga/kv260/README.md)). A **\*** means
+that level was reached by an earlier version of that firmware, and the
+current one needs a rerun there. "Suppl." marks a gate-level run outside the
+release gate. No column is silicon. A blank means no test at that level. The
+[full firmware table](verification.md#what-runs-on-it) gives each program's limits.
+
+**Clock, and where timing closes.** The release build's project clock is
+48 MHz. Its STA closes 48 MHz at every corner, and so any slower clock by
+inference (a longer period only adds setup time on same-clock paths; no slower
+clock was timed separately); 50 MHz
+closes at the typical and fast corners only (the slow corner misses by
+0.40 ns; [physical.md](physical.md#the-3-core-release-candidate-2026-11-15)).
+In the column, **any** means the program's bit rate is a CLKDIV setting
+(its header gives the divider at 48 or 50 MHz), so it runs at 48 MHz with
+the divider set for it; `test/test.py` runs the RTL at 50 MHz unless a test
+sets another clock, so most of those RTL results are at 50 MHz. "3-core" in
+G: the release netlist, which passes all 30 `test/test.py`
+tests functionally (in the rehearsal and in the release run); its SDF sets ran the slow corner at 20.832 ns (48 MHz)
+([release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate)).
+
+| Protocol | Firmware | Clock (timing at it) | M | R | G | F |
+|---|---|---|---|---|---|---|
+| UART 8N1 | `uart_tx`, `uart_rx` | any | yes | yes | yes (`uart_rx`\*); 3-core | yes (`uart_rx`\*) |
+| SPI master: modes 0-3, packed, 4 clocks per SCK | `spi_master`, `spi_master_modes`, `spi_master_packed`, `spi_master_fast` | any | yes | `spi_master`, `spi_master_packed`, `spi_master_fast` (modes 1-3: model and FPGA only) | `spi_master`, `spi_master_fast`; `spi_master_packed` suppl.; 3-core: `spi_master`, `spi_master_fast` | yes |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | yes | master, target | master\*, target; 3-core: master, target | yes (master\*) |
+| Logic analyzer, then an I2C target cloning the captured device | `la_capture` + `i2c_device` | any | yes | yes | yes; 3-core | yes |
+| USB low speed, two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | exactly 48 MHz: every corner | yes | yes | yes (`usb_ls_tx`\*); 3-core | |
+| USB low speed, one core and the line unit | `usb_ls_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core | yes\* |
+| USB full speed (12 Mbit/s), one core and the line unit | `usb_fs_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core, also with SDF | yes\*, also with Linux |
+| USB device that enumerates by itself | `usb_enum` | exactly 48 MHz: every corner | yes | yes | yes\*, also with SDF; 3-core, also with SDF | yes\*, also with Linux |
+| The same with an interrupt IN endpoint 1 (v0.3) | `usb_enum_ep1` | exactly 48 MHz: every corner | yes | full speed | 3-core (full speed) | |
+| 10BASE-T transmit, receive | `eth10_tx`, `eth10_rx` | 40 MHz (every corner, inferred from the 48 MHz STA, not timed separately) or 50 MHz (typical and fast only), not 48; 802.3's ±13.5 ns jitter only at 50 MHz | yes | yes | yes; 3-core | yes |
+| 10BASE-T with carrier sense; ARP, ping and UDP echo with the host's stack | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz, as above | yes | yes | yes | yes, one frame at a time, also with Linux |
+| 10BASE-T FCS appended and checked in the engine (v0.3, the 32-bit CRC tap) | `eth10_tx_fcs`, `eth10_rx_fcs` | `eth10_rx_fcs`: 50 MHz only (typical and fast only); `eth10_tx_fcs`: 40 or 50 MHz | yes | yes (core 1 to core 0, 50 MHz) | 3-core | |
+| 10BASE-T cut-through match; match and reply with no host | `eth10_match`, `eth10_reply` | 40 or 50 MHz, as above | yes | `eth10_reply` | | `eth10_match` |
+| RMII, 100 Mbit/s through an external PHY (a study) | `rmii_rx`, `rmii_tx`, `rmii_match` | 50 MHz only (typical and fast only) | yes | yes | | |
+| CAN 2.0A | `can_tx`, `can_rx` | any | yes | | | yes (`can_rx`\*) |
+| JTAG, 1-Wire, PS/2 device, WS2812 | `jtag`, `onewire`, `ps2_device`, `ws2812` | any | yes | | | yes |
+| Post-freeze: DMX512, LIN, NEC, I2S, Wiegand, DShot600, DALI, Modbus RTU, MIDI, quadrature encoder, HDMI-CEC, ISO 7816-3, SMBus, RC-5 | 21 programs | any | yes | yes | yes, also with SDF | yes |
+| MDIO, a QSFP-style module map, PMBus | `mdio_master`, `mdio_phy`, `i2c_device`, `smbus_host` | any | yes | yes | | |
+| Pulse timestamps | `pps_capture` | any | yes | yes | | |
+| UART to a PC over USB | `usb_uart_*`, four variants | exactly 48 MHz: every corner | yes | three of four | the same three, suppl. | |
+| HD44780 4-bit, ATA PIO subset (blind test) | `hd44780_4bit`, `ata_pio` | any | yes | yes | | |
+| SWD probe (parked) | `swd_probe` | | yes | | | |
+
+fo6's release gate's gate-level runs used software `5457d8e`; the 3-core release run's used the shipping commit `2c97c15`. The post-freeze,
+network-stack and host-workflow runs on the same netlist are supplementary
+receipts outside the gate; the host-workflow ones (`test_usb_uart_rtl` 3/3,
+`test_spi_packed_host` 1/1, functional, validation `af2c097`) are in
+[docs/release-evidence.md](release-evidence.md). The post-freeze SDF runs
+pass at the typical corner, and at the slow and fast corners in supplementary
+single-case runs. The FPGA runs against
+Linux: USB in [fpga/kv260](../fpga/kv260/README.md#result-against-linux-low-speed-2026-10-30)
+and [evidence/kv260-usb-20261030](../evidence/kv260-usb-20261030/README.md); the
+network stack in
+[evidence/fabric-ping-20261103](../evidence/fabric-ping-20261103/README.md).
+
 ## Failures we found in our own work, and a test we did not prepare for
 
 * [docs/fault-testing.md](fault-testing.md): seeded wire faults (glitches,
@@ -125,9 +194,9 @@ yet, so neither archive is published ([docs/release-evidence.md](release-evidenc
   and in RTL simulation (core 1 to core 0 at 50 MHz), and functionally on
   the 3-core rehearsal netlist. `eth10_rx_fcs` needs 50 MHz, which the
   candidate closes at the typical and fast corners only; 10BASE-T's other
-  programs run at 40 or 50 MHz, not 48. The README's protocol table gives
+  programs run at 40 or 50 MHz, not 48. The protocol table below gives
   each program's clock and where timing closes at it
-  ([README](../README.md#what-runs-on-it-and-how-far-each-is-proven)).
+  ([below](#what-runs-on-it-and-how-far-each-is-proven)).
 * Measured in simulation against the RP2040 PIO's reference programs,
   including where PIO is better ([docs/pio-comparison.md](pio-comparison.md)).
 * **Post-freeze protocol challenge:** with the v0.2 RTL frozen at the time
