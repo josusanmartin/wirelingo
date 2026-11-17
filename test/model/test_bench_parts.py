@@ -229,8 +229,10 @@ def test_another_apps_clock_refuses_and_closes(tmp_path):
 
 def test_the_48_mhz_app_is_a_parts_app(tmp_path):
     assert board_run(tmp_path, ok_action, guard="protoemu3c48", clk_div=25)[0] == br.EXIT_OK
-    assert all(set(s.apps) == set(fabric_guard.apps_at(50, cores=3) + fabric_guard.apps_at(48, cores=3))
-               for s in bp.STEPS)
+    # every 3-core app at 50 or 48 MHz with the default (4 mA) drive: not protoemu3c12ma
+    four_ma = {a for a in fabric_guard.apps_at(50, cores=3) + fabric_guard.apps_at(48, cores=3)
+               if a not in fabric_guard.APP_DRIVE}
+    assert four_ma == {"protoemu3c", "protoemu3c48"} and all(set(s.apps) == four_ma for s in bp.STEPS)
 
 
 def boom(ctx):
