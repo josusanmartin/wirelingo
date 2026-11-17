@@ -30,7 +30,9 @@ check    frames from CHIP_MAC with ethertype 0x88B5 in a classic pcap (tcpdump -
 compare  bench_eth.py eth-rx's --save file (the runner's record, frames under
          "result") against the laptop's own capture of
          its sends: each frame the chip received (FCS included) must equal a sent
-         frame plus zlib's FCS. Exit 0 = at least 10 equal, none different.
+         frame plus zlib's FCS. A frame whose sequence number is not in the
+         capture (sent outside it) is counted apart; one that isn't send's
+         layout is different. Exit 0 = at least 10 equal, none different.
 filter   copies only frames whose source or destination is one of the two demo
          MACs and whose ethertype is 0x88B5: nothing else the laptop said.
 
@@ -288,7 +290,10 @@ def cmd_compare(a):
     for f in got.get("frames", []):
         fr = bytes.fromhex(f["hex"])
         seq = parse_rx_seq(fr)
-        if seq is None or seq not in sent:
+        if seq is None:                          # not send's layout: bytes changed on the way
+            different += 1
+            continue
+        if seq not in sent:                      # sent before the capture started, or after it ended
             unknown += 1
             continue
         if fr == sent[seq] + fcs(sent[seq]) and f.get("fcs_good"):

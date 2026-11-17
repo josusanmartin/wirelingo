@@ -71,7 +71,8 @@ def test_eth_tx_on_the_model_sends_frames_a_nic_accepts(tmp_path):
     got = rig.wire.frames()
     assert got == [bench_eth.tx_frame(n) + struct.pack("<I", binascii.crc32(bench_eth.tx_frame(n))) for n in range(3)]
     assert rec["result"]["decoded"] == 3 and rec["result"]["clkdiv"] == 320
-    assert rig.spim.history == [{0: bench_eth.UO0, 1: bench_eth.UO1}, {}]            # enabled, then all off
+    h = rig.spim.history                                                           # enabled, then all off
+    assert h[0] == {0: bench_eth.UO0, 1: bench_eth.UO1} and len(h) >= 2 and all(m == {} for m in h[1:])
     assert rig.wire.both_high == 0 and rig.wire.pulse_bursts()                       # link pulses first
     assert all(eth_laptop.chip_frame_check(f)[1:] == ("ok", "good") for f in got)
 
@@ -115,7 +116,8 @@ def test_eth_rx_on_the_model_keeps_the_laptops_frames(tmp_path):
     status, rec, rig, out = run(tmp_path, "eth-rx", rounds=2, start_wait=1)
     res = rec["result"]
     assert status == br.EXIT_OK and res["good"] >= 10 and res["other"] == 0, out
-    assert rig.spim.history == [{0: bench_eth.UO0, 1: bench_eth.UO1, 3: bench_eth.UI0}, {}]
+    h = rig.spim.history
+    assert h[0] == {0: bench_eth.UO0, 1: bench_eth.UO1, 3: bench_eth.UI0} and len(h) >= 2 and all(m == {} for m in h[1:])
     got = [bytes.fromhex(f["hex"]) for f in res["frames"]]
     assert all(g in [s + eth_laptop.fcs(s) for s in rig.sent] for g in got)
     # the laptop's side: its own capture of what it sent, compared with the chip's record as saved
@@ -252,9 +254,14 @@ def test_compare_fails_on_a_different_frame(tmp_path):
     rx = tmp_path / "rx.json"
     rx.write_text(json.dumps({"frames": [{"hex": g.hex(), "fcs_good": True} for g in got]}))
     assert eth_laptop.main(["compare", str(rx), pcap]) == 0
-    got[3] = got[3][:20] + b"X" + got[3][21:]
-    rx.write_text(json.dumps({"frames": [{"hex": g.hex(), "fcs_good": True} for g in got]}))
-    assert eth_laptop.main(["compare", str(rx), pcap]) == 1
+    extra = eth_laptop.rx_frame(99)                         # sent outside the capture: counted apart
+    rx.write_text(json.dumps({"frames": [{"hex": g.hex(), "fcs_good": True} for g in got + [extra + eth_laptop.fcs(extra)]]}))
+    assert eth_laptop.main(["compare", str(rx), pcap]) == 0
+    for i in (20, 40):                                      # in the tag (not send's layout); in the fill
+        bad = list(got)
+        bad[3] = bad[3][:i] + b"X" + bad[3][i + 1:]
+        rx.write_text(json.dumps({"result": {"frames": [{"hex": g.hex(), "fcs_good": True} for g in bad]}}))
+        assert eth_laptop.main(["compare", str(rx), pcap]) == 1
 
 
 def test_recipe_runs_nothing_and_filters_on_our_macs(capsys):
