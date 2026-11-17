@@ -27,7 +27,8 @@ check    frames from CHIP_MAC with ethertype 0x88B5 in a classic pcap (tcpdump -
          and, when the capture kept the FCS (ethtool -K IF rx-fcs on), each FCS
          against zlib's CRC-32. Exit 0 = at least 99 % of --expect frames, every
          payload right, no FCS wrong.
-compare  bench_eth.py eth-rx's --save file against the laptop's own capture of
+compare  bench_eth.py eth-rx's --save file (the runner's record, frames under
+         "result") against the laptop's own capture of
          its sends: each frame the chip received (FCS included) must equal a sent
          frame plus zlib's FCS. Exit 0 = at least 10 equal, none different.
 filter   copies only frames whose source or destination is one of the two demo
@@ -273,6 +274,8 @@ def cmd_check(a):
 
 def cmd_compare(a):
     got = json.loads(pathlib.Path(a.rx_json).read_text())
+    if "frames" not in got:                      # bench_eth.py run eth-rx --save: the runner's record
+        got = got.get("result", {})
     recs, _ = read_pcap(a.pcap)
     sent = {}
     for _, fr in recs:

@@ -16,38 +16,23 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOST = ROOT / "fpga/kv260/host"
 sys.path.insert(0, str(HOST))
 import bench_eth  # noqa: E402
+import bench_run as br  # noqa: E402
 import eth_laptop  # noqa: E402
-import postfreeze_demo as pfd  # noqa: E402
-from pe import ethsim, isa, sim  # noqa: E402
+from pe import isa, sim  # noqa: E402
+
+STEP = {s.name: s for s in bench_eth.STEPS}
 
 
-class FakeSpim:
-    def __init__(self):
-        self.calls = []
-
-    def pmod(self, mapping):
-        self.calls.append(dict(mapping))
-
-    def pmod_in(self):
-        return 0
-
-
-def ctx(rig):
-    return types.SimpleNamespace(rig=rig, spim=FakeSpim(), say=lambda *a: None, ask=lambda *a: "", app="protoemu3c12ma")
-
-
-def model_rig():
-    """pfd.ModelRig at 50 MHz on a 3-core model (the KV260 builds'), Wire on uo0/uo1 and ui0."""
-    from pe.modelhost import ModelHost
-    rig = pfd.ModelRig(50e6)
-    real = ModelHost.__init__.__defaults__
-    try:
-        ModelHost.__init__.__defaults__ = (256, 8, 3, 3)
-        rig.model_clock(50e6)
-    finally:
-        ModelHost.__init__.__defaults__ = real
-    assert rig.mh.read(sim.A_ID) == sim.id_value(3, 3)
-    return rig, ethsim.Wire(rig.mh, 50e6, td_pin=8)
+def run(tmp_path, name, **params):
+    """One step through bench_run.run_step on the model rig; (status, saved record, rig)."""
+    rig = bench_eth.EthModelRig()
+    assert rig.mh.read(sim.A_ID) == sim.id_value(3, 3)               # the 3-core chip
+    save = tmp_path / f"{name}.json"
+    out = []
+    status = br.run_step(STEP[name], bench_eth, make_rig=lambda: rig, guard=lambda: "protoemu3c12ma",
+                         params=dict({k: d for k, _, d, _ in bench_eth.PARAMS}, **params), save=str(save),
+                         out=out.append, model=True, lock=str(tmp_path / "lock"), state_path=str(tmp_path / "st"))
+    return status, json.loads(save.read_text()), rig, out
 
 
 # ---------------------------------------------------------------- constants shared with the laptop's file
@@ -78,17 +63,16 @@ def test_eth_laptop_is_standard_library_only():
 
 # ---------------------------------------------------------------- transmit
 
-def test_eth_tx_on_the_model_sends_frames_a_nic_accepts():
+def test_eth_tx_on_the_model_sends_frames_a_nic_accepts(tmp_path):
     """eth10_tx_fcs as the step loads and feeds it: link pulses, then frames whose FCS
     the chip computed; the Wire's decoder takes each with a good FCS (as a NIC would)."""
-    rig, wire = model_rig()
-    c = ctx(rig)
-    out = bench_eth.act_eth_tx(c, frames=3, seconds=0, sleep=lambda s: rig.wait(2e-5))
-    rig.wait(2e-4)
-    got = wire.frames()
+    status, rec, rig, out = run(tmp_path, "eth-tx", frames=3)
+    assert status == br.EXIT_OK and rec["pass"], out
+    got = rig.wire.frames()
     assert got == [bench_eth.tx_frame(n) + struct.pack("<I", binascii.crc32(bench_eth.tx_frame(n))) for n in range(3)]
-    assert out == {"frames": 3} and c.spim.calls == [{0: bench_eth.UO0, 1: bench_eth.UO1}]
-    assert wire.both_high == 0 and wire.pulse_bursts()                  # link pulses before the first frame
+    assert rec["result"]["decoded"] == 3 and rec["result"]["clkdiv"] == 320
+    assert rig.spim.history == [{0: bench_eth.UO0, 1: bench_eth.UO1}, {}]            # enabled, then all off
+    assert rig.wire.both_high == 0 and rig.wire.pulse_bursts()                       # link pulses first
     assert all(eth_laptop.chip_frame_check(f)[1:] == ("ok", "good") for f in got)
 
 
@@ -127,49 +111,67 @@ def test_rx_records_decode_drop_empties_and_flag_cut_records():
     assert not bench_eth.laptop_frame(a[:-1] + bytes([a[-1] ^ 1]))
 
 
-class BurstRig:
-    """Queues `per_burst` laptop frames on the Wire before each burst, and reads a
-    quarter of the step's burst (the same cadence; a shorter model run)."""
-
-    def __init__(self, rig, wire, per_burst=6):
-        self.rig, self.wire, self.per_burst, self.seq = rig, wire, per_burst, 0
-        self.sent = []
-
-    def burst(self, core, n, div, quad):
-        assert (core, n, div, quad) == (0, 4096, bench_eth.burst_div(50e6), True) and div == 10
-        for _ in range(self.per_burst):
-            body = eth_laptop.rx_frame(self.seq)
-            self.sent.append(body)
-            self.wire.send(body + eth_laptop.fcs(body))
-            self.seq += 1
-        return self.rig.burst(core, n // 4, div, quad)
-
-    def __getattr__(self, name):
-        return getattr(self.rig, name)
-
-
 def test_eth_rx_on_the_model_keeps_the_laptops_frames(tmp_path):
-    rig, wire = model_rig()
-    br = BurstRig(rig, wire)
-    c = ctx(br)
-    save = tmp_path / "rx.json"
-    out = bench_eth.act_eth_rx(c, rounds=2, save=str(save), sleep=lambda s: rig.wait(2e-5))
-    assert out["good"] >= 10 and out["other"] == 0, out
-    assert c.spim.calls == [{0: bench_eth.UO0, 1: bench_eth.UO1, 3: bench_eth.UI0}]
-    data = json.loads(save.read_text())
-    got = [bytes.fromhex(f["hex"]) for f in data["frames"]]
-    assert all(g in [s + eth_laptop.fcs(s) for s in br.sent] for g in got)
-    # the laptop's side: its own capture of what it sent, compared with the chip's
+    status, rec, rig, out = run(tmp_path, "eth-rx", rounds=2, start_wait=1)
+    res = rec["result"]
+    assert status == br.EXIT_OK and res["good"] >= 10 and res["other"] == 0, out
+    assert rig.spim.history == [{0: bench_eth.UO0, 1: bench_eth.UO1, 3: bench_eth.UI0}, {}]
+    got = [bytes.fromhex(f["hex"]) for f in res["frames"]]
+    assert all(g in [s + eth_laptop.fcs(s) for s in rig.sent] for g in got)
+    # the laptop's side: its own capture of what it sent, compared with the chip's record as saved
     pcap = tmp_path / "sent.pcap"
     eth_laptop.write_pcap(pcap, struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1),
-                          [(i * 0.001, s) for i, s in enumerate(br.sent)])
-    assert eth_laptop.main(["compare", str(save), str(pcap)]) == 0
+                          [(i * 0.001, s) for i, s in enumerate(rig.sent)])
+    assert eth_laptop.main(["compare", str(tmp_path / "eth-rx.json"), str(pcap)]) == 0
+
+
+def test_eth_rx_bursts_read_faster_than_a_word_fills():
+    assert bench_eth.burst_div(50e6) == 10            # 8 SCK x 10 = 80 clocks (1.6 us) a read
+    assert 8 * bench_eth.burst_div(50e6) < 24 * 5     # a 24-bit word fills in 120 clocks at 5 a bit
 
 
 def test_eth_rx_refuses_other_clocks():
-    rig = types.SimpleNamespace(f_clk=48e6)
+    ctx = types.SimpleNamespace(rig=types.SimpleNamespace(f_clk=48e6, sleep=None), params={})
     with pytest.raises(RuntimeError, match="50 MHz"):
-        bench_eth.act_eth_rx(ctx(rig), rounds=1)
+        bench_eth.act_eth_rx(ctx)
+
+
+# ---------------------------------------------------------------- the runner's rules for these steps
+
+@pytest.mark.parametrize("app", ["protoemu3c", "protoemu3c48", "protoemu", "protoemu40"])
+def test_only_the_12_ma_app_runs_them(tmp_path, app):
+    for name in ("eth-tx", "eth-rx"):
+        with pytest.raises(br.Refused, match="needs protoemu3c12ma"):
+            br.run_step(STEP[name], bench_eth, make_rig=lambda: pytest.fail("mapped"), guard=lambda: app,
+                        confirm=STEP[name].typed(), lock=str(tmp_path / "lock"), state_path=str(tmp_path / "st"),
+                        out=lambda *a: None, model=True)
+
+
+def test_no_phrase_enables_nothing_and_rx_needs_tx(tmp_path):
+    (tmp_path / "proc").mkdir()
+    kw = dict(make_rig=lambda: pytest.fail("mapped"), guard=lambda: pytest.fail("guard before the phrase"),
+              lock=str(tmp_path / "lock"), state_path=str(tmp_path / "st"), out=lambda *a: None,
+              proc=str(tmp_path / "proc"))
+    with pytest.raises(br.Refused, match="not confirmed"):
+        br.run_step(STEP["eth-tx"], bench_eth, confirm="wired eth-tx", **kw)      # the PoE words are part of it
+    with pytest.raises(br.Refused, match="needs eth-tx PASSed first"):
+        br.run_step(STEP["eth-rx"], bench_eth, confirm=STEP["eth-rx"].typed(), **kw)
+
+
+def test_the_steps_pins_and_texts():
+    assert STEP["eth-tx"].pins == {0: {bench_eth.UO0}, 1: {bench_eth.UO1}}
+    assert STEP["eth-rx"].pins == {0: {bench_eth.UO0}, 1: {bench_eth.UO1}, 3: {bench_eth.UI0}}
+    assert STEP["eth-tx"].typed() == "not poe wired eth-tx" and "pin risk accepted" in STEP["eth-rx"].typed()
+    for s in bench_eth.STEPS:
+        assert s.apps == ("protoemu3c12ma",) and any("PoE" in x for x in s.off)
+        assert any("centre tap" in a and b.startswith("unconnected") for a, b in s.wires)
+
+
+def test_main_model_runs_and_refuses_48_mhz(tmp_path, capsys):
+    st = str(tmp_path / "st.json")
+    assert bench_eth.main(["--state", st, "run", "eth-tx", "--model", "--frames", "2"]) == 0
+    assert "the Wire decoded 2 frames" in capsys.readouterr().out
+    assert bench_eth.main(["--state", st, "run", "eth-tx", "--model", "--mhz", "48"]) == br.EXIT_REFUSED
 
 
 # ---------------------------------------------------------------- eth_laptop.py

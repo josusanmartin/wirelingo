@@ -190,6 +190,12 @@ class BoardRig:
         self.rig.write(sim.A_CTRL, 0b111 << 16)        # every core of the 3-core chip stopped
         self.rig.close()
 
+    def __getattr__(self, name):
+        """Anything else is HwRig's (burst, wait, lab_mode, gpio_uio: bench_eth.py's steps)."""
+        if name == "rig":
+            raise AttributeError(name)
+        return getattr(self.rig, name)
+
 
 class PadSpim:
     """pe_spim's PMOD registers on the model: pmod() maps pads, pmod_in() reads them."""
@@ -409,9 +415,10 @@ def turn_off(guard=guard_app, out=print):
     out("every PMOD pin is off")
 
 
-def main(argv, steps, actions, description, model_rig=None, params=()):
+def main(argv, steps, actions, description, model_rig=None, params=(), model_app=None):
     """list / show STEP / run STEP [--confirm PHRASE] [--save FILE] [--model [--mhz 50|48]] / off.
-    params: (name, type, default, help) options passed to the actions as ctx.params."""
+    params: (name, type, default, help) options passed to the actions as ctx.params.
+    model_app: the app a --model run stands for (default protoemu3c, or protoemu3c48 at 48)."""
     import argparse
     by_name = {s.name: s for s in steps}
     ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -443,7 +450,7 @@ def main(argv, steps, actions, description, model_rig=None, params=()):
             step = by_name[a.step]
             p = {name: getattr(a, name) for name, *_ in params}
             if a.model:
-                app = "protoemu3c48" if a.mhz == 48 else "protoemu3c"
+                app = model_app or ("protoemu3c48" if a.mhz == 48 else "protoemu3c")
                 return run_step(step, actions, make_rig=lambda: model_rig(step, a.mhz * 1e6, p),
                                 guard=lambda: app, params=p, save=a.save, model=True,
                                 lock=str(pathlib.Path(a.state).with_suffix(".model.lock")))

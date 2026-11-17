@@ -6,9 +6,15 @@ fabric guard before /dev/mem, one process):
 
     sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py list
     sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py show eth-tx
-    sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-tx [--frames 600] [--seconds 120]
-    sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-rx [--rounds 30] [--save rx.json]
+    sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-tx [--frames 600] [--seconds 120] [--save tx.json]
+    sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-rx [--rounds 30] [--start-wait 20] [--save rx.json]
     sudo python3 protoemu3c12ma/fpga/kv260/host/bench_eth.py off
+    python3 fpga/kv260/host/bench_eth.py run eth-tx --model --frames 3      # the cycle model, anywhere
+
+Each `run` prints the wiring and takes the step's typed phrase (or `--confirm
+PHRASE`, given by the orchestrator only on the author's word that the bench matches
+`show`) before any pin is enabled. eth-rx needs eth-tx PASSed first (the link
+and the pair), within bench_run.MAX_AGE_S.
 
 eth-tx  firmware/eth10_tx_fcs on core 0 (v0.3: the FCS from the engine's 32-bit CRC
         tap, CRCCTRL 0x00AF1DB7, POLY_HI 0x04C1), TD+ = uo0 on J2 silkscreen 1 and
@@ -27,6 +33,12 @@ eth-rx  core 1 keeps the laptop's link up with eth10_tx_fcs's link pulses (no
         hw_day.py's rx. An empty FIFO reads 0, so zero words are dropped: the
         laptop's frames have no zero 24-bit word. Records with a good FCS and the
         laptop's layout are kept; --save writes them for `eth_laptop.py compare`.
+        It waits --start-wait seconds after the link pulses start, for the laptop's
+        `send` (which refuses until it has carrier), then reads the pad's duty.
+
+--model runs a step on the cycle model (3 cores, 50 MHz) with pe.ethsim.Wire as
+the laptop's port: TX frames decoded with their FCS checked, RX frames sent on
+ui0. Long waits are cut short there (model time), so its output is not timing.
 
 App: protoemu3c12ma (3 cores, 50 MHz, 12 mA PMOD pins; fabric_guard.APP_DRIVE).
 The 4 mA apps are refused for both steps: the line through 220 ohm already asks
@@ -46,6 +58,9 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+
+import bench_run  # noqa: E402
+from bench_run import Step  # noqa: E402
 
 UO0, UO1, UI0 = 8, 9, 16                  # TT pin numbers in pe_spim.Spim.pmod()
 CHIP_MAC = "02:57:4c:00:00:02"
@@ -132,8 +147,10 @@ def ctrl(rig, sim, mask):
         rig.wait(1e-6)
 
 
-def act_eth_tx(ctx, frames=600, seconds=120.0, sleep=time.sleep):
-    """Link pulses all the time; `frames` broadcasts evenly over `seconds`."""
+def act_eth_tx(ctx):
+    """Link pulses all the time; --frames broadcasts evenly over --seconds."""
+    frames, seconds = int(ctx.params.get("frames", 600)), float(ctx.params.get("seconds", 120))
+    sleep = ctx.rig.sleep
     rig, kk = ctx.rig, k()
     kk.pfd.setup(rig, owners={UO0: 0, UO1: 0})
     tx_load(rig, kk, 0)
@@ -142,14 +159,24 @@ def act_eth_tx(ctx, frames=600, seconds=120.0, sleep=time.sleep):
     ctx.say(f"eth10_tx_fcs on core 0 at {rig.f_clk / 1e6:g} MHz (CLKDIV {tx_divider(rig.f_clk) / 256:g}); "
             f"link pulses on. First frame in 3 s, then {frames} over {seconds:g} s; Ctrl-C ends it.")
     sleep(3)
-    t0 = time.monotonic()
+    t0 = rig.now()
     for n in range(frames):
         tx_send(rig, kk, 0, tx_frame(n))
         tx_wait(rig, kk)
-        sleep(max(0.0, t0 + (n + 1) * seconds / frames - time.monotonic()))
+        sleep(max(0.0, t0 + (n + 1) * seconds / frames - rig.now()))
     ctx.say(f"{frames} frames sent (sequence 0..{frames - 1}); on the laptop: "
             f"python3 eth_laptop.py check eth-capture.pcap --expect {frames}")
-    return {"frames": frames}
+    res = {"frames": frames, "seconds": seconds, "clkdiv": tx_divider(rig.f_clk)}
+    wire = getattr(rig, "wire", None)
+    if wire is None:
+        return True, res
+    rig.wait(2e-4)                                    # --model: the Wire is the laptop's NIC
+    got = wire.frames()
+    want = [tx_frame(n) + struct.pack("<I", binascii.crc32(tx_frame(n))) for n in range(frames)]
+    res.update(decoded=len(got), link_pulses=len(wire.pulse_bursts()), both_high=wire.both_high)
+    ctx.say(f"[model] the Wire decoded {len(got)} frames with a good FCS, equal to the frames + zlib's FCS: "
+            f"{got == want}; {len(wire.pulse_bursts())} link pulses; TD+ and TD- both high {wire.both_high} clocks")
+    return got == want and not wire.both_high, res
 
 
 # ---------------------------------------------------------------- receive
@@ -209,7 +236,9 @@ def burst_div(f_clk):
     return max(1, round(f_clk * 1.6e-6 / 8))
 
 
-def act_eth_rx(ctx, rounds=30, save=None, sleep=time.sleep):
+def act_eth_rx(ctx):
+    rounds, start_wait = int(ctx.params.get("rounds", 30)), float(ctx.params.get("start_wait", 20))
+    sleep = ctx.rig.sleep
     rig, kk = ctx.rig, k()
     need(rig.f_clk == 50e6, f"eth10_rx_fcs needs 50 MHz (5 clocks a bit), not {rig.f_clk / 1e6:g}")
     kk.pfd.setup(rig, owners={UO0: 1, UO1: 1})
@@ -217,9 +246,9 @@ def act_eth_rx(ctx, rounds=30, save=None, sleep=time.sleep):
     tx_load(rig, kk, 1)                               # link pulses only: no F_GO
     ctx.spim.pmod({0: UO0, 1: UO1, 3: UI0})
     ctrl(rig, kk.sim, 0b011)
-    ctx.say("link pulses on (core 1); waiting 3 s for the laptop's link. Start eth_laptop.py send now")
-    sleep(3)
-    ctx.ask("With eth_laptop.py send running on the laptop, press Enter")
+    ctx.say(f"link pulses on (core 1). Start eth_laptop.py send on the laptop now: {start_wait:g} s until "
+            f"the bursts")
+    sleep(start_wait)
     high = sum((ctx.spim.pmod_in() >> 3) & 1 for _ in range(2000)) / 2000
     ctx.say(f"the pad reads high {100 * high:.1f} % of the time (a few percent is right: about 53 us of frame "
             f"in every 1000 us)")
@@ -238,12 +267,149 @@ def act_eth_rx(ctx, rounds=30, save=None, sleep=time.sleep):
             else:
                 other += 1
     ctx.say(f"{rounds} bursts: {len(kept)} laptop frames with a good FCS (engine and zlib), {other} other "
-            f"records (bad FCS or other bytes), {short} cut or short")
-    if save:
-        pathlib.Path(save).write_text(json.dumps(
-            {"frames": [{"hex": fr.hex(), "fcs_good": True} for fr in kept], "other": other, "short": short,
-             "rounds": rounds, "f_clk": rig.f_clk}, indent=1) + "\n")
-        ctx.say(f"saved to {save}: on the laptop, python3 eth_laptop.py compare {pathlib.Path(save).name} "
-                f"eth-capture.pcap")
-    need(len(kept) >= 10, "fewer than 10 good frames")
-    return {"good": len(kept), "other": other, "short": short}
+            f"records (bad FCS or other bytes), {short} cut or short. With --save FILE: on the laptop, "
+            f"python3 eth_laptop.py compare FILE eth-capture.pcap")
+    res = {"good": len(kept), "other": other, "short": short, "rounds": rounds, "high": high,
+           "frames": [{"hex": fr.hex(), "fcs_good": True} for fr in kept]}
+    return len(kept) >= 10, res
+
+
+# ---------------------------------------------------------------- the steps
+
+NO_POE = ("Any switch, router, wall socket or PoE injector: this cable goes to the laptop's port (or its "
+          "USB-Ethernet adapter) and nowhere else. 48 V PoE would destroy the pins",
+          "The laptop's Wi-Fi and its other networks: only the test interface, out of NetworkManager")
+CHECKS = ("The RJ45 breakout has integrated 10/100 magnetics; its datasheet names the chip-side pins of "
+          "the channel to cable pins 3/6 and of the one to cable pins 1/2, and their centre taps",
+          "Every PMOD pin off (`off`, or pmod_state.py shows PMOD0/1 = 00000000) while wiring")
+TX_WIRES = (("J2 silkscreen 1 (uo0, TD+)", "220 ohm, then 100 nF, to the + pin of the channel to cable 3/6"),
+            ("J2 silkscreen 3 (uo1, TD-)", "220 ohm, then 100 nF, to the - pin of that channel"),
+            ("that channel's centre tap", "unconnected (never 3.3 V)"),
+            ("J2 GND (silkscreen 9 or 10: the one the meter showed)", "the breakout's shield/LED ground, if its "
+             "datasheet asks; nothing else needs it (the laptop's side is isolated)"),
+            ("Patch cable, last", "breakout to the laptop's port, nothing else"))
+RX_WIRES = TX_WIRES[:3] + (
+    ("RX- of the channel to cable 1/2", "J2 GND (the measured pin)"),
+    ("RX+ of that channel", "1 kohm to the pad node"),
+    ("the pad node", "1 kohm to J2 silkscreen 11 (3.3 V) and 1 kohm to J2 GND"),
+    ("the pad node", "J2 silkscreen 7 (ui0, RX in)"),
+    ("across RX+ and RX-", "110 ohm (2 x 220 ohm in parallel)"),
+    ("that channel's centre tap", "unconnected"),
+    ("Patch cable, last", "breakout to the laptop's port, nothing else"))
+
+STEPS = [
+    Step("eth-tx", "10BASE-T TX to a laptop: link pulses, broadcasts with the chip's FCS", apps=APPS,
+         pins={0: {UO0}, 1: {UO1}}, action="eth_tx", phrase="not poe wired eth-tx", checks=CHECKS,
+         wires=TX_WIRES, off=NO_POE + ("J2 silkscreen 5, 7, 2, 4, 6, 8: nothing",),
+         host=("python3 eth_laptop.py recipe --iface IF     # then run its commands, tcpdump last",
+               "python3 eth_laptop.py check eth-capture.pcap --expect 600     # after this step"),
+         ok="ethtool: 10Mb/s, Half, link detected; check: at least 99 % of the frames, payloads right, no FCS wrong; "
+            "the NIC's error counters unchanged",
+         fail="no link: the second 220 ohm in parallel on each line (110 ohm); still none: the channel's pins. "
+              "Link but no frames: a bad FCS is dropped silently unless rx-fcs/rx-all are on"),
+    Step("eth-rx", "10BASE-T RX from a laptop, resistor-only divider (may fail: then send-only)", apps=APPS,
+         pins={0: {UO0}, 1: {UO1}, 3: {UI0}}, action="eth_rx", needs=("eth-tx",),
+         phrase="not poe pin risk accepted wired eth-rx", checks=CHECKS + (
+             "The divider's weak points (docs/hardware-day.md, step rx): the idle pad sits above the usual VIL, "
+             "a high below the usual VIH; this attempt is allowed to fail",),
+         wires=RX_WIRES, off=NO_POE + ("J2 silkscreen 5, 2, 4, 6, 8: nothing",),
+         host=("sudo python3 eth_laptop.py send --iface IF --seconds 120 --gap-us 1000    # once the link is up",
+               "python3 eth_laptop.py compare rx.json eth-capture.pcap     # after this step, with its --save"),
+         ok="at least 10 laptop frames with a good FCS, equal byte for byte to the laptop's capture",
+         fail="the pad sits high, or only short records: stop. The comparator front end of docs/eth10-receiver.md "
+              "is the real answer"),
+]
+PARAMS = (("frames", int, 600, "eth-tx: frames to send"),
+          ("seconds", float, 120.0, "eth-tx: over this many seconds"),
+          ("rounds", int, 30, "eth-rx: bursts"),
+          ("start_wait", float, 20.0, "eth-rx: seconds from the link pulses to the first burst"))
+
+
+# ---------------------------------------------------------------- --model
+
+class EthModelRig:
+    """A bench_eth step on the cycle model: postfreeze_demo.ModelRig at 50 MHz on the
+    3-core chip, pe.ethsim.Wire as the laptop's port (TD decoded with the FCS
+    checked; frames sent on ui0), the PMOD map recorded. Waits longer than 50 us
+    are cut to 50 us (model time). eth-rx: each burst first queues `per_burst` of
+    eth_laptop's frames on the Wire, then reads a quarter of the burst (the same
+    cadence, a shorter run)."""
+
+    model = True
+
+    def __init__(self, f_clk=50e6, per_burst=6):
+        import postfreeze_demo as pfd
+        from pe import ethsim
+        from pe.modelhost import ModelHost
+        self.base = pfd.ModelRig(f_clk)
+        real = ModelHost.__init__.__defaults__
+        try:
+            ModelHost.__init__.__defaults__ = (256, 8, 3, 3)
+            self.base.model_clock(f_clk)
+        finally:
+            ModelHost.__init__.__defaults__ = real
+        self.mh = self.base.mh
+        self.wire = ethsim.Wire(self.mh, f_clk, td_pin=UO0)
+        self.f_clk = self.f_meas = self.f_nominal = f_clk
+        self.ident = {"rtl_rev": "model", "clk_div": round(1200e6 / f_clk), "build_utc": "-", "digest": "-",
+                      "dirty": False}
+        self.spim = _MapSpim()
+        self.per_burst, self.seq, self.sent = per_burst, 0, []
+
+    def __getattr__(self, name):
+        if name == "base":
+            raise AttributeError(name)
+        return getattr(self.base, name)
+
+    def now(self):
+        return self.mh.chip.cycle / self.f_clk
+
+    def sleep(self, s):
+        self.base.wait(min(s, 5e-5))
+
+    def idle(self):
+        self.mh.step(32)
+
+    def burst(self, core, n, div, quad):
+        import eth_laptop
+        for _ in range(self.per_burst):
+            body = eth_laptop.rx_frame(self.seq)
+            self.sent.append(body)
+            self.wire.send(body + eth_laptop.fcs(body))
+            self.seq += 1
+        return self.base.burst(core, max(1, n // 4), div, quad)
+
+    def close(self):
+        from pe import sim
+        self.base.write(sim.A_CTRL, 0b111 << 16)
+        for a in (sim.A_OD, sim.A_POUT, sim.A_POE, sim.A_SYNCBYP):
+            self.base.write(a, 0)
+        self.spim.pmod({})
+
+
+class _MapSpim:
+    """pe_spim's PMOD map on the model: recorded; the pads read low."""
+
+    def __init__(self):
+        self.history = []
+
+    def pmod(self, mapping):
+        self.history.append({p: t for p, t in mapping.items() if t is not None})
+
+    def pmod_in(self):
+        return 0
+
+
+def model_rig(step, f_clk, params):
+    if f_clk != 50e6:
+        raise bench_run.Refused("bench_eth's model runs at 50 MHz (protoemu3c12ma's clock)")
+    return EthModelRig(f_clk)
+
+
+def main(argv=None):
+    return bench_run.main(argv, STEPS, sys.modules[__name__], __doc__, model_rig=model_rig, params=PARAMS,
+                          model_app="protoemu3c12ma")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
