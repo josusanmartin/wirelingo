@@ -26,8 +26,9 @@ from test_usb_enum_ep1 import configure, device  # noqa: E402
 
 # ---------------------------------------------------------------- usb_pc.py's usbfs layer
 
-def test_usb_pc_is_standard_library_only():
-    tree = ast.parse((HOST / "usb_pc.py").read_text())
+@pytest.mark.parametrize("name", ["usb_pc.py", "usb_stress.py"])
+def test_the_pc_side_is_standard_library_only(name):
+    tree = ast.parse((HOST / name).read_text())
     mods = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     mods |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert mods <= set(sys.stdlib_module_names), mods - set(sys.stdlib_module_names)

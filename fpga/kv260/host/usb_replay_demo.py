@@ -2,8 +2,9 @@
 """USB enumeration of the autonomous device (firmware/usb_enum.pasm) on the
 KV260 build of the chip RTL, with no PC: pe_lab's pattern generator replays a
 model-computed USB host on the D+/D- pads (uio0/uio1) and core 1 records what
-is on the pads. Run as root on the Kria with the 48 MHz app (protoemu48)
-loaded. Nothing leaves the FPGA; no PMOD pin is enabled.
+is on the pads. Run as root on the Kria with a 48 MHz app loaded (protoemu3c48,
+the 3-core chip, or protoemu48, the 2-core one: the chip's geometry comes from its
+ID). Nothing leaves the FPGA; no PMOD pin is enabled.
 
     python3 fpga/kv260/host/usb_replay_demo.py --plans up.json [scenarios]                  # 1. host model runs (workstation)
     python3 fpga/kv260/host/usb_replay_demo.py --model --plans up.json --save m.json        # 2. the replay on the cycle model
@@ -81,7 +82,7 @@ from pe import asm, host, la, sim, usb, usbdev, usbenum  # noqa: E402
 from pe.modelhost import ModelHost  # noqa: E402
 from pe.usbhost import ControlHost, Stall  # noqa: E402
 
-F_USB = 48e6                      # the USB firmware's clock (protoemu48)
+F_USB = 48e6                      # the USB firmware's clock (protoemu3c48, protoemu48)
 BIT = {"low": 32, "full": 4}      # clocks per bit
 TRIG = 2                          # uio2: the generator's trigger
 J = 0b10                          # idle J at both speeds (uio1 high): low speed D- (pull-up) on uio1,

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Live control transfers and bus resets against the attached USB demo device.
 
-Run after usb_demo.py, with the device attached, as root:
-    sudo python3 protoemu48/fpga/kv260/host/usb_stress.py [TRANSFERS] [RESETS]
+Run after usb_demo.py, with the device attached, as root, on the computer that is
+the USB host (the Kria, or a separate Linux PC: standard library only):
+    sudo python3 protoemu3c48/fpga/kv260/host/usb_stress.py [TRANSFERS] [RESETS]
+    sudo python3 fpga/kv260/host/usb_stress.py 10000 50          # on the PC
 Each transfer goes to the device through usbfs (Linux caches nothing here), so
 a wrong byte, a timeout or a stall counts. Each reset is a real bus reset: the
 kernel re-enumerates and the device is expected back with the same descriptor.
