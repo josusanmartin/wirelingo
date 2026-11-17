@@ -42,7 +42,7 @@ FIFO0, STATUS0 = sim.core_reg(0, sim.C_FIFO), sim.core_reg(0, sim.C_STATUS)
 HALTED, FAULT = 1 << 13, 1 << 14
 DEPTH = 8
 
-# chip pins (TT uio numbers) and the PMOD pads they go to (the bench plan's wiring table)
+# chip pins (TT uio numbers) and the PMOD pads they go to (docs/bench-parts.md's wiring table)
 SCK, MOSI, MISO, CS = 2, 3, 4, 5
 SDA, SCL = 0, 1
 DQ = 6

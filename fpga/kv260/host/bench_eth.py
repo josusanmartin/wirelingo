@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """10BASE-T between the 3-core chip RTL in the KV260's fabric and a Linux laptop
-(bench plan, demo 2). Steps in bench_run.py's runner (hw_day.py's rules: a typed
+(docs/kv260-3core-bench.md). Steps in bench_run.py's runner (hw_day.py's rules: a typed
 phrase before any pin, only the step's pins, every pin off on every exit, the
 fabric guard before /dev/mem, one process):
 

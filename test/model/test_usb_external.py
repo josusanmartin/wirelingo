@@ -1,4 +1,4 @@
-"""USB with a separate Linux PC as the host (bench plan G4): usb_demo.py's
+"""USB with a separate Linux PC as the host: usb_demo.py's
 --external-host, --firmware ep1, --ep1-walk and --detach, and usb_pc.py, the
 PC's standard-library side. The chip is the cycle model with the independent
 host controller models of test_usb_autonomous; the PC's usbfs ioctls are faked

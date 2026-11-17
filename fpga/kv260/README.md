@@ -145,10 +145,14 @@ For the v0.3 builds (the orchestrator's; a builder never runs the last line):
 `src/project.v`'s `PE_NCORES` (3 on `next-8x4`); Vivado and bootgen run under
 `nice -n 10` (`VIVADO_NICE`); `OUT_DIR` keeps two builds apart and `FETCH=0`
 leaves the bitstream on the build host. `build_info.json` records the core
-count and clk_div, and `install.sh` refuses to install a bitstream under an
-app that holds another build (`host/fabric_guard.py` `APP_BUILD`: `protoemu`,
-`protoemu40`, `protoemu48` are 2-core, `protoemu3c` is the 3-core 50 MHz
-build). A 2- and a 3-core build of one checkout have the same RTL revision
+count, clk_div and the PMOD pins' drive (`pmod_drive`, mA: `PMOD_DRIVE`, read
+back from the staged `kv260.xdc`), and `install.sh` refuses to install a
+bitstream under an app that holds another build (`host/fabric_guard.py`
+`APP_BUILD` and `APP_DRIVE`: `protoemu`, `protoemu40`, `protoemu48` are 2-core;
+`protoemu3c` is the 3-core 50 MHz build, `protoemu3c48` the 3-core 48 MHz one for
+USB, `protoemu3c12ma` the 3-core 50 MHz one with 12 mA PMOD pins for 10BASE-T; the
+others are 4 mA). The 3-core apps against real far ends (a PC as USB host, a
+laptop's Ethernet port, parts): [docs/kv260-3core-bench.md](../../docs/kv260-3core-bench.md). A 2- and a 3-core build of one checkout have the same RTL revision
 (below) and different digests; on the board the chip's ID register tells
 them apart, and the tools check it against the active app's core count.
 

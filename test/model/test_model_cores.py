@@ -1,5 +1,5 @@
 """fpga/kv260/host/model_cores.py: a board demo's --model path with the cycle model
-at the KV260 builds' core count (bench plan G8). Each run is a subprocess, so the
+at the KV260 builds' core count. Each run is a subprocess, so the
 patched defaults never leak into other tests."""
 import pathlib
 import subprocess

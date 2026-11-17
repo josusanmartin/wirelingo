@@ -1,4 +1,4 @@
-"""10BASE-T with a laptop (bench plan G6): bench_eth.py's steps on the cycle model at
+"""10BASE-T with a laptop: bench_eth.py's steps on the cycle model at
 50 MHz with pe.ethsim.Wire as the laptop's port (it decodes TD and checks each
 FCS; it sends frames on ui0 at a random phase), and eth_laptop.py, the laptop's
 standard-library side. Model evidence only: no board, no laptop."""
