@@ -19,6 +19,19 @@ requests (--rt/--rq: 0x40 0x10 = REQ_WRITE, the default; 0xC0 0x11 = REQ_READ),
 1 s timeout each, and counts how many time out or fail otherwise; the log line
 names RT and RQ. (This replaces the orchestrator's nodata.py/nodata2.py.)
 
+--serve SECONDS: a separate Linux PC is the USB host (its client is
+fpga/kv260/host/usb_pc.py data, a standard-library script). The Kria attaches
+as above and answers over the SPI port, but forks no client and reads no
+sysfs (the Kria's kernel never sees the device): configured means the device
+software has answered SET_CONFIGURATION 1 since the latest bus reset (the
+chip's own view). From then on it serves for SECONDS, printing the request
+counts every 10 s, then detaches as a normal end; a signal stops it the same
+way. --timeout and --attaches apply until configured. Exit 0 = configured and
+served to the end; the round trips' verdict is the PC's.
+
+    sudo python3 protoemu3c48/fpga/kv260/host/usb_fs_data_demo.py --serve 600 --timeout 20   # Kria
+    sudo python3 fpga/kv260/host/usb_pc.py data --sizes 8,64,256,1024,4096 --rounds 20      # the PC
+
 --model: the same device side (usb_fs_dev on core 0 with the line unit,
 pe.usbfsdata as the host software) on the cycle model, no board: a pins-only
 host (pe.usbfs.FsHost) does what Linux did on the board (usbmon, 2026-11-03):
@@ -198,12 +211,63 @@ def catch_signals():
         signal.signal(s, handler)
 
 
+SET_CONFIG_1 = "0009010000000000"           # a SETUP as DeviceSoftware.requests records it
+
+
+def configured(sw):
+    """The device software's view: SET_CONFIGURATION 1 answered since the latest bus
+    reset (DeviceSoftware.bus_reset sets the address back to 0)."""
+    reqs = sw.requests
+    for r in reversed(reqs):
+        if r.startswith("000901"):
+            return r == SET_CONFIG_1
+        if r.startswith("0005"):        # a SET_ADDRESS after the last SET_CONFIGURATION: re-enumerating
+            return False
+    return False
+
+
+def serve(sw, a, now=time.monotonic, say=print):
+    """--serve: the device software until it is configured (or --timeout), then for
+    a.serve seconds. Returns 0 (served to the end) or None (never configured)."""
+    t0 = now()
+    polls = 0
+    seen = False
+    print_at = None
+    while True:
+        sw.service()
+        polls += 1
+        if polls & 255:
+            continue
+        t = now()
+        if not seen:
+            if configured(sw) and sw.address:
+                seen = True
+                say(f"  configured by the PC after {t - t0:.2f} s, {len(sw.requests)} requests, address "
+                    f"{sw.address}\n[serve] answering for {a.serve:.0f} s: run the PC's client now", flush=True)
+                t0, print_at = t, t + 10
+            elif t - t0 > a.timeout:
+                return None
+            continue
+        if t >= print_at or t - t0 >= a.serve:
+            w = sum(r.startswith("40%02x" % usbfsdata.REQ_WRITE) for r in sw.requests)
+            rd = sum(r.startswith("c0%02x" % usbfsdata.REQ_READ) for r in sw.requests)
+            say(f"  {t - t0:6.0f} s: {len(sw.requests)} requests ({w} writes, {rd} reads), "
+                f"{'still configured' if configured(sw) else 'NOT configured now (a reset or re-enumeration)'}",
+                flush=True)
+            print_at = t + 10
+        if t - t0 >= a.serve:
+            return 0
+
+
 def run(board, spim, pe, prog, a, sizes, n):
     """Service attach n's device until the client is done. Returns (status, order,
     software); status None: Linux never configured it. Any exception (Stop among
     them) kills the client first, so no process is left using the device."""
     sw = usbfsdata.LoopbackDevice(pe, prog, usbdev.DESCRIPTORS, 0, 0)
     LIVE["sw"] = n, sw
+    if a.serve is not None:             # the PC is the host: no client here, no sysfs
+        print("[service] answering over the SPI port until the PC has configured the device", flush=True)
+        return serve(sw, a), None, sw
     t0 = time.monotonic()
     child = None
     polls = 0
@@ -446,10 +510,15 @@ def main():
     ap.add_argument("--nodata", type=int, default=0, help="zero-length requests before the round trips")
     ap.add_argument("--rt", type=lambda s: int(s, 0), default=0x40, help="their bmRequestType (0x40 or 0xC0)")
     ap.add_argument("--rq", type=lambda s: int(s, 0), default=usbfsdata.REQ_WRITE, help="their bRequest")
+    ap.add_argument("--serve", type=float, metavar="SECONDS",
+                    help="a separate PC is the USB host (usb_pc.py data): attach, answer until configured, "
+                         "then for SECONDS; no client here")
     ap.add_argument("--model", action="store_true", help="the cycle model, no board")
     ap.add_argument("--model-no-device", action="store_true",
                     help="with --model: no device on the bus (a cable not connected): every attach sees nothing")
     a = ap.parse_args()
+    if a.serve is not None and (a.model or a.nodata):
+        ap.error("--serve is the board with a PC as host: no --model, no --nodata (the PC's client sends)")
     sizes = [int(s) for s in a.sizes.split(",")]
     catch_signals()
     if a.model:
@@ -537,7 +606,11 @@ def main():
     if stopped is not None:
         print("STOPPED")
         sys.exit(128 + stopped.args[1])
-    print("PASS" if status == 0 else "FAIL")
+    if a.serve is not None:
+        print(f"PASS (served {a.serve:.0f} s once configured; the round trips' verdict is the PC's)"
+              if status == 0 else "FAIL (the PC never configured the device)")
+    else:
+        print("PASS" if status == 0 else "FAIL")
     sys.exit(0 if status == 0 else 1)
 
 

@@ -145,8 +145,21 @@ if os.environ.get("SERVICE_RAISES"):       # run() fails (an SPI error, say) whi
             raise RuntimeError("the SPI port failed")
         return real_service(self, *a)
     d.usbfsdata.LoopbackDevice.service = service
+serve_at = os.environ.get("SERVE_CONFIG_AT")   # --serve: the k-th service() call sees SET_CONFIGURATION 1
+if serve_at:
+    real_service = d.usbfsdata.LoopbackDevice.service
+    calls = []
+    def service(self, *a):
+        calls.append(1)
+        if len(calls) == int(serve_at):
+            note("service: SET_ADDRESS 5, SET_CONFIGURATION 1")
+            self.requests += ["0005050000000000", "0009010000000000"]
+            self.address = 5
+        return real_service(self, *a)
+    d.usbfsdata.LoopbackDevice.service = service
 sys.argv = ["usb_fs_data_demo.py", "--sizes", "8", "--rounds", "1", "--attaches", os.environ.get("ATTACHES", "1"),
             "--timeout", os.environ.get("TIMEOUT", "30"), "--limit", os.environ.get("LIMIT", "300")]
+sys.argv += os.environ.get("EXTRA_ARGS", "").split()
 d.main()
 '''
 
@@ -361,3 +374,48 @@ def test_a_stop_inside_kill_client_still_kills_the_client(tmp_path):
     board = [(pid, op) for pid, op in ops(log) if not op.startswith("client")]
     assert {pid for pid, _ in board} == {str(p.pid)}, f"another process touched the board: {board}"
     assert [op for _, op in board][-3:] == DETACH, board[-5:]
+
+
+# ---------------------------------------------------------------- --serve (a separate PC is the host)
+
+def test_serve_answers_until_configured_then_for_its_seconds(tmp_path):
+    """--serve: no client is forked and the Kria's sysfs is not read (the fake sysfs
+    says not configured); the device software's own SET_CONFIGURATION is the cue;
+    it serves its seconds, then detaches as a normal end and exits 0."""
+    env = {"EXTRA_ARGS": "--serve 1", "SERVE_CONFIG_AT": "300", "NOT_CONFIGURED": "1", "TIMEOUT": "30"}
+    p, log = start(tmp_path, env)
+    out, _ = p.communicate(timeout=120)
+    assert p.returncode == 0, out
+    assert "configured by the PC after" in out and "address 5" in out and "[serve] answering for 1 s" in out, out
+    assert "PASS (served 1 s once configured; the round trips' verdict is the PC's)" in out, out
+    assert not any(op.startswith("client") for _, op in ops(log)), "a client was forked in --serve"
+    assert [op for _, op in ops(log)][-3:] == DETACH
+
+
+def test_serve_never_configured_fails_after_its_attaches(tmp_path):
+    env = {"EXTRA_ARGS": "--serve 5", "ATTACHES": "2", "TIMEOUT": "1"}       # sysfs says configured: ignored
+    p, log = start(tmp_path, env)
+    out, _ = p.communicate(timeout=120)
+    assert p.returncode == 1 and "FAIL (the PC never configured the device)" in out, out
+    assert "attach 1 of 2: not configured after 1 s" in out and "attach 2 of 2: not configured" in out, out
+    assert not any(op.startswith("client") for _, op in ops(log))
+    assert [op for _, op in ops(log)][-3:] == DETACH
+
+
+def test_a_stop_while_serving_detaches(tmp_path):
+    env = {"EXTRA_ARGS": "--serve 600", "SERVE_CONFIG_AT": "300", "TIMEOUT": "30"}
+    p, log = start(tmp_path, env)
+    wait_for(log, "service: SET_ADDRESS 5")
+    time.sleep(0.5)
+    p.send_signal(signal.SIGTERM)
+    out, _ = p.communicate(timeout=120)
+    assert p.returncode == 143 and "STOPPED" in out and "Traceback" not in out, out
+    assert "[device software] attach 1:" in out and "detached" in out, out
+    assert [op for _, op in ops(log)][-3:] == DETACH
+
+
+def test_serve_refuses_the_model_and_nodata():
+    for extra in (["--model"], ["--nodata", "3"]):
+        r = subprocess.run([sys.executable, str(HOST / "usb_fs_data_demo.py"), "--serve", "5", *extra],
+                           capture_output=True, text=True)
+        assert r.returncode == 2 and "--serve is the board with a PC as host" in r.stderr, r.stderr

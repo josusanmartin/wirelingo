@@ -8,6 +8,26 @@ device on the Kria's own USB port").
     sudo python3 fpga/kv260/host/usb_demo.py --dry-run      # no PMOD pin is touched
     python3 fpga/kv260/host/usb_demo.py --model             # cycle model, anywhere
 
+With a separate Linux PC as the USB host (the cable to the PC, plus a GND wire;
+docs: fpga/kv260/README.md, "USB into a separate PC"):
+
+    sudo python3 fpga/kv260/host/usb_demo.py --speed low --external-host [--timeout 20]
+    sudo python3 fpga/kv260/host/usb_demo.py --firmware ep1 --speed full --external-host --ep1-walk 3
+    sudo python3 fpga/kv260/host/usb_demo.py --detach       # later: the hub sees a disconnect
+
+--external-host runs board steps 1-4 as below, then does not watch the Kria's
+kernel (it never sees a device on another computer): it waits --timeout
+seconds with the host port idle, reads the chip's own state (address, F_CFG)
+once, and leaves the device attached and running. The verdict is the PC's
+(fpga/kv260/host/usb_pc.py check, dmesg, lsusb); the line printed here is the
+chip's view. --firmware ep1 loads firmware/usb_enum_ep1 (v0.3: endpoint 1, an
+interrupt IN of 2 bytes, [0] = P16..P23, so ui[4:0] in bits 4..0) instead of
+usb_enum; --ep1-walk S then steps ui[4:0] through EP1_WALK from the PS GPIO,
+S seconds each (no host-port access), while the PC runs `usb_pc.py ep1 --expect`.
+--detach (a run of its own, the app still loaded): the PMOD pin that carries
+uio1 is the pulled-up line at either speed; it is driven low (SE0) and core 0
+stopped, as --stop does at the end of a run.
+
 Wiring (three connections, no GND, no VBUS): D+ through 27 ohm to J2
 silkscreen 1, D- through 27 ohm to silkscreen 3, 1.5 kohm from D- to 3.3 V
 (low speed). In the scripts' Digilent numbering those are J2-1 and J2-2, i.e.
@@ -66,6 +86,8 @@ for sub in ("tools", "tools/micropython", str(HERE)):
 from pe import sim, usbdev, usbenum   # noqa: E402
 
 VID, PID = 0x1209, 0x5634                  # pe.usbdev.DEVICE_DESC (placeholder PID)
+FIRMWARE = {"usb_enum": ROOT / "firmware" / "usb_enum.pasm", "ep1": ROOT / "firmware" / "usb_enum_ep1.pasm"}
+EP1_WALK = (0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F, 0x15, 0x0A, 0x00)   # ui[4:0], in order
 F_NOMINAL = 48e6
 UO0 = 8                                    # TT pin index of uo0 (kv260_top.v PMOD routing)
 UIO0, UIO1 = 0, 1
@@ -125,7 +147,12 @@ def detect(spim, pe, reps=5, log=print):
                       "which is neither D+ nor D- (expected on silkscreen 1 or 3)")
 
 
-def prepare(board, spim, pe, speed="low", order=None, hold_s=0.5, log=print):
+def assemble(speed, firmware="usb_enum"):
+    """usb_enum or usb_enum_ep1 (same defines, same load: core 0 at 0)."""
+    return usbenum.assemble(speed, FIRMWARE[firmware].read_text())
+
+
+def prepare(board, spim, pe, speed="low", order=None, hold_s=0.5, log=print, firmware="usb_enum"):
     """Board steps 2-4 (module docstring): wiring check, soft detach, load,
     attach, start. The start is the last host-port access. Returns the order."""
     spim.pmod({})
@@ -142,11 +169,11 @@ def prepare(board, spim, pe, speed="low", order=None, hold_s=0.5, log=print):
     spim.pmod({up: UO0})                              # SE0: the hub sees a disconnect
     log(f"  holding {PULLUP[speed]} (pmod[{up}]) low: detached")
     t0 = time.monotonic()
-    prog = usbenum.assemble(speed)
+    prog = assemble(speed, firmware)
     from pe import host
     for addr, words in host.coalesce(usbenum.load_writes(prog, speed, start=False)):
         pe.write(addr, words)
-    log(f"  loaded usb_enum ({len(prog.words)} words, {speed} speed) into core 0, CRCCTRL, line unit")
+    log(f"  loaded {FIRMWARE[firmware].stem} ({len(prog.words)} words, {speed} speed) into core 0, CRCCTRL, line unit")
     oe = board.pins()[2]
     if oe & 3:
         raise RuntimeError(f"uio_oe = 0x{oe:02X} before the start: the chip drives uio0/1")
@@ -166,6 +193,43 @@ def detach(board, spim, pe, speed, order):
     pe.write(sim.A_POUT, 0)
     spim.pmod({up: UO0})
     pe.stop(1)
+
+
+def pmod_map(spim):
+    """pmod index -> TT pin of every enabled PMOD pin, as pe_spim's registers hold it."""
+    from pe_spim import PMOD0, PMOD1
+    v = spim.mem.rd(PMOD0) | spim.mem.rd(PMOD1) << 32
+    return {p: (v >> 8 * p) & 31 for p in range(8) if (v >> 8 * p) & 0x80}
+
+
+def detach_running(spim, pe, log=print):
+    """--detach, after an earlier run left the device attached: the pin carrying uio1
+    is the pulled-up line at either speed (line_map); hold it low, stop core 0.
+    Returns the pin, or None (nothing on uio1: every PMOD pin disabled instead)."""
+    m = pmod_map(spim)
+    up = [p for p, t in m.items() if t == UIO1]
+    pe.write(sim.A_POUT, 0)
+    if len(up) != 1:
+        spim.pmod({})
+        pe.stop(1)
+        log(f"  PMOD map {m}: no single pin on uio1, so no attached device here; every PMOD pin disabled, "
+            "core 0 stopped")
+        return None
+    spim.pmod({up[0]: UO0})
+    pe.stop(1)
+    log(f"  pmod[{up[0]}] (the pulled-up line) held low: detached; core 0 stopped. It stays so until the "
+        "app is reloaded or another run")
+    return up[0]
+
+
+def ep1_walk(board, hold_s, values=EP1_WALK, log=print, sleep=time.sleep):
+    """Step ui[4:0] through `values` from the PS GPIO, hold_s each: no host-port access."""
+    t0 = time.monotonic()
+    for v in values:
+        board.set_inputs(ui_low=v)
+        log(f"  {time.monotonic() - t0:7.3f} s  {time.strftime('%H:%M:%S', time.gmtime())} UTC  ui[4:0] = 0x{v:02x}")
+        sleep(hold_s)
+    board.set_inputs(ui_low=0)
 
 
 # ---------------------------------------------------------------- the host side (Linux)
@@ -261,6 +325,32 @@ def verdict(ok, lines, d, speed):
             print(f"  '{key}': {hint}")
 
 
+def external(board, spim, pe, a, order, log=print, sleep=time.sleep):
+    """--external-host after the attach: no kernel watch here; the host port stays idle
+    for --timeout s (the ep1 walk, if asked, runs then: PS GPIO only); then one read
+    of the chip's state. Returns the exit status: 0 if the chip says configured."""
+    log(f"[external host] the PC is the host: run its checks now (usb_pc.py check, dmesg, lsusb). "
+        f"Host port idle for {a.timeout:.0f} s")
+    t0 = time.monotonic()
+    if a.ep1_walk is not None:
+        log(f"[ep1 walk] ui[4:0] through {' '.join(f'{v:02x}' for v in EP1_WALK)}, {a.ep1_walk:g} s each "
+            f"(on the PC: usb_pc.py ep1 --expect {','.join(f'{v:02x}' for v in EP1_WALK)})")
+        ep1_walk(board, a.ep1_walk, log=log, sleep=sleep)
+    sleep(max(0.0, a.timeout - (time.monotonic() - t0)))
+    st = usbenum.state(pe.read)
+    log(f"[chip] over the host port: address {st['address']}, configured {st['configured']}, "
+        f"pending address {st['pending_address']}, stalled {st['stalled']}")
+    if a.stop:
+        detach(board, spim, pe, a.speed, order)
+        log(f"  --stop: core 0 stopped, {PULLUP[a.speed]} held low (detached)")
+    else:
+        log("  left running and attached; `usb_demo.py --detach` detaches it")
+    ok = st["configured"] and st["address"] != 0
+    log(f"{'PASS' if ok else 'FAIL'} (chip view: {'configured' if ok else 'not configured'}); "
+        "the verdict that counts is the PC's")
+    return 0 if ok else 1
+
+
 # ---------------------------------------------------------------- simulation paths
 
 def linux_flow(h, addr=7):
@@ -317,7 +407,20 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="identity, clock, load and start with NO PMOD pin enabled, then stop")
     ap.add_argument("--model", action="store_true", help="cycle model only (no hardware)")
+    ap.add_argument("--firmware", choices=sorted(FIRMWARE), default="usb_enum",
+                    help="usb_enum, or ep1: usb_enum_ep1 (v0.3 chips: interrupt IN endpoint 1 reporting pins)")
+    ap.add_argument("--external-host", action="store_true",
+                    help="the USB host is another computer: no Kria kernel watch; wait --timeout s, read the "
+                         "chip's state, leave it attached; the verdict is the PC's")
+    ap.add_argument("--ep1-walk", type=float, metavar="S",
+                    help="with --firmware ep1: step ui[4:0] through EP1_WALK, S seconds each, after the attach")
+    ap.add_argument("--detach", action="store_true",
+                    help="only detach a device an earlier run left attached (pulled-up line low, core 0 stopped)")
     a = ap.parse_args()
+    if a.ep1_walk is not None and a.firmware != "ep1":
+        ap.error("--ep1-walk needs --firmware ep1")
+    if a.detach and (a.dry_run or a.model or a.stop):
+        ap.error("--detach is a run of its own")
 
     if a.model:
         for ppm in (0, 15000, -15000):
@@ -336,6 +439,16 @@ def main():
     from pe_lab import Lab
     lab = Lab()
     ident = lab.identity()
+    if a.detach:                                       # no reset: it would release the line to J
+        board = Board()
+        spim = Spim()
+        spim.div, spim.quad = 1, False
+        spim.select(fabric=True)
+        pe = board.protoemu()
+        pe.transport = spim
+        print("[detach]")
+        detach_running(spim, pe)
+        sys.exit(0)
     lab.mode(Lab.GPIO)
     print(f"[identity] RTL revision {ident['rtl_rev'][:12]}{' DIRTY' if ident['dirty'] else ''}, "
           f"clk_div {ident['clk_div']}, built {ident['build_utc']} UTC")
@@ -363,7 +476,7 @@ def main():
         spim.pmod({})
         board.reset()
         board.set_inputs(uio=0x02)                     # undriven uio pads: J (uio1 high, uio0 low)
-        prog = usbenum.assemble(a.speed)
+        prog = assemble(a.speed, a.firmware)
         from pe import host
         for addr, words in host.coalesce(usbenum.load_writes(prog, a.speed)):
             pe.write(addr, words)
@@ -374,7 +487,8 @@ def main():
         pe.stop(3)
         board.set_inputs(uio=0xFF)
         ok = ctrl & 1 and not oe & 3 and not st["configured"] and st["address"] == 0
-        print(f"[dry run] usb_enum loaded ({len(prog.words)} words) and started with every PMOD pin disabled: "
+        print(f"[dry run] {FIRMWARE[a.firmware].stem} loaded ({len(prog.words)} words) and started with every "
+              f"PMOD pin disabled: "
               f"CTRL 0x{ctrl:03X}, uio_oe 0x{oe:02X} (idle bus: the device never drives), state {st}; "
               f"PMOD {spim.mem.rd(0x8020):08X} {spim.mem.rd(0x8024):08X}; core stopped")
         print("PASS (dry run)" if ok else "FAIL (dry run)")
@@ -384,11 +498,13 @@ def main():
     try:
         before = kernel_log()
         t_before = before[-1][0] if before else 0.0
-        order = prepare(board, spim, pe, a.speed, a.order)
+        order = prepare(board, spim, pe, a.speed, a.order, firmware=a.firmware)
     except WiringError as e:
         spim.pmod({})
         print(f"  {e}\nFAIL (wiring): every PMOD pin disabled, the core not started")
         sys.exit(2)
+    if a.external_host:
+        sys.exit(external(board, spim, pe, a, order))
     print(f"[kernel] waiting up to {a.timeout:.0f} s for {VID:04x}:{PID:04x} (no host-port access meanwhile)")
     ok, lines, d = watch(t_before, a.timeout, a.speed)
     verdict(ok, lines, d, a.speed)
