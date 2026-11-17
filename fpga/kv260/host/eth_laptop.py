@@ -22,7 +22,10 @@ send     frames for the chip's receiver (bench_eth.py's eth-rx): broadcast, sour
          a word from an empty FIFO. Refuses a wireless interface, one with an
          IPv4 or an IPv6 default route, an IPv4 address or a global IPv6
          address, no carrier, or a speed other than 10 (the chip's link pulses
-         give carrier at 10 Mbit/s); each check refuses when it can't tell.
+         give carrier at 10 Mbit/s); each check refuses when it can't tell. A
+         laptop with IPv6 disabled has no /proc/net/ipv6_route, so send refuses
+         there: enable IPv6 (the interface still gets no global address while
+         NetworkManager leaves it alone).
 check    frames from CHIP_MAC with ethertype 0x88B5 in a classic pcap (tcpdump -w):
          their payloads (bench_eth.tx_frame's), sequence numbers, missing ones,
          and, when the capture kept the FCS (ethtool -K IF rx-fcs on), each FCS
@@ -147,8 +150,9 @@ def ipv4_on(iface):
     return addr_on(iface, "4")
 
 
-def ipv6_global_on(iface):
-    return addr_on(iface, "6", scope="global")
+def ipv6_global_on(iface, run=subprocess.run):
+    """A global IPv6 address (link-local fe80:: ones are on every interface with IPv6 up)."""
+    return addr_on(iface, "6", scope="global", run=run)
 
 
 def refuse_iface(iface, net=NET, route="/proc/net/route", route6="/proc/net/ipv6_route", has_ipv4=ipv4_on,

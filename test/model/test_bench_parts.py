@@ -214,6 +214,16 @@ def test_only_the_4_ma_3_core_apps_run_the_parts(tmp_path, app):
     assert br.Step("x", "y").apps == ()                      # a step that names no app runs on none
 
 
+@pytest.mark.parametrize("model", [False, True])
+def test_a_step_that_names_no_app_is_refused_cleanly(tmp_path, model):
+    """112b note: a clean Refused, before the lock, the phrase, the guard or any map."""
+    step = br.Step("bare", "no apps", pins={0: {bp.SCK}}, action="flash")
+    with pytest.raises(br.Refused, match="step bare names no app, so it runs on none"):
+        br.run_step(step, actions(lambda ctx: pytest.fail("ran")), make_rig=lambda: pytest.fail("mapped"),
+                    guard=lambda: pytest.fail("guard"), read=lambda _: pytest.fail("asked"), out=lambda *_: None,
+                    state_path=str(tmp_path / "s"), lock=str(tmp_path / "l"), proc=str(tmp_path), model=model)
+
+
 def test_the_real_guard_off_the_board_refuses_before_any_map(tmp_path, monkeypatch):
     monkeypatch.setattr(fabric_guard, "listapps", lambda: "not the table")
     with pytest.raises(br.Refused, match="No tool may run"):
@@ -280,7 +290,7 @@ def test_its_own_process_and_parents_are_not_others(tmp_path):
 
 
 def test_a_step_with_needs_waits_for_their_pass(tmp_path):
-    step = br.Step("after", "x", needs=("flash",), action="flash")
+    step = br.Step("after", "x", needs=("flash",), action="flash", apps=("protoemu3c",))
     with pytest.raises(br.Refused, match="needs flash PASSed first"):
         br.run_step(step, actions(ok_action), make_rig=lambda: pytest.fail("mapped"), guard=lambda: "protoemu3c",
                     state_path=str(tmp_path / "s.json"), lock=str(tmp_path / "l"), proc=str(tmp_path))

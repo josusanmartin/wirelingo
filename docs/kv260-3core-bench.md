@@ -202,7 +202,8 @@ if it fails, the result is send-only). The Kria first, then the laptop's sender 
 `send` refuses a wireless interface, one with an IPv4 or IPv6 default route, an IPv4
 address or a global IPv6 address, one with no carrier, and one whose link speed
 isn't 10 Mbit/s (the chip's link pulses give carrier at 10 Mbit/s; anything else
-on the cable is not the chip). Each check refuses when it can't tell. Its frames are 62
+on the cable is not the chip). Each check refuses when it can't tell; so a laptop
+with IPv6 disabled, which has no `/proc/net/ipv6_route`, is refused too. Its frames are 62
 bytes before the FCS, 66 on the wire: whole 24-bit receive words, none of them zero,
 because the Kria's blind burst reads an empty FIFO as 0. `eth-rx` keeps the laptop's
 link with core 1's link pulses, runs `firmware/eth10_rx_fcs.pasm` on core 0 (the FCS

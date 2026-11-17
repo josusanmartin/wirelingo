@@ -335,6 +335,8 @@ def run_step(step, actions, *, make_rig=BoardRig, guard=guard_app, read=input, o
              params=None, save=None, state_path=STATE, lock=LOCK, proc="/proc", model=False):
     """One step, start to end. Returns the exit status; the result goes to `save` (JSON)."""
     import fabric_guard
+    if not step.apps:                   # a step must name its apps; none means it runs on none
+        raise Refused(f"step {step.name} names no app, so it runs on none: nothing was opened")
     state = load_state(state_path) if not model else {}
     missing = [n for n in step.needs if not passed(state, n)]
     if missing and not model:

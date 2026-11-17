@@ -188,6 +188,7 @@ def test_laptop_frames_never_hold_a_zero_receive_word():
 
 
 V6_DEFAULT = "00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000400 00000001 00000000 00000003 {}\n"
+V6_ZERO_96 = "00000000000000000000000000000000 60 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 {}\n"
 V6_LINKLOCAL = "fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 {}\n"
 
 
@@ -202,7 +203,9 @@ def net_tree(tmp_path, iface="enx0", carrier="1", speed="10", wireless=False, v6
     route = tmp_path / "route"
     route.write_text("Iface\tDestination\tGateway\nwlp0\t00000000\t0101A8C0\n")
     route6 = tmp_path / "ipv6_route"
-    route6.write_text(V6_LINKLOCAL.format(iface) + V6_DEFAULT.format("wlp0")
+    # on the interface itself: its link-local /64 and a zero destination that is not /0 (::/96,
+    # as a 6to4/SIT-style table can hold): neither is a default route
+    route6.write_text(V6_LINKLOCAL.format(iface) + V6_ZERO_96.format(iface) + V6_DEFAULT.format("wlp0")
                       + (V6_DEFAULT.format(v6_default) if v6_default else ""))
     return str(tmp_path / "net"), str(route), str(route6)
 
@@ -256,6 +259,26 @@ def test_send_fails_closed_when_it_cant_tell(tmp_path):
         return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
     assert eth_laptop.addr_on("enx0", "4", run=ip) is False and eth_laptop.addr_on("enx0", "6", "global", run=ip)
     assert seen[1][-2:] == ["scope", "global"] and "inet6" not in seen[0]
+
+
+def test_the_ipv6_address_check_is_global_scope_only():
+    """112b M36: every interface with IPv6 up has a link-local fe80:: address; only a
+    global one means a network. ip lists the link-local one unless asked for scope global."""
+    def ip(cmd, **k):
+        glob = cmd[-2:] == ["scope", "global"]
+        out = "" if glob else "2: enx0    inet6 fe80::1/64 scope link \\       valid_lft forever"
+        return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+    assert eth_laptop.ipv6_global_on("enx0", run=ip) is False
+    assert eth_laptop.addr_on("enx0", "6", run=ip) is True                    # without the scope it would refuse
+
+
+def test_only_a_zero_length_prefix_is_a_default_route(tmp_path):
+    """112b M35: ::/0 on the interface refuses; ::/96 (zero destination, prefix 0x60) does not."""
+    r6 = tmp_path / "r6"
+    r6.write_text(V6_ZERO_96.format("enx0") + V6_LINKLOCAL.format("enx0"))
+    assert eth_laptop.default_route6_on("enx0", str(r6)) is False
+    r6.write_text(V6_ZERO_96.format("enx0") + V6_DEFAULT.format("enx0"))
+    assert eth_laptop.default_route6_on("enx0", str(r6)) is True
 
 
 def pcap_with(tmp_path, frames, name="c.pcap"):
