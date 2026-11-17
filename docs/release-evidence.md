@@ -635,6 +635,55 @@ That is a record, not a check: the hash step still covers neither file, and
 which file a Tiny Tapeout shuttle takes from the artifact is not recorded
 here.
 
+### The fallback route: a local harden and Tiny Tapeout's custom GDS action
+
+**Not tried here.** This route is documented, not exercised: no workflow of
+this repository has used it.
+
+**What the rules allow.** The competition FAQ (Jane Street's blog post, FAQ
+added 2026-11-09, "Submission and judging") says that a design big enough to
+hit GitHub Actions' 6-hour limit can run the flow locally and submit using
+Tiny Tapeout's custom GDS action instead
+([the post](https://blog.janestreet.com/protocol-emulator-asic-competition/)).
+This design's GitHub build already runs as three jobs, each under the limit
+(above), and the release run is itself a local harden on runner1.
+
+**What the action is.** `TinyTapeout/tt-gds-action/custom_gds`, "Tiny
+Tapeout Custom GDS Action", in the same repository as the action `gds.yaml`
+pins ([custom_gds/action.yml](https://github.com/TinyTapeout/tt-gds-action/blob/3412659307918422f3f0727917cf9b499aaca588/custom_gds/action.yml),
+read at `3412659`, the `ihp-cmos5l` branch head; read only, not run). Its
+inputs are `pdk`, `top_module`, `gds_path`, `lef_path`, an optional
+`verilog_path` (the gate-level netlist) and the tt-support-tools repository and
+ref. Read from its source, it does no hardening and no checking: it writes
+`tt_submission/commit_id.json` (with `app` set to "custom_gds action") and
+`pdk.json` from its `pdk` input, installs KLayout 0.29.12, copies the given
+GDS and LEF into `tt_submission/` under the top module's name, converts the
+GDS to `.oas` with `strm2oas`, copies the netlist (or writes an empty `.v`),
+uploads the `tt_submission` artifact with `info.yaml`, `LICENSE` and `docs/*`,
+and renders `gds_render.png` with tt-support-tools. Tiny Tapeout's analog
+template shows how it is wired: a `gds` job calls `custom_gds` on files
+committed under `gds/` and `lef/`, and the usual `precheck` and `viewer` jobs
+follow it
+([ttsky-analog-template's gds.yaml](https://github.com/TinyTapeout/ttsky-analog-template/blob/main/.github/workflows/gds.yaml)).
+
+**What it would and would not change here.**
+
+* It would take the harden off GitHub: the GDS, LEF and netlist of a local
+  harden (such as the release run's) would be committed and handed to the
+  action. The hash step could still compare the committed netlist and GDS with
+  [8x4-release-expected.json](../evidence/8x4-release-expected.json).
+* It would not shorten the precheck. The precheck stays a separate job running
+  Tiny Tapeout's own precheck action on GitHub, and that is the job nearest the
+  limit here (268 to 330 min of 360, above).
+* At `3412659` the action's `pdk` input lists `sky130A`, `ihp-sg13g2` and
+  `gf180mcuD` as options; `ihp-sg13cmos5l`, this design's PDK, is not among
+  them. GitHub's metadata syntax for an action's inputs has no options list, so
+  GitHub would not refuse another value, and the action writes the value to
+  `pdk.json` as given; whether Tiny Tapeout's precheck and app accept a
+  custom-GDS submission for this PDK is not known here.
+* The `tt_submission` artifact would be marked as coming from the custom GDS
+  action rather than from a GitHub harden.
+
 ## Recorded release: 3-core 8x4, shipping commit 2c97c15 (2026-11-16)
 
 The release run of the procedure above, on runner1, for the shipping commit

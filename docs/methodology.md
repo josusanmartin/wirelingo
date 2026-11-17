@@ -88,6 +88,36 @@ At commit 19ebe98, 164 of the repository's 184 commits are co-authored by Claude
 At `001fafa`, 668 of 757 commits carry a Claude `Co-Authored-By` line and 11
 the Codex model's above.
 
+**The commit trailers, counted.** At `90bdb46` (the commit before this page's
+last revision; `git log --format=%B | grep -i co-authored`), 681 of the 759
+commits carry one `Co-Authored-By` line, and none carries two:
+
+| Trailer | Commits |
+|---|---|
+| `Claude Opus 5.5` | 556 |
+| `Claude Opus 5.5 (1M context)` (the same model with a longer context window) | 106 |
+| `Claude Fable 5.2` | 8 (the release preparation of 2026-11-15 and 16, above) |
+| `GPT-6-Astra (Codex)` | 11 (the review of 2026-11-12 and 13, above) |
+| none | 78 |
+
+The 78 without a trailer, by date: 20 of 2026-09-30 and 2026-10-01, the
+project's opening two days, whose records do not name the agent; 8 of
+2026-10-07, the earlier Codex sessions' release-tool fixes (their handoff,
+outside this repository, lists six release-tool commits and two more, which
+are these eight); 41 of 2026-10-11 to 2026-10-14, while the Codex team above
+worked (its final handoff lists 17 of them as its accepted delivery
+sequence; the records kept here do not attribute the other 24 one by one);
+and 9 merge commits of 2026-11-02 and 03. Every commit is authored and
+committed under the author's GitHub identity, so the trailer is what records,
+commit by commit, which model wrote it.
+
+**This write-up.** The README and the pages in `docs/` were drafted and
+revised by the agents, as their commits' trailers show; the author's own words
+are the section "In the author's words" above. The author chose what the
+write-up leads with and reviews the README. Since 2026-11-02 the independent
+verifier agent has checked each batch of changes against the records before
+it is merged.
+
 ## The rule: no claim without independent evidence
 
 Agents write fluent, confident text, and they make mistakes. The ones that
