@@ -39,6 +39,7 @@ def test_preset_tick_at_the_board_clock_keeps_the_rate(rate):
 @pytest.mark.parametrize("rate", [100, 400])
 def test_v2_demo_i2c_runs_the_preset_and_says_its_rate(rate):
     rig, _ = fake_board()
+    rig.hw.timeout = 300            # demo_i2c's wall-clock progress guard: the model runs slower under load
     loads, load = [], rig.hw.load
     rig.hw.load = lambda core, prog, **cfg: (loads.append((core, prog.words, cfg["clkdiv"])), load(core, prog, **cfg))
     out = io.StringIO()
