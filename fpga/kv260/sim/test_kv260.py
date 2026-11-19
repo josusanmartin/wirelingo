@@ -230,7 +230,7 @@ async def test_lab(dut):
         v2_demo.demo_la(hw, sched=v2_demo.la_sync_schedule(n_ts=18, close=(1, 2, 6, 7), reps=3, bursts=1,
                                                             pause=4000), run_async=False)
         v2_demo.demo_spi(hw, delays=[0, 5, 6, 13, 14], rounds=1)
-        v2_demo.demo_i2c(hw, khz=1000)
+        v2_demo.demo_i2c(hw, tick_hz=8e6)        # short: SCL 889 kHz, not a preset rate
     cocotb.start_soon(watch_uio())
     await bridge(run)()
 

@@ -375,9 +375,11 @@ WR = lambda b: (b << 24) | 0
 RD = lambda ack: 1 | (0 if ack else 4)
 
 
-def demo_i2c(hw, rate=100):
+def demo_i2c(hw, rate=100, tick_hz=None):
     """i2c_master's preset (pe.i2c_controller: 100 Standard-mode, 400 Fast-mode)
-    with the preset's tick at hw.f_clk, against i2c_device on core 1."""
+    with the preset's tick at hw.f_clk, against i2c_device on core 1.
+    tick_hz overrides the tick (the RTL sim's shortcut); the rate printed is
+    then that tick's, not a preset's."""
     pe, lab = hw.pe, hw.lab
     from pe_lab import Lab
     rng = random.Random(5)
@@ -389,7 +391,11 @@ def demo_i2c(hw, rate=100):
     pe.write(sim.A_FCLR, 0xFF)
     lab.mode(Lab.I2C)
     master = i2c_controller.assemble(rate, sda=0, scl=1)
-    hw.load(0, master, out_pins=(0, 1), in_pins=0, clkdiv=host.clkdiv_for(hw.f_clk, i2c_controller.tick_hz(rate)))
+    tick = tick_hz or i2c_controller.tick_hz(rate)
+    hw.load(0, master, out_pins=(0, 1), in_pins=0, clkdiv=host.clkdiv_for(hw.f_clk, tick))
+    scl_khz = tick / i2c_controller.ticks_per_bit(rate) / 1e3
+    what = (f"{i2c_controller.NAMES[rate]} preset" if tick_hz is None
+            else f"{i2c_controller.NAMES[rate]} program at a {tick / 1e6:g} MHz test tick")
     dprog = fw("i2c_device", SDA=2, SCL=3)
     ncall = sum(1 for w in dprog.words if w >> 27 == 13)
     dev = i2cdev.Device(0x50, mem={r: rom[r] for r in range(256)})
@@ -432,8 +438,7 @@ def demo_i2c(hw, rate=100):
     pe.write(sim.A_POUT, 0)
     lab.mode(Lab.GPIO)
     print(f"  i2c_device: {len(dprog.words)} words, {ncall} CALLs (opcode 13; the bit loop, the event push "
-          f"with its stretch, the START/STOP check are subroutines); i2c_master, "
-          f"{i2c_controller.NAMES[rate]} preset, SCL {i2c_controller.scl_hz(rate) / 1e3:.2f} kHz")
+          f"with its stretch, the START/STOP check are subroutines); i2c_master, {what}, SCL {scl_khz:.2f} kHz")
     for label, rep in results:
         print(f"  {label:20s} master replies {[hex(r) for r in rep]}")
     print(f"  device log (pe.i2cdev): {dev.log}; {served} read bytes served by the host; {dt * 1000:.0f} ms")
