@@ -10,11 +10,7 @@ or quad) and exchanges data through the FIFOs. It has not been fabricated.
 Every result below names its evidence level: model, RTL simulation, formal,
 gate level, or RTL in FPGA fabric. FPGA is not silicon.
 
-![The 8x4 layout](docs/8x4-layout.png)
-
-*The 3-core release layout, from the `gds_render` image of GitHub's GDS build
-on `main` (run 44034950929), scaled down to 1600 pixels wide. The three SRAM
-banks are along the bottom edge ([docs/release.md](docs/release.md)).*
+![Wirelingo's architecture: a host assembles firmware and loads it over SPI into three cores, each with its own 256-word instruction SRAM and FIFOs; core 0 also runs the line unit; pin routing connects the cores to the digital pads](docs/figures/architecture-8x4.svg)
 
 ## Protocols are programs
 
@@ -44,11 +40,25 @@ today's 3-core RTL
 later added HD44780 and an ATA PIO subset the same way
 ([docs/blind-test.md](docs/blind-test.md)).
 
+## Two demonstrations
+
+**Reprogram one core while the others run.** In gate-level simulation of the
+release netlist at 48 MHz, the host rewrites core 2 from a UART receiver to a
+77-word SENT receiver and back. Core 0 keeps sending UART and core 1 finishes
+I2C reads during both writes. Pin captures, a viewer and the RTL reproduction:
+[docs/live-reload.md](docs/live-reload.md).
+
+**Capture an I2C device, then stand in for it.** Core 0 records the traffic
+of an EEPROM. The host turns the capture into a program for core 1, which
+then answers for the EEPROM at 400 kHz with SPI idle (RTL and gate-level
+simulation). An inspector follows each returned byte back to its SRAM word
+and to the capture: [docs/i2c-autonomous.md](docs/i2c-autonomous.md).
+
 ## What runs on it
 
 The levels each row reached. "Gate level" is the 3-core release netlist
 unless it says fo6 (the earlier 6x4 chip). FPGA runs used the v0.2 two-core
-RTL; † marks an earlier version of the firmware there. **Any** means the bit
+RTL. † marks a run of an earlier version of that firmware. **Any** means the bit
 rate is a divider setting, so the program can run at the 48 MHz release clock;
 most of the RTL results were simulated at 50 MHz, `test/test.py`'s default.
 
@@ -56,11 +66,11 @@ most of the RTL results were simulated at 50 MHz, `test/test.py`'s default.
 |---|---|---|---|
 | UART 8N1 | `uart_tx`, `uart_rx` | any | model, RTL, gate level, FPGA† |
 | SPI master, modes 0-3, 4 clocks per SCK | `spi_master*` | any | model; RTL and gate level (mode 0); FPGA (all modes) |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL and gate level (master, target); FPGA (all three; master†) |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL (master, target); gate level (master†, target); FPGA (all three; master†) |
 | Logic analyzer, then a clone of the captured I2C device | `la_capture` + `i2c_device` | any | model, RTL, gate level, FPGA |
 | USB low speed device on two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | 48 MHz exactly | model, RTL, gate level |
 | USB low and full speed device, one core and the line unit | `usb_ls_dev`, `usb_fs_dev` | 48 MHz exactly | model, RTL, gate level (full speed also with SDF), FPGA† (full speed also against Linux) |
-| USB device that enumerates with no host software | `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model; RTL and gate level (`usb_enum` both speeds, also with SDF; `usb_enum_ep1` full speed only); FPGA† (`usb_enum`, also against Linux) |
+| USB device that enumerates with no host software | `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model; RTL (both speeds); gate level (`usb_enum` both speeds, also with SDF; `usb_enum_ep1`† full speed only); FPGA† (`usb_enum`, also against Linux) |
 | 10BASE-T transmit and receive; FCS in the engine | `eth10_tx`, `eth10_rx`, `eth10_*_fcs` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model, RTL, gate level; FPGA (not the FCS pair) |
 | 10BASE-T with carrier sense: ARP, ping and UDP echo | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz | model, RTL, gate level (fo6), FPGA against Linux, one frame at a time |
 | 10BASE-T match, and match and reply with no host | `eth10_match`, `eth10_reply` | 40 or 50 MHz | model; RTL (`eth10_reply`); FPGA (`eth10_match`) |
@@ -74,6 +84,15 @@ STA closes 48 MHz at every corner (40 MHz by inference, not timed), 50 MHz at
 the typical and fast corners only. Full table:
 [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven);
 each program's limits: [docs/verification.md](docs/verification.md#what-runs-on-it).
+
+**Controller firmware.** The I2C master's presets meet UM10204's Standard-
+and Fast-mode minima at 48 MHz with margin, also after a stretched clock, at
+88.9 and 369 kHz (model and RTL simulation;
+[presets](docs/guide.md#i2c-controller-presets-at-48-mhz)). The release's
+100 kHz image fell short of Standard-mode; the fix is firmware only
+([docs/release.md](docs/release.md#firmware-changes-after-the-release)).
+`usb_enum_ep1` resends an unacknowledged report unchanged until the host ACKs
+it ([docs/usb-enumeration.md](docs/usb-enumeration.md#interrupt-in-retry-behavior)).
 
 ## How the design is described
 
@@ -106,6 +125,12 @@ GDS workflow rebuilds it on GitHub and checks the result against the release has
 (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of this
 is silicon: nothing through the real pads has been measured
 ([docs/release.md](docs/release.md), [records](evidence/8x4-release-20261116/README.md)).
+
+![The 8x4 layout](docs/8x4-layout.png)
+
+*The 3-core release layout, from the `gds_render` image of GitHub's GDS build
+on `main` (run 44034950929), scaled down to 1600 pixels wide. The three SRAM
+banks are along the bottom edge ([docs/release.md](docs/release.md)).*
 
 ## Built with AI agents
 
