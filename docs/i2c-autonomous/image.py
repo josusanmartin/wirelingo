@@ -1,4 +1,4 @@
-"""Generate a single-target I²C replay assembly image from capture FIFO words."""
+"""Generate a single-target I2C replay assembly image from capture FIFO words."""
 
 import argparse
 from pathlib import Path
@@ -58,7 +58,7 @@ def assembly(address, registers):
 def micropython_module(program):
     writes = host.load_program(CORE, program, profile=PKG3, out_pins=(SDA, 1), in_pins=SDA)
     lines = [
-        '"""I²C snapshot loader for a freshly reset Wirelingo 8×4 release."""',
+        '"""I2C snapshot loader for a freshly reset Wirelingo 8×4 release."""',
         "",
         "",
         "def load_snapshot(pe):",

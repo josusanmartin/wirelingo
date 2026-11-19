@@ -1,4 +1,4 @@
-"""Generate a 48 MHz I²C controller firmware variant and check pin timings."""
+"""Generate a 48 MHz I2C controller firmware variant and check pin timings."""
 
 import argparse
 from pathlib import Path

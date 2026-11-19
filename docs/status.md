@@ -53,15 +53,18 @@ In the column, **any** means the program's bit rate is a CLKDIV setting
 (its header gives the divider at 48 or 50 MHz), so it runs at 48 MHz with
 the divider set for it; `test/test.py` runs the RTL at 50 MHz unless a test
 sets another clock, so most of those RTL results are at 50 MHz. "3-core" in
-G: the release netlist, which passes all 30 `test/test.py`
-tests functionally (in the rehearsal and in the release run); its SDF sets ran the slow corner at 20.832 ns (48 MHz)
+G: the release netlist, which passed the 30 `test/test.py` tests of that day
+functionally (in the rehearsal and in the release run). The suite has 33 now;
+the 3 added since (`test_i2c_master_100khz`, `test_i2c_master_400khz`,
+`test_usb_autonomous_ep1_ls`) have no committed gate-level record. Its SDF
+sets ran the slow corner at 20.832 ns (48 MHz)
 ([release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate)).
 
 | Protocol | Firmware | Clock (timing at it) | M | R | G | F |
 |---|---|---|---|---|---|---|
 | UART 8N1 | `uart_tx`, `uart_rx` | any | yes | yes | yes (`uart_rx`\*); 3-core | yes (`uart_rx`\*) |
 | SPI master: modes 0-3, packed, 4 clocks per SCK | `spi_master`, `spi_master_modes`, `spi_master_packed`, `spi_master_fast` | any | yes | `spi_master`, `spi_master_packed`, `spi_master_fast` (modes 1-3: model and FPGA only) | `spi_master`, `spi_master_fast`; `spi_master_packed` suppl.; 3-core: `spi_master`, `spi_master_fast` | yes |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any (presets: 88.9 and 369 kHz at 48 MHz) | yes | master, target | master\*, target; 3-core: master\*, target | yes (master\*) |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any (presets: 88.9 and 380.95 kHz at 48 MHz) | yes | master, target | master\*, target; 3-core: master\*, target | yes (master\*) |
 | Logic analyzer, then an I2C target cloning the captured device | `la_capture` + `i2c_device` | any | yes | yes | yes; 3-core | yes |
 | USB low speed, two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | exactly 48 MHz: every corner | yes | yes | yes (`usb_ls_tx`\*); 3-core | |
 | USB low speed, one core and the line unit | `usb_ls_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core | yes\* |

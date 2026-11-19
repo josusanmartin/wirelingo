@@ -1,6 +1,6 @@
-# Replay captured I²C registers with SPI idle
+# Replay captured I2C registers with SPI idle
 
-One core records an I²C controller reading a modeled EEPROM. The host
+One core records an I2C controller reading a modeled EEPROM. The host
 decodes its address and observed register bytes. It then removes the
 model and loads a second core with the captured values as a read-only
 snapshot. An independently timed controller addresses the replacement
@@ -33,7 +33,7 @@ and holds both gate-level records, functional and with slow-corner delays.
    pointer, and auto-increments that pointer across successive reads.
 
 The snapshot returns `FF` at unseen addresses in the register map,
-rejects attempts to write data, and ignores other I²C target addresses.
+rejects attempts to write data, and ignores other I2C target addresses.
 The [host-serviced replay](reverse-engineering.md) supports mutable state and
 serves each byte over SPI under clock stretching.
 
@@ -55,7 +55,7 @@ The slow-corner run matched these numbers. The fixture checks the digital
 Fast-mode limits for these measurements along with START, STOP and
 bus-free intervals. In RTL controls, changing one table byte corrupted
 replay data, and forcing the target to drive SCL tripped the monitor.
-[NXP I²C specification, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
+[NXP I2C specification, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
 
 [Functional record](i2c-autonomous/functional.json) ·
 [Slow-corner record](i2c-autonomous/slow.json) ·
@@ -116,7 +116,7 @@ PYTHONPATH=tools python3 docs/i2c-autonomous/image.py \
 
 Copy `snapshot_fw.py` and the bring-up files from `tools/micropython/`
 in the public `90bdb46` checkout to the demo board. Use a dedicated,
-freshly reset release chip with pull-ups on SDA and SCL. Keep the I²C controller idle while
+freshly reset release chip with pull-ups on SDA and SCL. Keep the I2C controller idle while
 loading. The module checks the chip ID and bank geometry before it stops
 all cores, configures the pads for open drain, and starts core 1.
 
@@ -131,7 +131,7 @@ load_snapshot(pe)
 The pin-level fixture sends this module's writes through the existing
 MicroPython driver's SPI serialization and verifies the replacement's
 replies. It reloads the target with register bytes `00 00 03 FF` packed
-into one table word and reads those bytes back over I²C. The generic
+into one table word and reads those bytes back over I2C. The generic
 MicroPython loader interprets that word as a jump outside the bank.
 The fixture models digital pull-ups. Board electrical timing and
 interoperability remain open.

@@ -1,4 +1,4 @@
-"""Learn an I²C register snapshot and replay it from one bank with SPI idle."""
+"""Learn an I2C register snapshot and replay it from one bank with SPI idle."""
 
 import json
 from pathlib import Path

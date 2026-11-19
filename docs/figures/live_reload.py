@@ -58,7 +58,7 @@ def validate(record):
 
 def delayed_panel(timing):
     limit = timing["limit_ps"]
-    labels = ("UART TX", "I²C SCL · SENT write", "I²C SCL · UART write")
+    labels = ("UART TX", "I2C SCL · SENT write", "I2C SCL · UART write")
     errors = (timing["uart_error_ps"], *timing["scl_error_ps"])
     parts = [
         '<path d="M43 444H1117" stroke="#d5d9d1"/>',
@@ -101,16 +101,16 @@ def render(record, delayed=None):
 
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 {height}" role="img" aria-labelledby="title desc">',
-        '<title id="title">UART and I²C continue through two writes to core 2’s instruction bank</title>',
-        '<desc id="desc">The UART and I²C clock waveforms come from simulation. '
-        'Both lines transition during each highlighted SRAM write. The I²C edge cadence matches '
+        '<title id="title">UART and I2C continue through two writes to core 2’s instruction bank</title>',
+        '<desc id="desc">The UART and I2C clock waveforms come from simulation. '
+        'Both lines transition during each highlighted SRAM write. The I2C edge cadence matches '
         'a control exchange with no reload.</desc>',
         '<style>text{font:16px system-ui,sans-serif;fill:#172e36}'
         '.title{font-size:29px;font-weight:750}.label{font-size:17px;font-weight:670}'
         '.muted{fill:#475d63}.ticks{font-size:14px;fill:#475d63}'
         '.uart,.scl{fill:none;stroke-width:1.8}.uart{stroke:#166b73}.scl{stroke:#4c467d}</style>',
         f'<rect x="1" y="1" width="1158" height="{height - 2}" rx="22" fill="#f8f7f2" stroke="#d5d9d1" stroke-width="2"/>',
-        '<text x="43" y="48" class="title">Reload core 2 while UART and I²C stay live</text>',
+        '<text x="43" y="48" class="title">Reload core 2 while UART and I2C stay live</text>',
         f'<text x="43" y="81" class="muted">8×4 simulated pin edges · {record["clock_ps"] / 1000:.3f} ns project clock</text>',
     ]
     for load, fill in zip(loads, ("#f4d2bc", "#dce8ce")):
@@ -124,7 +124,7 @@ def render(record, delayed=None):
     parts.extend([
         '<text x="43" y="146" class="label">Core 0 · UART TX</text>',
         f'<text x="43" y="174" class="muted">uo[0] · {frame_bits // 10} bytes</text>',
-        '<text x="43" y="223" class="label">Core 1 · I²C SCL</text>',
+        '<text x="43" y="223" class="label">Core 1 · I2C SCL</text>',
         '<text x="43" y="250" class="muted">uio[1] · two reads</text>',
         waveform(uart, 133, 171, "uart"),
         waveform([edge for exchange in scl for edge in exchange], 212, 250, "scl"),
@@ -141,7 +141,7 @@ def render(record, delayed=None):
         ])
     decoded = int(record["core2"][1], 16)
     parts.append(f'<text x="43" y="419" class="muted">Core 2 received U → 0x{decoded:08X} in SENT → R on ui[0]. '
-                 'Each I²C exchange matched the control’s SCL timing.</text>')
+                 'Each I2C exchange matched the control’s SCL timing.</text>')
     if timing["limit_ps"]:
         parts.extend(delayed_panel(timing))
     return "\n".join([*parts, "</svg>"]) + "\n"

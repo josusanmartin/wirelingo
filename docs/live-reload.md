@@ -1,12 +1,12 @@
-# Reload core 2 while UART and I²C run
+# Reload core 2 while UART and I2C run
 
 In gate-level simulation of the released 8×4 netlist at 48 MHz, the host
 loads a 77-word SENT fast-channel receiver into core 2 and later restores its
 UART receiver. Both programs receive on `ui[0]`. During both instruction-bank
-writes, core 0 keeps transmitting UART on `uo[0]` and core 1 completes an I²C
+writes, core 0 keeps transmitting UART on `uo[0]` and core 1 completes an I2C
 EEPROM read.
 
-![UART and I²C pin activity during both writes to core 2](figures/live-reload.svg)
+![UART and I2C pin activity during both writes to core 2](figures/live-reload.svg)
 
 Open the [offline trace viewer](sent-fast/live-reload/index.html) from a
 local checkout. Choose either write to zoom in, or select an edge to compare
@@ -19,9 +19,14 @@ The host disables core 2 and preserves the other two enables. It writes
 core 2's instruction SRAM over SPI, configures the core, then restarts it.
 The highlighted intervals mark the instruction writes. Core 0 sends eight
 `0x55` bytes with 8N1 framing, which changes the pin at every bit boundary.
-Core 1 has the I²C read queued before each write. The test checks each
+Core 1 has the I2C read queued before each write. The test checks each
 transaction's address, bytes, ACKs and STOP, then compares its SCL edges
-with an earlier control read.
+with an earlier control read. Core 1 runs the release's `i2c_master`
+program, from `90bdb46` at CLKDIV 60. That image falls short of
+Standard-mode: its START hold, and its high times after a stretched clock
+([release.md](release.md#firmware-changes-after-the-release)). This page
+claims only that its transactions and SCL cadence are undisturbed, not that
+they meet UM10204.
 
 | Firmware written to core 2 | Words | Write duration | UART edges inside | SCL edges inside |
 |---|---:|---:|---:|---:|

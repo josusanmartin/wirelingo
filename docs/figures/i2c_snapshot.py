@@ -20,7 +20,7 @@ def render(record):
     )
     parts = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 314" role="img" aria-labelledby="title desc">',
-        '<title id="title">An I²C register capture becomes a standalone target</title>',
+        '<title id="title">An I2C register capture becomes a standalone target</title>',
         '<desc id="desc">Core 0 captures FIFO records. The loader packs learned bytes into SRAM. '
         'Core 1 serves the same bytes while the SPI port stays idle. Two read results '
         'show the observed bytes, including a read that wraps from FF to 00.</desc>',
@@ -30,7 +30,7 @@ def render(record):
         '<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" '
         'orient="auto"><path d="M0 0L10 5L0 10Z" fill="#55756c"/></marker></defs>',
         '<rect x="1" y="1" width="1150" height="312" rx="20" fill="#f8f7f1" stroke="#d3ddd6" stroke-width="2"/>',
-        '<text x="32" y="48" class="title">An I²C register capture becomes a standalone target</text>',
+        '<text x="32" y="48" class="title">An I2C register capture becomes a standalone target</text>',
         '<text x="32" y="76" class="muted">48 MHz packaged functional netlist · digital pin simulation</text>',
     ]
     for x, role, title, detail in stages:

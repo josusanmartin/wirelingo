@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 612" role="img" aria-labelledby="title desc">
-<title id="title">UART and I²C continue through two writes to core 2’s instruction bank</title>
-<desc id="desc">The UART and I²C clock waveforms come from simulation. Both lines transition during each highlighted SRAM write. The I²C edge cadence matches a control exchange with no reload.</desc>
+<title id="title">UART and I2C continue through two writes to core 2’s instruction bank</title>
+<desc id="desc">The UART and I2C clock waveforms come from simulation. Both lines transition during each highlighted SRAM write. The I2C edge cadence matches a control exchange with no reload.</desc>
 <style>text{font:16px system-ui,sans-serif;fill:#172e36}.title{font-size:29px;font-weight:750}.label{font-size:17px;font-weight:670}.muted{fill:#475d63}.ticks{font-size:14px;fill:#475d63}.uart,.scl{fill:none;stroke-width:1.8}.uart{stroke:#166b73}.scl{stroke:#4c467d}</style>
 <rect x="1" y="1" width="1158" height="610" rx="22" fill="#f8f7f2" stroke="#d5d9d1" stroke-width="2"/>
-<text x="43" y="48" class="title">Reload core 2 while UART and I²C stay live</text>
+<text x="43" y="48" class="title">Reload core 2 while UART and I2C stay live</text>
 <text x="43" y="81" class="muted">8×4 simulated pin edges · 20.834 ns project clock</text>
 <rect x="258.35" y="117" width="177.54" height="144" rx="4" fill="#f4d2bc"/>
 <rect x="845.02" y="117" width="33.77" height="144" rx="4" fill="#dce8ce"/>
@@ -19,7 +19,7 @@
 <text x="1082.74" y="290" class="ticks" text-anchor="middle">2.0 ms</text>
 <text x="43" y="146" class="label">Core 0 · UART TX</text>
 <text x="43" y="174" class="muted">uo[0] · 8 bytes</text>
-<text x="43" y="223" class="label">Core 1 · I²C SCL</text>
+<text x="43" y="223" class="label">Core 1 · I2C SCL</text>
 <text x="43" y="250" class="muted">uio[1] · two reads</text>
 <path d="M227 133 H227.00V171 H238.12V133 H249.25V171 H260.38V133 H271.50V171 H282.62V133 H293.75V171 H304.88V133 H316.00V171 H327.12V133 H338.25V171 H349.38V133 H360.50V171 H371.62V133 H382.75V171 H393.88V133 H405.00V171 H416.12V133 H427.25V171 H438.38V133 H449.50V171 H460.62V133 H471.75V171 H482.88V133 H494.00V171 H505.12V133 H516.25V171 H527.38V133 H538.50V171 H549.62V133 H560.75V171 H571.88V133 H583.00V171 H594.12V133 H605.25V171 H616.38V133 H627.50V171 H638.62V133 H649.75V171 H660.88V133 H672.00V171 H683.12V133 H694.25V171 H705.38V133 H716.50V171 H727.62V133 H738.75V171 H749.88V133 H761.00V171 H772.12V133 H783.25V171 H794.38V133 H805.50V171 H816.62V133 H827.75V171 H838.88V133 H850.00V171 H861.12V133 H872.25V171 H883.38V133 H894.50V171 H905.62V133 H916.75V171 H927.88V133 H939.00V171 H950.12V133 H961.25V171 H972.38V133 H983.50V171 H994.62V133 H1005.75V171 H1016.88V133 H1028.00V171 H1039.12V133 H1050.25V171 H1061.38V133 H1072.50V171 H1083.62V133 H1094.75V171 H1105.88V133 H1117" class="uart"/>
 <path d="M227 212 H229.18V250 H237.20V212 H239.34V250 H241.48V212 H243.62V250 H245.76V212 H247.90V250 H250.03V212 H252.17V250 H254.31V212 H256.45V250 H258.59V212 H260.73V250 H262.87V212 H265.01V250 H267.15V212 H269.29V250 H271.43V212 H273.57V250 H284.27V212 H286.40V250 H288.54V212 H290.68V250 H292.82V212 H294.96V250 H297.10V212 H299.24V250 H301.38V212 H303.52V250 H305.66V212 H307.80V250 H309.94V212 H312.08V250 H314.22V212 H316.36V250 H318.50V212 H320.64V250 H330.80V212 H334.01V250 H342.03V212 H344.17V250 H346.31V212 H348.45V250 H350.59V212 H352.73V250 H354.87V212 H357.01V250 H359.15V212 H361.28V250 H363.42V212 H365.56V250 H367.70V212 H369.84V250 H371.98V212 H374.12V250 H376.26V212 H378.40V250 H388.03V212 H390.17V250 H392.31V212 H394.45V250 H396.58V212 H398.72V250 H400.86V212 H403.00V250 H405.14V212 H407.28V250 H409.42V212 H411.56V250 H413.70V212 H415.84V250 H417.98V212 H420.12V250 H423.86V212 H426.00V250 H435.09V212 H437.23V250 H439.37V212 H441.51V250 H443.65V212 H445.79V250 H447.93V212 H450.07V250 H452.21V212 H454.35V250 H456.49V212 H458.63V250 H460.77V212 H462.91V250 H465.05V212 H467.19V250 H471.46V212 H473.60V250 H483.23V212 H815.91V250 H823.93V212 H826.07V250 H828.21V212 H830.35V250 H832.49V212 H834.63V250 H836.77V212 H838.91V250 H841.05V212 H843.19V250 H845.33V212 H847.47V250 H849.61V212 H851.75V250 H853.89V212 H856.03V250 H858.17V212 H860.30V250 H871.00V212 H873.14V250 H875.28V212 H877.42V250 H879.56V212 H881.70V250 H883.84V212 H885.98V250 H888.12V212 H890.26V250 H892.40V212 H894.54V250 H896.68V212 H898.81V250 H900.95V212 H903.09V250 H905.23V212 H907.37V250 H917.53V212 H920.74V250 H928.77V212 H930.91V250 H933.05V212 H935.18V250 H937.32V212 H939.46V250 H941.60V212 H943.74V250 H945.88V212 H948.02V250 H950.16V212 H952.30V250 H954.44V212 H956.58V250 H958.72V212 H960.86V250 H963.00V212 H965.14V250 H974.76V212 H976.90V250 H979.04V212 H981.18V250 H983.32V212 H985.46V250 H987.60V212 H989.74V250 H991.88V212 H994.02V250 H996.16V212 H998.30V250 H1000.44V212 H1002.58V250 H1004.72V212 H1006.86V250 H1010.60V212 H1012.74V250 H1021.83V212 H1023.97V250 H1026.11V212 H1028.25V250 H1030.39V212 H1032.53V250 H1034.67V212 H1036.81V250 H1038.95V212 H1041.09V250 H1043.23V212 H1045.36V250 H1047.50V212 H1049.64V250 H1051.78V212 H1053.92V250 H1058.20V212 H1060.34V250 H1069.97V212 H1117" class="scl"/>
@@ -29,7 +29,7 @@
 <rect x="588" y="314" width="529" height="77" rx="10" fill="#dce8ce"/>
 <text x="604" y="340" class="label">Restore UART on core 2</text>
 <text x="604" y="368" class="muted">14 words · 78.919 µs · 3 UART edges · 12 SCL edges</text>
-<text x="43" y="419" class="muted">Core 2 received U → 0x0B183F92 in SENT → R on ui[0]. Each I²C exchange matched the control’s SCL timing.</text>
+<text x="43" y="419" class="muted">Core 2 received U → 0x0B183F92 in SENT → R on ui[0]. Each I2C exchange matched the control’s SCL timing.</text>
 <path d="M43 444H1117" stroke="#d5d9d1"/>
 <text x="43" y="474" class="label">Delay-annotated cadence</text>
 <text x="1117" y="474" text-anchor="end" class="muted">Limit 10.416 ns per edge</text>
@@ -37,11 +37,11 @@
 <path d="M312 512H936" stroke="#d5d9d1" stroke-width="2"/>
 <circle cx="316.79" cy="512" r="5" fill="#166b73"/>
 <text x="1117" y="517" text-anchor="end" class="muted">0.080 ns max</text>
-<text x="43" y="551">I²C SCL · SENT write</text>
+<text x="43" y="551">I2C SCL · SENT write</text>
 <path d="M312 546H936" stroke="#d5d9d1" stroke-width="2"/>
 <circle cx="312.00" cy="546" r="5" fill="#166b73"/>
 <text x="1117" y="551" text-anchor="end" class="muted">0.000 ns max</text>
-<text x="43" y="585">I²C SCL · UART write</text>
+<text x="43" y="585">I2C SCL · UART write</text>
 <path d="M312 580H936" stroke="#d5d9d1" stroke-width="2"/>
 <circle cx="312.00" cy="580" r="5" fill="#166b73"/>
 <text x="1117" y="585" text-anchor="end" class="muted">0.000 ns max</text>

@@ -1,4 +1,4 @@
-"""Write core 2's SRAM while UART TX and an I²C controller stay active."""
+"""Write core 2's SRAM while UART TX and an I2C controller stay active."""
 
 import json
 import os
@@ -101,11 +101,11 @@ async def test_live_reload_with_protocol_traffic(dut):
         assert eeprom.log[log_cursor:] == [
             "S", "Aa0", f"W{address:02x}", "S", "Aa1",
             *(f"R{byte:02x}" for byte in reply), "P",
-        ], f"I²C transaction at {address:02x}: {eeprom.log[log_cursor:]}"
+        ], f"I2C transaction at {address:02x}: {eeprom.log[log_cursor:]}"
         assert await read_fifo(spi, 1, 5) == [0, 0, 0, *reply]
-        assert (await spi.read(sim.A_FSET))[0] & 2 == 0, "I²C bus fault"
+        assert (await spi.read(sim.A_FSET))[0] & 2 == 0, "I2C bus fault"
         edges = i2c_edges[edge_cursor:]
-        assert edges, "I²C transaction has no SCL transitions"
+        assert edges, "I2C transaction has no SCL transitions"
         return edges
 
     # Uninterrupted control transaction on the same traces, same program
@@ -173,9 +173,9 @@ async def test_live_reload_with_protocol_traffic(dut):
     scl_errors = []
     for load, trace in ((sent_load, during_sent_load), (uart_load, during_uart_load)):
         scl_errors.append(check_cadence(trace, relative_edges(reference), limit_ps,
-                                       f"I²C cadence changed during {load['target']} load"))
+                                       f"I2C cadence changed during {load['target']} load"))
         start, end = load["start_ps"], load["end_ps"]
-        assert trace[0][0] < start < end < trace[-1][0], "SRAM burst is outside the I²C transaction"
+        assert trace[0][0] < start < end < trace[-1][0], "SRAM burst is outside the I2C transaction"
         assert uart_edges[0][0] < start < end < uart_edges[-1][0], "SRAM burst is outside the UART stream"
         load["scl_edges"] = sum(start < tick < end for tick, _ in trace)
         load["uart_edges"] = sum(start < tick < end for tick, _ in uart_edges)

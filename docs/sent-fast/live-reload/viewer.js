@@ -29,7 +29,7 @@ function comparedEdges(record) {
     {id: "uart", name: "UART TX", observed: record.uart, reference: record.uart_reference,
       referenceName: "baud schedule"},
     ...record.scl.map((observed, index) => ({
-      id: "scl-" + index, name: "I²C SCL", observed, reference: record.scl_reference,
+      id: "scl-" + index, name: "I2C SCL", observed, reference: record.scl_reference,
       referenceName: "control read",
     })),
   ];
@@ -120,7 +120,7 @@ function redraw() {
   }
   appendSvg("text", {x: (right + left) / 2, y: 228, "text-anchor": "middle"}, "Time from first UART edge (µs)");
   drawLane(record.uart, "UART TX", "uart", 1, 33, 60, left, right, start, stop);
-  drawLane(record.scl.flat(), "I²C SCL", "scl", 1, 90, 117, left, right, start, stop);
+  drawLane(record.scl.flat(), "I2C SCL", "scl", 1, 90, 117, left, right, start, stop);
   const writeWindows = record.loads.flatMap((load) => [[load.start_ps, 1], [load.end_ps, 0]]);
   drawLane(writeWindows, "Core 2 write", "write", 0, 147, 174, left, right, start, stop);
   appendSvg("line", {id: "cursor-line", y1: 13, y2: axis, class: "cursor"});
