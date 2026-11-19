@@ -231,8 +231,8 @@ CLKDIV 1 and 3.5). No assumptions needed.
 | start + 8 bits (the r0 loop unrolled) | 72 | 3749–3750 | 72 |
 | stop bit | ≥ 8 (no maximum: idle while the FIFO is empty) | ≥ 416 | 8–86 |
 
-**i2c_master** (`@assume clkdiv=60`: the Standard-mode preset at 48 MHz,
-1 tick = 1.25 µs; the soundness runs use CLKDIV 4 with a peer that stretches
+**i2c_master** (`@assume clkdiv=61`: the Standard-mode preset at 48 MHz,
+1 tick = 1.271 µs; the soundness runs use CLKDIV 4 with a peer that stretches
 SCL at random). The phases are the master's drive, from each `pin SCL` to the
 next inside a command. The `_wait` rows start at the tick the SCL WAIT
 completes: the controller's own read-back of SCL high. Their requirement is
@@ -243,13 +243,13 @@ the minimum plus Standard-mode's largest allowed rise time, 1 µs.
 | SCL high, stretching allowed | 5–2010 (bounded by the WAIT timeout, TMO = 2000) | — | 5–14 |
 | SCL high, no stretching (`stall=scl_wait:0`) | 5–10 | — | 5–10 |
 | SCL low inside a command | 4–8 | — | 4–8 |
-| tHIGH at 100 kHz (`t_high`) | ≥ 300 clk | ≥ 192 (4.0 µs) | |
-| tHIGH from the read-back (`t_high_wait`) | 4–9: ≥ 240 clk | ≥ 240 (4.0 µs + 1 µs) | 4–9 |
-| tLOW at 100 kHz | ≥ 240 clk | ≥ 226 (4.7 µs) | |
-| Repeated-START setup from the read-back (`t_su_sta`) | 5: 300 clk | ≥ 274 (4.7 µs + 1 µs) | 5 |
-| Repeated-START setup, no stretching (`t_su_sta_ns`) | 6: 360 clk | ≥ 274 (4.7 µs + 1 µs) | 6 |
-| STOP setup from the read-back (`t_su_sto`) | 4: 240 clk | ≥ 240 (4.0 µs + 1 µs) | 4 |
-| START and repeated START hold | 4: 240 clk | ≥ 192 (4.0 µs) | 4 |
+| tHIGH at 100 kHz (`t_high`) | ≥ 305 clk | ≥ 192 (4.0 µs) | |
+| tHIGH from the read-back (`t_high_wait`) | 4–9: ≥ 244 clk | ≥ 240 (4.0 µs + 1 µs) | 4–9 |
+| tLOW at 100 kHz | ≥ 244 clk | ≥ 226 (4.7 µs) | |
+| Repeated-START setup from the read-back (`t_su_sta`) | 5: 305 clk | ≥ 274 (4.7 µs + 1 µs) | 5 |
+| Repeated-START setup, no stretching (`t_su_sta_ns`) | 6: 366 clk | ≥ 274 (4.7 µs + 1 µs) | 6 |
+| STOP setup from the read-back (`t_su_sto`) | 4: 244 clk | ≥ 240 (4.0 µs + 1 µs) | 4 |
+| START and repeated START hold | 4: 244 clk | ≥ 192 (4.0 µs) | 4 |
 
 The measured ranges are one soundness run's (seed 0). The pin-level minima
 of both presets, at exactly 48 MHz and from every release phase of a

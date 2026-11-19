@@ -85,7 +85,7 @@ the typical and fast corners only. Full table:
 [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven);
 each program's limits: [docs/verification.md](docs/verification.md#what-runs-on-it).
 
-**Controller firmware.** The I2C master's presets, at 88.9 and 380.95 kHz,
+**Controller firmware.** The I2C master's presets, at 87.43 and 355.56 kHz,
 meet UM10204's Standard- and Fast-mode minima at 48 MHz. After a stretched
 clock they still beat each minimum by more than the rise time the mode
 allows (model and RTL simulation;

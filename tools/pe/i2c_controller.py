@@ -1,5 +1,5 @@
 """Assemble the I2C controller presets for a 48 MHz project clock: Standard-mode
-(--rate 100, SCL 88.9 kHz) and Fast-mode (--rate 400, SCL 380.95 kHz)."""
+(--rate 100, SCL 87.43 kHz) and Fast-mode (--rate 400, SCL 355.56 kHz)."""
 
 import argparse
 from pathlib import Path
@@ -11,10 +11,14 @@ SOURCE = Path(__file__).resolve().parents[2] / "firmware" / "i2c_master.pasm"
 
 # rate (kHz) -> (CLKDIV, LOW_EXTRA, HIGH_EXTRA). Whole dividers, so every
 # period is a fixed number of clocks. At 48 MHz, data bits are
-# Standard-mode: 4 + 5 ticks of 60 clocks = 11.25 us (88.9 kHz), and
-# Fast-mode: 5 + 4 ticks of 14 clocks = 2.625 us (380.95 kHz).
+# Standard-mode: 4 + 5 ticks of 61 clocks = 11.4375 us (87.43 kHz), and
+# Fast-mode: 5 + 4 ticks of 15 clocks = 2.8125 us (355.56 kHz).
+# Each divider is the smallest whole one for which every high-phase interval
+# after a stretched clock beats its UM10204 minimum plus the mode's largest
+# rise time by at least 50 ns, with one clock taken off for a target that
+# releases SCL just before the synchroniser's capturing edge.
 # test/model/test_i2c_presets.py checks the UM10204 minima and their margins.
-PRESETS = {100: ("60", 0, 1), 400: ("14", 1, 0)}
+PRESETS = {100: ("61", 0, 1), 400: ("15", 1, 0)}
 NAMES = {100: "Standard-mode", 400: "Fast-mode"}
 F_PROJECT = 48_000_000
 
@@ -68,7 +72,7 @@ def assemble(rate, *, sda=0, scl=1):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rate", type=int, choices=PRESETS, required=True,
-                        help="100: Standard-mode (SCL 88.9 kHz); 400: Fast-mode (SCL 380.95 kHz)")
+                        help="100: Standard-mode (SCL 87.43 kHz); 400: Fast-mode (SCL 355.56 kHz)")
     args = parser.parse_args()
     print(source_for(args.rate), end="")
 

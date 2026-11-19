@@ -79,48 +79,55 @@ with its project-clock divider, run
 
 | Preset | SCL rate | Data bit, low + high | Clock divider | Timeout after an SCL release |
 |---|---|---|---|---|
-| `I2C_MASTER`, Standard-mode | 88.9 kHz | 4 + 5 ticks | 60 | 2.5 ms |
-| `I2C_MASTER_400KHZ`, Fast-mode | 380.95 kHz | 5 + 4 ticks | 14 | 0.58 ms |
+| `I2C_MASTER`, Standard-mode | 87.43 kHz | 4 + 5 ticks | 61 | 2.54 ms |
+| `I2C_MASTER_400KHZ`, Fast-mode | 355.56 kHz | 5 + 4 ticks | 15 | 0.63 ms |
 
 `--rate 100` and `--rate 400` name the mode, not the rate. Both dividers are
-whole numbers, so each SCL period is a fixed number of project clocks: 540
-and 126, which is 11.25 µs and 2.625 µs at exactly 48 MHz. Each high phase is
+whole numbers, so each SCL period is a fixed number of project clocks: 549
+and 135, which is 11.44 µs and 2.81 µs at exactly 48 MHz. Each high phase is
 measured from the controller's own SCL read-back: it starts on the tick on
-which the WAIT sees SCL high, not at the release.
+which the WAIT sees SCL high, not at the release. Each divider is the
+smallest whole one that meets the rule below.
 
 The table gives the shortest times at exactly 48 MHz on the cycle model
 ([test_i2c_presets.py](../test/model/test_i2c_presets.py)). "Stretched" is
 the shortest over every release phase of a stretched clock, for every kind of
 SCL release (write and read data and ACK clocks, repeated STARTs, STOPs),
-measured from SCL's rise in the model, where edges are ideal. The top-level
-tests `test_i2c_master_100khz` and `test_i2c_master_400khz` check the same
-images in RTL simulation, with and without a stretching target.
+measured from SCL's rise, less one clock: the model's bus changes on clock
+edges, and a target can release SCL just before the synchroniser's capturing
+edge ([isa.md §2](isa.md)). The top-level tests `test_i2c_master_100khz` and
+`test_i2c_master_400khz` check the same images in RTL simulation, with and
+without a stretching target.
 
 | UM10204 minimum | Standard-mode | `I2C_MASTER` | Fast-mode | `I2C_MASTER_400KHZ` |
 |---|---:|---:|---:|---:|
-| SCL period | 10 µs | 11.25 µs | 2.5 µs | 2.625 µs |
-| tLOW | 4.7 µs | 5.0 µs | 1.3 µs | 1.458 µs |
-| tHIGH | 4.0 µs | 6.25 µs, stretched 5.063 µs | 0.6 µs | 1.167 µs, stretched 0.938 µs |
-| tHD;STA | 4.0 µs | 5.0 µs | 0.6 µs | 1.167 µs |
-| tSU;STA | 4.7 µs | 7.5 µs, stretched 6.313 µs | 0.6 µs | 1.458 µs, stretched 1.229 µs |
-| tSU;STO | 4.0 µs | 6.25 µs, stretched 5.063 µs | 0.6 µs | 1.167 µs, stretched 0.938 µs |
-| tBUF | 4.7 µs | 25.0 µs | 1.3 µs | 5.542 µs |
-| tSU;DAT | 0.25 µs | 2.5 µs | 0.1 µs | 0.583 µs |
+| SCL period | 10 µs | 11.44 µs | 2.5 µs | 2.81 µs |
+| tLOW | 4.7 µs | 5.083 µs | 1.3 µs | 1.563 µs |
+| tHIGH | 4.0 µs | 6.354 µs, stretched 5.125 µs | 0.6 µs | 1.25 µs, stretched 0.979 µs |
+| tHD;STA | 4.0 µs | 5.083 µs | 0.6 µs | 1.25 µs |
+| tSU;STA | 4.7 µs | 7.625 µs, stretched 6.396 µs | 0.6 µs | 1.563 µs, stretched 1.292 µs |
+| tSU;STO | 4.0 µs | 6.354 µs, stretched 5.125 µs | 0.6 µs | 1.25 µs, stretched 0.979 µs |
+| tBUF | 4.7 µs | 25.42 µs | 1.3 µs | 5.938 µs |
+| tSU;DAT | 0.25 µs | 2.542 µs | 0.1 µs | 0.625 µs |
 
-UM10204 measures these times from the 0.7·VDD point of a rising SCL, and on a
-board SCL rises in up to 1000 ns (Standard-mode) or 300 ns (Fast-mode). After
-a stretched clock every stretched interval above still exceeds its minimum by
-more than that: the closest are tHIGH and tSU;STO, 1.063 µs over against
-1 µs and 0.338 µs over against 0.3 µs. With ideal edges the repeated-START
-setup exceeds its minimum by 2.8 µs and 0.858 µs. These are digital
-simulations. Rise and fall times on a board depend on the pull-ups and the
-load. [NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
+**The rule.** UM10204 measures these times from the 0.7·VDD point of a rising
+SCL, and on a board SCL rises in up to 1000 ns (Standard-mode) or 300 ns
+(Fast-mode). Every stretched interval above beats its minimum plus that rise
+time by at least 50 ns. The closest are tHIGH and tSU;STO: by 125 ns at
+Standard-mode and 79 ns at Fast-mode (tSU;STA: 696 ns and 392 ns). One
+divider less fails: CLKDIV 60 leaves 42 ns and CLKDIV 14 leaves 17 ns. With
+ideal edges the repeated-START setup exceeds its minimum by 2.9 µs and
+0.96 µs, and each SCL period is at least 5 % over its minimum. These are
+digital simulations. Rise and fall times on a board depend on the pull-ups
+and the load.
+[NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
 
 **The release's image was short of Standard-mode.** The `I2C_MASTER` image
 shipped with the release (`2c97c15`) held START for 2.5 µs, below the
 4.0 µs minimum, and its period was exactly 10 µs. After a stretched clock
-its tHIGH fell to 3.81 µs, its repeated-START setup to 3.81 µs and its STOP
-setup to 2.56 µs. These are model measurements at CLKDIV 60 and 48 MHz. The
+its tHIGH fell to 3.79 µs, its repeated-START setup to 3.79 µs and its STOP
+setup to 2.54 µs (the model's shortest less one clock, as above). These are
+model measurements at CLKDIV 60 and 48 MHz. The
 fix is in firmware alone: the chip needs no change
 ([release.md](release.md#firmware-changes-after-the-release)).
 

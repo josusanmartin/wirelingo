@@ -5,13 +5,15 @@ rounding enters. Ideal edges: the bus follows the drivers on the next clock.
 
 With ideal edges the presets meet every minimum, the repeated-START setup
 also covers the largest allowed SCL rise time (1000 ns Standard-mode, 300 ns
-Fast-mode), and SCL stays at least 4 % below the nominal rate. A target that
+Fast-mode), and the SCL period is at least 5 % above its minimum. A target that
 stretches SCL can release it at any clock of the controller's tick; the
 stretched runs cover every phase of every kind of SCL release (data and ACK
 clocks of writes and reads, repeated STARTs, STOPs) and check tHIGH, the
 repeated-START setup and the STOP setup, measured from the moment SCL actually
-rises: each exceeds its minimum by more than the mode's largest allowed rise
-time."""
+rises. The model's bus changes only at clock edges; a real target can release
+SCL just before the synchroniser's capturing edge (docs/isa.md section 2), so
+the honest figure is one clock less. Each honest interval must beat its
+minimum plus the mode's largest allowed rise time by at least 50 ns."""
 import importlib.util
 import pathlib
 from fractions import Fraction
@@ -28,9 +30,11 @@ _spec.loader.exec_module(TIMING)
 
 F_CLK = 48_000_000
 SDA, SCL = 0, 1
-TICK = {100: 60, 400: 14}                     # clocks per tick of each preset
+TICK = {100: 61, 400: 15}                     # clocks per tick of each preset
 RISE_NS = {100: 1000, 400: 300}               # UM10204 tr maximum
-PERIOD_MARGIN = Fraction(104, 100)            # SCL period >= 1.04 x the minimum
+PERIOD_MARGIN = Fraction(105, 100)            # SCL period >= 1.05 x the minimum
+ALIGN = 1                                     # clocks: a release just before the capturing edge
+SPARE_NS = 50                                 # beyond minimum + rise, after the alignment
 START, STOP = 2, 3
 WR = lambda b: b << 24                         # noqa: E731
 READ_ACK, READ_NACK = 1, 5
@@ -99,10 +103,10 @@ def run(prog, commands, stretch=None, budget=3_000_000):
 
 # Clocks, pinned so that a change to the presets' timing is deliberate.
 IDEAL = {
-    100: {"period": 540, "tLOW": 240, "tHIGH": 300, "tHD;STA": 240, "tSU;STA": 360,
-          "tSU;STO": 300, "tBUF": 1200, "tSU;DAT": 120},
-    400: {"period": 126, "tLOW": 70, "tHIGH": 56, "tHD;STA": 56, "tSU;STA": 70,
-          "tSU;STO": 56, "tBUF": 266, "tSU;DAT": 28},
+    100: {"period": 549, "tLOW": 244, "tHIGH": 305, "tHD;STA": 244, "tSU;STA": 366,
+          "tSU;STO": 305, "tBUF": 1220, "tSU;DAT": 122},
+    400: {"period": 135, "tLOW": 75, "tHIGH": 60, "tHD;STA": 60, "tSU;STA": 75,
+          "tSU;STO": 60, "tBUF": 285, "tSU;DAT": 30},
 }
 # Every distinct SCL low phase, in ticks: a tick lost or added anywhere fails.
 LOW_TICKS = {100: [4, 7, 8, 15, 17, 18, 19, 20], 400: [5, 8, 9, 15, 17, 18, 19, 20]}
@@ -163,8 +167,8 @@ def stretched_commands(rate):
 
 
 # Clocks, pinned: the shortest intervals over all release phases.
-STRETCHED = {100: {"tHIGH": 243, "tSU;STA": 303, "tSU;STO": 243},
-             400: {"tHIGH": 45, "tSU;STA": 59, "tSU;STO": 45}}
+STRETCHED = {100: {"tHIGH": 247, "tSU;STA": 308, "tSU;STO": 247},
+             400: {"tHIGH": 48, "tSU;STA": 63, "tSU;STO": 48}}
 
 
 @pytest.mark.parametrize("rate", [100, 400])
@@ -172,8 +176,9 @@ def test_preset_after_a_stretched_clock(rate):
     """A target holds SCL low 2 to 3 ticks past each release, by one more
     clock each time at each SCL WAIT, so every kind of release meets every
     phase of the tick. tHIGH, tSU;STA and tSU;STO are measured from SCL's
-    actual rise and must beat their minima by more than the rise time UM10204
-    allows, since the controller times them from its own read-back of SCL."""
+    actual rise. Less one clock for the release's alignment, each must beat
+    its minimum plus the rise time UM10204 allows by SPARE_NS, since the
+    controller times them from its own read-back of SCL."""
     n = TICK[rate]
     commands = stretched_commands(rate)
     edges, replies, f1 = run(i2c_controller.assemble(rate), commands, stretch=lambda k: 2 * n + k % n)
@@ -184,7 +189,10 @@ def test_preset_after_a_stretched_clock(rate):
     print(f"\n{rate} kHz, stretched (ns):", {k: round(ns(minima[k]), 1) for k in STRETCHED[rate]})
     lim = limits(rate)
     assert all(minima[name] >= lim[name] for name in lim), (minima, lim)
-    assert all(minima[name] > lim[name] + rise_clocks(rate) for name in STRETCHED[rate]), minima
+    spare = Fraction(SPARE_NS * F_CLK, 10**9)
+    honest = {name: minima[name] - ALIGN for name in STRETCHED[rate]}
+    print(f"{rate} kHz, honest (ns):", {k: round(ns(v), 1) for k, v in honest.items()})
+    assert all(honest[name] >= lim[name] + rise_clocks(rate) + spare for name in honest), honest
     assert {name: minima[name] for name in STRETCHED[rate]} == STRETCHED[rate]
     # The stretch is real: every low phase is at least two ticks longer.
     assert minima["tLOW"] >= IDEAL[rate]["tLOW"] + 2 * n
@@ -198,7 +206,7 @@ def test_presets_share_the_program():
     fast = i2c_controller.assemble(400, sda=3, scl=2)
     assert std.words == stock.words                 # the source's defaults are Standard-mode
     assert len(fast.words) == len(std.words) == 90
-    assert fast.config["clkdiv"] == (14, 0) and std.config["clkdiv"] == (60, 0)
+    assert fast.config["clkdiv"] == (15, 0) and std.config["clkdiv"] == (61, 0)
     assert fast.labels == std.labels and fast.reloc == std.reloc
     with pytest.raises(ValueError, match="100 or 400 kHz"):
         i2c_controller.assemble(200)

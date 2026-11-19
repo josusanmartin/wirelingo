@@ -64,7 +64,7 @@ sets ran the slow corner at 20.832 ns (48 MHz)
 |---|---|---|---|---|---|---|
 | UART 8N1 | `uart_tx`, `uart_rx` | any | yes | yes | yes (`uart_rx`\*); 3-core | yes (`uart_rx`\*) |
 | SPI master: modes 0-3, packed, 4 clocks per SCK | `spi_master`, `spi_master_modes`, `spi_master_packed`, `spi_master_fast` | any | yes | `spi_master`, `spi_master_packed`, `spi_master_fast` (modes 1-3: model and FPGA only) | `spi_master`, `spi_master_fast`; `spi_master_packed` suppl.; 3-core: `spi_master`, `spi_master_fast` | yes |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any (presets: 88.9 and 380.95 kHz at 48 MHz) | yes | master, target | master\*, target; 3-core: master\*, target | yes (master\*) |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any (presets: 87.43 and 355.56 kHz at 48 MHz) | yes | master, target | master\*, target; 3-core: master\*, target | yes (master\*) |
 | Logic analyzer, then an I2C target cloning the captured device | `la_capture` + `i2c_device` | any | yes | yes | yes; 3-core | yes |
 | USB low speed, two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | exactly 48 MHz: every corner | yes | yes | yes (`usb_ls_tx`\*); 3-core | |
 | USB low speed, one core and the line unit | `usb_ls_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core | yes\* |

@@ -1,22 +1,23 @@
 ; I2C master using open-drain pins (OD_MASK) with clock-stretching support.
 ; Ticks per data bit: 4 + LOW_EXTRA low, 4 + HIGH_EXTRA high. The source's
-; defaults are the Standard-mode preset: at CLKDIV 60 (48 MHz) a tick is 1.25 us,
-; SCL is 5.0 us low and 6.25 us high, 88.9 kHz. The Fast-mode preset is
-; LOW_EXTRA 1, HIGH_EXTRA 0 at CLKDIV 14: 1.458 + 1.167 us, 380.95 kHz. Assemble
-; a preset with python -m pe.i2c_controller --rate 100|400 (docs/guide.md).
+; defaults are the Standard-mode preset: at CLKDIV 61 (48 MHz) a tick is
+; 1.271 us, SCL is 5.083 us low and 6.354 us high, 87.43 kHz. The Fast-mode
+; preset is LOW_EXTRA 1, HIGH_EXTRA 0 at CLKDIV 15: 1.563 + 1.25 us,
+; 355.56 kHz. Assemble a preset with python -m pe.i2c_controller --rate 100|400
+; (docs/guide.md).
 ; Each high phase is timed from the controller's own SCL read-back: the tick on
 ; which the WAIT sees SCL high, not the release. After that tick SCL stays high
 ; 3 + HIGH_EXTRA ticks (tHIGH), SDA falls for a repeated START after
 ; 4 + HIGH_EXTRA ticks (tSU;STA) and rises for a STOP after 3 + HIGH_EXTRA
 ; ticks (tSU;STO) (python -m pe.timing: t_high_wait, t_su_sta, t_su_sto).
-; After a stretched clock released at any phase, on the cycle model and from
-; SCL's rise, the shortest tHIGH, tSU;STA and tSU;STO are 5.06, 6.31 and
-; 5.06 us (Standard-mode) and 0.938, 1.229 and 0.938 us (Fast-mode). Each is
-; above its UM10204 minimum by more than the mode's largest allowed rise time
-; (1 us, 0.3 us). The closest are tHIGH and tSU;STO: 1.063 us over against
-; 1 us, and 0.338 us over against 0.3 us (test/model/test_i2c_presets.py).
-; The high phase needs CLKDIV >= 3; below that the 2-clock input synchronizer
-; delays the SCL read-back WAIT by a tick.
+; After a stretched clock released at any phase, the shortest tHIGH, tSU;STA
+; and tSU;STO are 5.125, 6.396 and 5.125 us (Standard-mode) and 0.979, 1.292
+; and 0.979 us (Fast-mode). That is the cycle model's figure less one clock,
+; for a target that releases SCL just before the synchroniser's capturing edge
+; (docs/isa.md section 2). Each beats its UM10204 minimum plus the mode's
+; largest allowed rise time (1 us, 0.3 us) by at least 79 ns
+; (test/model/test_i2c_presets.py). The high phase needs CLKDIV >= 3; below
+; that the 2-clock input synchronizer delays the SCL read-back WAIT by a tick.
 ; Command words (TX FIFO):
 ;   [31:24] data byte (MSB first), [1:0] cmd: 0=WRITE 1=READ 2=START 3=STOP
 ;   [2] for READ: ack bit to send (0 = ACK, 1 = NACK)
@@ -35,14 +36,14 @@
 ; r0 = bit counter, r1 = command, r2 = command type, r3 = timeout budget.
 ;
 ; Timing annotations (python -m pe.timing -D SDA=0 -D SCL=1 firmware/i2c_master.pasm),
-; for the defaults at CLKDIV 60. SCL phases as the master drives them, from each
+; for the defaults at CLKDIV 61. SCL phases as the master drives them, from each
 ; `pin SCL` to the next, inside a command (avoid=top: SCL low between commands
 ; lasts as long as the host makes it). Clock stretching lengthens the high phase,
 ; up to the TMO-tick timeout; with no stretching (stall=scl_wait:0, which needs
 ; CLKDIV >= 3) it is 5 ticks inside a byte and 10 around a START. The *_wait
 ; deadlines start at the tick the WAIT sees SCL high, so they hold whatever the
 ; release-to-high time is. START hold is 4 ticks.
-; @assume clkdiv=60                               ; Standard-mode at 48 MHz: 1 tick = 1.25 us
+; @assume clkdiv=61                               ; Standard-mode at 48 MHz: 1 tick = 1.271 us
 ; @deadline scl_high from=scl_hi to=scl_lo avoid=top min=5 max=2010 unit=tick reach=conditional "high, stretching up to the timeout"
 ; @deadline scl_high_ns from=scl_hi to=scl_lo avoid=top stall=scl_wait:0 min=5 max=10 unit=tick reach=conditional "high, no stretching"
 ; @deadline scl_low from=scl_lo to=scl_hi avoid=top min=4 max=8 unit=tick reach=conditional "low phase inside a command"

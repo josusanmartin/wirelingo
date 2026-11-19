@@ -448,7 +448,7 @@ check are subroutines) at 0x50 with the host as its register model
 (`pe.i2cdev`, a 256-byte image); core 0 ran `i2c_master` at 100 kHz (the
 8-tick waveform of that time); pe_lab's I2C bus mode joins their pins. Since
 2026-11-19 the script loads the Standard-mode preset with its own tick
-(`pe.i2c_controller`: SCL 88.9 kHz) and prints that rate; that version has
+(`pe.i2c_controller`: SCL 87.43 kHz) and prints that rate; that version has
 run on the cycle model only (`test/model/test_kv260_i2c_demos.py`), not on
 the board.
 
@@ -1089,7 +1089,7 @@ run's deterministic results equal); sigrok off the board.
 | `ws2812` | V0 -> la_capture, CLKDIV 6.25 (8 MHz ticks), 2 x 8 colours | PASS. All 16 colours right. T0H 380 ns, T1H 880 ns, bit 1240-1260 ns (WS2812B: 400 / 800 +-150 ns, 1.25 us +-600 ns), then low for 3.9 ms. **Bug found and fixed** (below): before, a 0 was 2 ticks high |
 | `spi_master` | pe_lab's SPI device, 2 x 8 random bytes per DELAY 0..31 | PASS. CLKDIV 3 (4.17 MHz SCK): right up to DELAY 29 (MISO 77.5 ns after the clock edge that dropped SCK); CLKDIV 2 (6.25 MHz): up to DELAY 13 (37.5 ns); CLKDIV 1 (12.5 MHz): every DELAY reads MISO a bit late (two from DELAY 30), as test_spi_fast predicts; CLKDIV 1 with SYNC_BYPASS on MISO: right up to DELAY 5 (17.5 ns). MOSI right in all 256 rounds, SCK rise to rise exact (32/64/96 x 2.5 ns) |
 | `i2c_sniff` | generator plays an I2C bus at 100 kHz, 400 kHz, 1 MHz | PASS. 21 events each = the waveform's: 5 STARTs (2 repeated), 4 STOPs, 16 bytes with their ACK/NACK bits (reads driven by the "device", the master's NACK) |
-| `i2c_sniff` + `i2c_master` | master on core 0 (open drain), sniffer on core 1, EEPROM pre-timed (2 us after SCL falls) | PASS. Master: write 0x50 [10 42] ACKed, 0x51 NACKed (replies 0 0 0 1). Sniffer: START A0 10 42 STOP START A2(NACK) STOP. That run used the 8-tick `i2c_master`. The script now loads the Standard-mode preset (88.9 kHz); its EEPROM is pre-timed on the model from the image it loads, so the answers follow the new waveform. That version has passed on the cycle model only, not on the board |
+| `i2c_sniff` + `i2c_master` | master on core 0 (open drain), sniffer on core 1, EEPROM pre-timed (2 us after SCL falls) | PASS. Master: write 0x50 [10 42] ACKed, 0x51 NACKed (replies 0 0 0 1). Sniffer: START A0 10 42 STOP START A2(NACK) STOP. That run used the 8-tick `i2c_master`. The script now loads the Standard-mode preset (87.43 kHz); its EEPROM is pre-timed on the model from the image it loads, so the answers follow the new waveform. That version has passed on the cycle model only, not on the board |
 | `ps2_device` | CLK uio0, DAT uio1 open drain; the generator is the pull-ups / the host | PASS. 8 frames = the codes, odd parity, start/stop right; CLK low 40 us, fall to fall 80-90 us (12.2 kHz; PS/2: 10-16.7 kHz). Host inhibit (CLK held low 3 ms before the device starts): the first CLK fall 44.5 us after the release. Not covered: an inhibit during a frame (the firmware checks CLK only before a frame) |
 | `onewire` | DQ uio0 open drain, 1 us ticks, slave pre-timed | PASS. Reset/presence 1, write 0x33 done, READ ROM 28 ff 4c 60 91 16 (6 bytes, as queued); no slave: presence 0, a read 0xff. Reset low 480.0 us; DQ edges within a tick (1 us) of the model's |
 | `jtag` | TDI/TMS/TCK uio4-6, TDO uio0 from a pre-timed TAP, CLKDIV 4 and 8 | PASS. IDCODE 0x4ba00477; IR = 1111 (BYPASS), 8 bits through: TDO = TDI one TCK later. TCK/TMS/TDI 134 edges, each the model's + one start offset (0 / -140 ns, under a tick); 20 records closer than la_capture's 7 ticks not compared. At CLKDIV 2 (6.25 MHz) the model needs TDO within 1 clock (20 ns) of TCK's fall at the pad, 3 at CLKDIV 3: a pre-timed TAP can't promise that against the core's start offset, so those ran only on the model |
@@ -1309,7 +1309,7 @@ firmware with three connections; see the next section.
 
 Software: `spim.pmod({0: 0, 1: 1})`, `OD_MASK` = 0x03 and `PIN_OUT` bits 0-1 = 1
 (release the lines) before starting `firmware/i2c_master.pasm` (`I2C_MASTER`
-in `tools/micropython/protoemu_fw.py`: the Standard-mode preset, 88.9 kHz at 48 MHz; recompute CLKDIV for 50 MHz).
+in `tools/micropython/protoemu_fw.py`: the Standard-mode preset, 87.43 kHz at 48 MHz; recompute CLKDIV for 50 MHz, or use `pe.i2c_controller.tick_hz`).
 
 (iii) has not been wired or run.
 

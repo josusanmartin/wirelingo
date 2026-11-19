@@ -633,14 +633,15 @@ async def test_i2c_master_400khz(dut):
 async def check_i2c_preset(dut, name, rate):
     """Load a board image through SPI and queue a write, an address NACK and a
     random read with a repeated START, twice: with ideal edges, then with a
-    target that holds SCL low 2 to 3 ticks past every release, by a different
-    number of clocks each time. Times are rescaled from the simulator's
+    target that holds SCL low 2 to 3 ticks past every release, at a new
+    phase of the tick each time until every phase has been used. Times are rescaled from the simulator's
     20.834 ns clock to exactly 48 MHz. With ideal edges every UM10204 minimum
     holds, the repeated-START setup also covers the largest allowed rise time,
-    and the SCL period is at least 4 % above the minimum. After a stretched
-    clock, tHIGH and the START and STOP setups still hold, measured from SCL's
-    actual rise (test/model/test_i2c_presets.py covers every release phase and
-    checks the margin against the allowed rise time)."""
+    and the SCL period is at least 5 % above the minimum. After a stretched
+    clock, tHIGH and the START and STOP setups, measured from SCL's actual
+    rise, beat their minima plus the largest allowed rise time by 50 ns
+    (test/model/test_i2c_presets.py covers every release phase of every kind
+    of release, and takes off a clock for the release's alignment)."""
     from fractions import Fraction
     clock_ns = 20.834
     spi = await setup(dut, clock_ns=clock_ns)
@@ -687,7 +688,9 @@ async def check_i2c_preset(dut, name, rate):
                 held, left = True, None
             elif held:
                 if left is None:
-                    left = 2 * tick + (7 * len(stretched)) % tick
+                    # 11 is coprime with every preset's tick (61, 15): one
+                    # release per phase of the tick over any `tick` releases.
+                    left = 2 * tick + (11 * len(stretched)) % tick
                     stretched.append(left)
                 left -= 1
                 if left <= 0:
@@ -731,14 +734,21 @@ async def check_i2c_preset(dut, name, rate):
         for key, limit in limits.items():
             assert minima[key] >= limit, (key, float(minima[key]), limit)
         if stretching:
-            # The target really held SCL: every low phase grew by at least two ticks.
-            assert len(stretched) >= 81, len(stretched)
-            tick_ps = tick * Fraction(10**12, 48_000_000)
-            assert minima["tLOW"] >= ideal_low + 2 * tick_ps, (float(minima["tLOW"]), float(ideal_low))
+            assert len(stretched) >= 81 and len(set(s % tick for s in stretched)) == tick, stretched
+            # After a stretched clock, each high-phase interval beats its
+            # minimum plus the largest allowed rise time by 50 ns, as on the
+            # model (where it also holds with a clock taken off).
+            for key in ("tHIGH", "tSU;STA", "tSU;STO"):
+                assert minima[key] >= limits[key] + rise_ps + 50_000, (key, float(minima[key]))
+            # The target really held SCL: every low phase grew by about two
+            # ticks. The holder counts from the first edge it sees the release
+            # on, so allow one clock for where in the cycle that lands.
+            clock_ps = Fraction(10**12, 48_000_000)
+            assert minima["tLOW"] >= ideal_low + (2 * tick - 1) * clock_ps, (float(minima["tLOW"]), float(ideal_low))
         else:
             ideal_low = minima["tLOW"]
             assert minima["tSU;STA"] >= limits["tSU;STA"] + rise_ps, float(minima["tSU;STA"])
-            assert minima["period"] >= Fraction(104, 100) * limits["period"], float(minima["period"])
+            assert minima["period"] >= Fraction(105, 100) * limits["period"], float(minima["period"])
     eeprom.task.cancel()
 
 

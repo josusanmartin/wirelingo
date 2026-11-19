@@ -100,9 +100,11 @@ shipped with the release have changed since:
   On the cycle model at CLKDIV 60 and 48 MHz, the `I2C_MASTER` image of
   `2c97c15` held START for 2.5 µs, against UM10204's 4.0 µs minimum. Its
   SCL period was exactly the 10 µs minimum. After a stretched clock its
-  tHIGH fell to 3.81 µs (minimum 4.0), its repeated-START setup to
-  3.81 µs (4.7) and its STOP setup to 2.56 µs (4.0). The current presets meet
-  every minimum with margin, at 88.9 and 380.95 kHz
+  tHIGH fell to 3.79 µs (minimum 4.0), its repeated-START setup to
+  3.79 µs (4.7) and its STOP setup to 2.54 µs (4.0): the model's shortest
+  less one clock, for a target that releases SCL just before the
+  synchroniser's capturing edge. The current presets meet
+  every minimum with margin, at 87.43 and 355.56 kHz
   ([guide.md](guide.md#i2c-controller-presets-at-48-mhz)). The fix is in
   firmware alone and needs no chip change. Evidence: model measurement, and
   RTL simulation of the current images. The release run's gate-level suite

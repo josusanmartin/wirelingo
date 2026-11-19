@@ -492,7 +492,7 @@ def i2c_sniff_live(rig, store):
     """i2c_master (core 0, open drain) writes to a pre-timed EEPROM (generator on SDA) while i2c_sniff (core 1) watches the same pads."""
     master = i2c_controller.assemble(100, sda=SDA, scl=SCL)   # the Standard-mode preset's program
     sniff = fw("i2c_sniff", SDA=SDA, SCL=SCL)
-    cd = clkdiv(rig.f_clk, i2c_controller.tick_hz(100))      # its 1.25 us tick: SCL 88.9 kHz
+    cd = clkdiv(rig.f_clk, i2c_controller.tick_hz(100))      # its tick: SCL 87.43 kHz
     START, STOP = 2, 3
     cmds = [START, 0xA0 << 24, 0x10 << 24, 0x42 << 24, STOP, START, 0xA2 << 24, STOP]
     pins = dict(owners={SDA: 0, SCL: 0}, od=0b11, pout=0b11)
