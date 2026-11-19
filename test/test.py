@@ -461,7 +461,6 @@ class I2cEeprom:
         self.mem = bytearray(range(256))
         self.ptr = 0
         self.log = []
-        self.start_holds_ps = []
         self.task = cocotb.start_soon(self.run())
 
     def _pull(self, pin, low):
@@ -479,12 +478,10 @@ class I2cEeprom:
         rw = 0
         first = True
         send = None  # byte being sent to master
-        start_ps = None
         while True:
             await RisingEdge(clk)
             sda, scl = self._bus()
             if scl and pscl and psda and not sda:  # START
-                start_ps = get_sim_time(unit="ps")
                 state, bits, byte, first = "addr", 0, 0, True
                 self._pull(self.sda, False)
                 self.log.append("S")
@@ -500,9 +497,6 @@ class I2cEeprom:
                 elif state == "rdata" and bits == 9:
                     self.master_ack = sda == 0
             elif pscl and not scl:  # SCL falling: drive
-                if start_ps is not None:
-                    self.start_holds_ps.append(get_sim_time(unit="ps") - start_ps)
-                    start_ps = None
                 if state in ("addr", "wdata") and bits == 8:
                     if state == "addr":
                         if (byte >> 1) == self.addr:
@@ -625,46 +619,38 @@ async def test_i2c_master(dut):
 
 
 @cocotb.test()
-async def test_i2c_master_start_hold(dut):
-    """An EEPROM random read exercises START and repeated START at 100 kHz."""
-    spi = await setup(dut, clock_ns=20.834)
-    sda, scl = UIO(0), UIO(1)
-    prog = load_fw("i2c_master", SDA=sda, SCL=scl)
-    if not need_words(len(prog.words)):
-        return
-
-    dut.pull_up.value = 3
-    owner = core(3)
-    await spi.write(sim.A_POUT, [3])
-    await spi.write(sim.A_OD, [3])
-    await spi.apply(host.pin_owner_writes({sda: owner, scl: owner}, profile=PROFILE))
-    eeprom = I2cEeprom(dut, sda, scl)
-    divider = 60  # Eight core ticks per SCL period at the 48 MHz project clock.
-    await run_program(spi, owner, prog, out_pins=(sda, 1), in_pins=sda, clkdiv=divider << 8)
-    fifo = sim.core_reg(owner, sim.C_FIFO)
-    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24], fixed=True)
-    await ClockCycles(dut.clk, 250 * divider)
-    await spi.write(fifo, [2, 0xA1 << 24, 5, 3], fixed=True)
-    await ClockCycles(dut.clk, 250 * divider)
-    assert await spi.read(fifo, 4, fixed=True) == [0, 0, 0, 0x10]
-    assert eeprom.log == ["S", "Aa0", "W10", "S", "Aa1", "R10", "P"], eeprom.log
-    assert (await spi.read(sim.A_FSET))[0] & 2 == 0
-    holds = eeprom.start_holds_ps
-    dut._log.info("I2C START and repeated START holds (ps): %s", holds)
-    # NXP UM10204 Table 11, Standard-mode tHD;STA.
-    assert len(holds) == 2 and min(holds) >= 4_000_000, holds
+async def test_i2c_master_100khz(dut):
+    """The generated Standard-mode image (I2C_MASTER) against UM10204's minima."""
+    await check_i2c_preset(dut, "I2C_MASTER", 100)
 
 
 @cocotb.test()
 async def test_i2c_master_400khz(dut):
-    """Queue a write, NACK and random read using the generated Fast-mode image."""
+    """The generated Fast-mode image (I2C_MASTER_400KHZ) against UM10204's minima."""
+    await check_i2c_preset(dut, "I2C_MASTER_400KHZ", 400)
+
+
+async def check_i2c_preset(dut, name, rate):
+    """Load a board image through SPI and queue a write, an address NACK and a
+    random read with a repeated START, twice: with ideal edges, then with a
+    target that holds SCL low 2 to 3 ticks past every release, by a different
+    number of clocks each time. Times are rescaled from the simulator's
+    20.834 ns clock to exactly 48 MHz. With ideal edges every UM10204 minimum
+    holds, the repeated-START setup also covers the largest allowed rise time,
+    and the SCL period is at least 5 % above the minimum. After a stretched
+    clock, tHIGH and the START and STOP setups still hold, measured from SCL's
+    actual rise (test/model/test_i2c_presets.py covers every release phase)."""
+    from fractions import Fraction
     clock_ns = 20.834
     spi = await setup(dut, clock_ns=clock_ns)
     bundle = load_python_file(FW.parent / "tools/micropython/protoemu_fw.py")
-    image = bundle.I2C_MASTER_400KHZ
+    image = getattr(bundle, name)
     if not need_words(len(image["words"])):
         return
     timing = load_python_file(FW.parent / "docs/baseline-protocols/i2c_controller.py")
+    tick = image["clkdiv"] >> 8
+    assert image["clkdiv"] & 0xFF == 0, "a whole divider: every period is a fixed number of clocks"
+    to_48mhz = Fraction(10**12, 48_000_000) / round(clock_ns * 1000)   # simulator ps -> ps at 48 MHz
     sda, scl = UIO(0), UIO(1)
     owner = image["core"]
     dut.pull_up.value = 3
@@ -683,37 +669,71 @@ async def test_i2c_master_400khz(dut):
             await ReadOnly()
             value = int(dut.uio_in.value) & 3
             if value != previous:
-                edges.append((int(get_sim_time(unit="ps")), value))
+                edges.append((int(get_sim_time(unit="ps")) * to_48mhz, value))
                 previous = value
 
-    watch = cocotb.start_soon(capture())
+    stretched = []
+
+    async def stretch():
+        """Hold SCL with the controller, then 2 to 3 ticks longer after it lets go."""
+        held, left = False, None
+        while True:
+            await RisingEdge(dut.clk)
+            if (int(dut.uio_oe.value) >> scl) & 1:
+                if not held:
+                    EXT.set(scl, True, 0)
+                held, left = True, None
+            elif held:
+                if left is None:
+                    left = 2 * tick + (7 * len(stretched)) % tick
+                    stretched.append(left)
+                left -= 1
+                if left <= 0:
+                    EXT.set(scl, False, 0)
+                    held = False
+
     fifo = sim.core_reg(owner, sim.C_FIFO)
-    # Queue a STOP and the next START together to exercise the bus-free time
-    # at the controller's own command pace.
-    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 0xD3 << 24, 3, 2, 0xB0 << 24, 3], fixed=True)
-    await spi.apply(host.start_writes(1 << owner))
-    wait_clocks = 650 * ((image["clkdiv"] + 255) >> 8)
-    await ClockCycles(dut.clk, wait_clocks)
-    assert await spi.read(fifo, 4, fixed=True) == [0, 0, 0, 1]
-    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 2, 0xA1 << 24, 1, 5, 3], fixed=True)
-    await ClockCycles(dut.clk, wait_clocks)
-    assert await spi.read(fifo, 5, fixed=True) == [0, 0, 0, 0xD3, 0x11]
-    assert (await spi.read(sim.A_FSET))[0] & 2 == 0
-    assert eeprom.log == ["S", "Aa0", "W10", "Wd3", "P", "S", "Nb0", "P",
-                          "S", "Aa0", "W10", "S", "Aa1", "Rd3", "R11", "P"], eeprom.log
-    watch.cancel()
+    limits = timing.MINIMUM_PS[rate]
+    rise_ps = {100: 1_000_000, 400: 300_000}[rate]          # UM10204 tr maximum
+    started = False
+    for stretching in (False, True):
+        edges.clear()
+        eeprom.log.clear()
+        tasks = [cocotb.start_soon(capture())] + ([cocotb.start_soon(stretch())] if stretching else [])
+        wait_clocks = (1000 if stretching else 650) * tick
+        # Queue a STOP and the next START together to exercise the bus-free time
+        # at the controller's own command pace.
+        await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 0xD3 << 24, 3, 2, 0xB0 << 24, 3], fixed=True)
+        if not started:
+            await spi.apply(host.start_writes(1 << owner))
+            started = True
+        await ClockCycles(dut.clk, wait_clocks)
+        assert await spi.read(fifo, 4, fixed=True) == [0, 0, 0, 1]
+        await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 2, 0xA1 << 24, 1, 5, 3], fixed=True)
+        await ClockCycles(dut.clk, wait_clocks)
+        assert await spi.read(fifo, 5, fixed=True) == [0, 0, 0, 0xD3, 0x11]
+        assert (await spi.read(sim.A_FSET))[0] & 2 == 0
+        assert eeprom.log == ["S", "Aa0", "W10", "Wd3", "P", "S", "Nb0", "P",
+                              "S", "Aa0", "W10", "S", "Aa1", "Rd3", "R11", "P"], eeprom.log
+        for task in tasks:
+            task.cancel()
+        intervals = timing.pin_timings(edges)
+        assert {k: len(v) for k, v in intervals.items()} == {
+            "period": 81, "tHIGH": 81, "tLOW": 85, "tSU;DAT": 81, "tHD;STA": 4,
+            "tSU;STA": 1, "tSU;STO": 3, "tBUF": 2,
+        }
+        minima = {k: min(v) for k, v in intervals.items()}
+        dut._log.info("%s, %s: minimum pin timings at 48 MHz (ns): %s", name,
+                      "stretched SCL" if stretching else "ideal edges",
+                      {k: round(float(v) / 1000, 1) for k, v in minima.items()})
+        for key, limit in limits.items():
+            assert minima[key] >= limit, (key, float(minima[key]), limit)
+        if stretching:
+            assert len(stretched) >= 81, len(stretched)
+        else:
+            assert minima["tSU;STA"] >= limits["tSU;STA"] + rise_ps, float(minima["tSU;STA"])
+            assert minima["period"] >= Fraction(105, 100) * limits["period"], float(minima["period"])
     eeprom.task.cancel()
-    intervals = timing.pin_timings(edges)
-    assert {name: len(samples) for name, samples in intervals.items()} == {
-        "period": 81, "tHIGH": 81, "tLOW": 85, "tSU;DAT": 81, "tHD;STA": 4,
-        "tSU;STA": 1, "tSU;STO": 3, "tBUF": 2,
-    }
-    minima = {name: min(samples) for name, samples in intervals.items()}
-    dut._log.info("400 kHz I2C minimum pin timings (ps): %s", minima)
-    limits = timing.MINIMUM_PS[400]
-    for name, limit in limits.items():
-        assert minima[name] >= limit, (name, minima[name], limit)
-    assert minima["period"] <= limits["period"] + round(clock_ns * 1000), minima
 
 
 @cocotb.test()

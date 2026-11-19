@@ -1,10 +1,15 @@
 ; I2C master using open-drain pins (OD_MASK) with clock-stretching support.
-; SCL period: 8 ticks without stretching, 4 low + 4 high (CLKDIV = f_clk / (8 * f_scl);
-; at 100 kHz that is 5 us + 5 us against the 4.7 us / 4.0 us minimums). The high
-; phase is 4 ticks when CLKDIV >= 3; below that the 2-clock input synchronizer
-; delays the SCL read-back WAIT by a tick.
-; The 48 MHz Fast-mode preset adds one tick to each data-bit low phase and uses
-; CLKDIV 13+86/256. Assemble it with python -m pe.i2c_controller --rate 400.
+; Ticks per data bit: 4 + LOW_EXTRA low, 4 + HIGH_EXTRA high. The source's
+; defaults are the Standard-mode preset: at CLKDIV 60 (48 MHz) a tick is 1.25 us,
+; SCL is 5.0 us low and 6.25 us high, 88.9 kHz. The Fast-mode preset is
+; LOW_EXTRA 2, HIGH_EXTRA 0 at CLKDIV 13: 1.625 + 1.083 us, 369 kHz. Assemble a
+; preset with python -m pe.i2c_controller --rate 100|400 (docs/guide.md).
+; Every high phase is timed from the WAIT that sees SCL high, not from the
+; release: after a stretched clock or a slow rise, the master still holds SCL
+; high 3 + HIGH_EXTRA ticks after the tick on which it saw it high (tHIGH), and
+; waits as long before a repeated START (tSU;STA) and 1 tick more before a
+; STOP (tSU;STO). The high phase needs CLKDIV >= 3; below that the 2-clock
+; input synchronizer delays the SCL read-back WAIT by a tick.
 ; Command words (TX FIFO):
 ;   [31:24] data byte (MSB first), [1:0] cmd: 0=WRITE 1=READ 2=START 3=STOP
 ;   [2] for READ: ack bit to send (0 = ACK, 1 = NACK)
@@ -22,24 +27,31 @@
 ; commands: every path that writes it ends in a PUSH.
 ; r0 = bit counter, r1 = command, r2 = command type, r3 = timeout budget.
 ;
-; Timing annotations (python -m pe.timing -D SDA=0 -D SCL=1 firmware/i2c_master.pasm):
-; SCL phases as the master drives them, from each `pin SCL` to the next, inside a
-; command (avoid=top: SCL low between commands lasts as long as the host makes it).
-; Clock stretching lengthens the high phase, up to the TMO-tick timeout; with no
-; stretching (stall=scl_wait:0, which needs CLKDIV >= 3) it is 4 ticks inside a
-; byte and 8 around a START. START hold is 4 ticks (5 us at 100 kHz).
-; @assume clkdiv=60                               ; 100 kHz at 48 MHz: 1 tick = 1.25 us
-; @deadline scl_high from=scl_hi to=scl_lo avoid=top min=4 max=2008 unit=tick reach=conditional "high, stretching up to the timeout"
-; @deadline scl_high_ns from=scl_hi to=scl_lo avoid=top stall=scl_wait:0 min=4 max=8 unit=tick reach=conditional "high, no stretching"
+; Timing annotations (python -m pe.timing -D SDA=0 -D SCL=1 firmware/i2c_master.pasm),
+; for the defaults at CLKDIV 60. SCL phases as the master drives them, from each
+; `pin SCL` to the next, inside a command (avoid=top: SCL low between commands
+; lasts as long as the host makes it). Clock stretching lengthens the high phase,
+; up to the TMO-tick timeout; with no stretching (stall=scl_wait:0, which needs
+; CLKDIV >= 3) it is 5 ticks inside a byte and 9 around a START. The *_wait
+; deadlines start at the tick the WAIT sees SCL high, so they hold whatever the
+; release-to-high time is. START hold is 4 ticks.
+; @assume clkdiv=60                               ; Standard-mode at 48 MHz: 1 tick = 1.25 us
+; @deadline scl_high from=scl_hi to=scl_lo avoid=top min=5 max=2009 unit=tick reach=conditional "high, stretching up to the timeout"
+; @deadline scl_high_ns from=scl_hi to=scl_lo avoid=top stall=scl_wait:0 min=5 max=9 unit=tick reach=conditional "high, no stretching"
 ; @deadline scl_low from=scl_lo to=scl_hi avoid=top min=4 max=8 unit=tick reach=conditional "low phase inside a command"
 ; @deadline t_high from=scl_hi to=scl_lo avoid=top min=192 reach=conditional "100 kHz: tHIGH >= 4.0 us (192 clk)"
+; @deadline t_high_wait from=scl_wait to=scl_lo avoid=top min=192 reach=conditional "100 kHz: tHIGH >= 4.0 us after SCL is seen high"
 ; @deadline t_low from=scl_lo to=scl_hi avoid=top min=226 reach=conditional "100 kHz: tLOW >= 4.7 us (226 clk)"
+; @deadline t_su_sta from=start_wait to=start_hold avoid=top min=226 reach=conditional "100 kHz: repeated START setup >= 4.7 us after SCL is seen high"
+; @deadline t_su_sta_ns from=start_scl to=start_hold avoid=top stall=start_wait:0 min=274 reach=conditional "100 kHz: repeated START setup >= 4.7 us + 1 us rise"
+; @deadline t_su_sto from=stop_wait to=stop_rise avoid=top min=192 reach=conditional "100 kHz: STOP setup >= 4.0 us after SCL is seen high"
 ; @deadline t_hd_sta from=start_hold to=scl_lo min=192 "100 kHz: START hold >= 4.0 us (192 clk)"
 .program i2c_master
 .shift_out left
 .shift_in left
 .define TMO 2000
 .define LOW_EXTRA 0               ; data-bit low phase extension in ticks
+.define HIGH_EXTRA 1              ; high phase extension after the SCL WAIT, in ticks
 top:
     pull block
     mov r1, osr
@@ -52,19 +64,19 @@ top:
     jmp z, do_start
 do_stop:
     pin SDA, lo              [1]
-    pin SCL, hi                   ; @point scl_hi
     ldi r3, TMO
-    wait 1 pin SCL timeout r3     ; @point scl_wait
-    jmp t, stretch_timeout
-    pin SDA, hi              [1]  ; STOP: SDA rises while SCL high
+    pin SCL, hi                   ; @point scl_hi
+    wait 1 pin SCL timeout r3     ; @point scl_wait @point stop_wait
+    jmp t, stretch_timeout   [HIGH_EXTRA + 1]
+    pin SDA, hi              [1]  ; STOP: SDA rises while SCL high  @point stop_rise
     jmp pin SDA, top              ; it did
     jmp sda_fault
 do_start:
     pin SDA, hi
     ldi r3, TMO
-    pin SCL, hi                   ; @point scl_hi
-    wait 1 pin SCL timeout r3     ; @point scl_wait
-    jmp t, stretch_timeout
+    pin SCL, hi                   ; @point scl_hi @point start_scl
+    wait 1 pin SCL timeout r3     ; @point scl_wait @point start_wait
+    jmp t, stretch_timeout   [HIGH_EXTRA]
     jmp !pin SDA, start_fault     ; SDA low with SCL high: no START
     pin SDA, lo              [3]  ; START: SDA falls while SCL high  @point start_hold
     pin SCL, lo              [1]  ; @point scl_lo
@@ -80,7 +92,7 @@ wbit:                             ; low: out, ldi (+ pin lo, jmp of the previous
     ldi r3, TMO
     pin SCL, hi                   ; high: pin, wait, jmp, in  @point scl_hi
     wait 1 pin SCL timeout r3     ; clock stretching  @point scl_wait
-    jmp t, stretch_timeout
+    jmp t, stretch_timeout   [HIGH_EXTRA]
     in pins, 1                    ; read the bit back
     pin SCL, lo                   ; @point scl_lo
     jmp r0--, wbit       [LOW_EXTRA]
@@ -88,7 +100,7 @@ wbit:                             ; low: out, ldi (+ pin lo, jmp of the previous
     ldi r3, TMO
     pin SCL, hi                   ; @point scl_hi
     wait 1 pin SCL timeout r3     ; @point scl_wait
-    jmp t, stretch_timeout
+    jmp t, stretch_timeout   [HIGH_EXTRA]
     in pins, 1                    ; sample ACK: ISR = read-back << 1 | ACK
     pin SCL, lo                   ; @point scl_lo
     mov r0, isr
@@ -105,7 +117,7 @@ rbit:                             ; low: ldi (+ pin lo [1], jmp of the previous 
     ldi r3, TMO
     pin SCL, hi                   ; high: pin, wait, jmp, in  @point scl_hi
     wait 1 pin SCL timeout r3     ; @point scl_wait
-    jmp t, stretch_timeout
+    jmp t, stretch_timeout   [HIGH_EXTRA]
     in pins, 1                    ; sample at the end of the high phase
     pin SCL, lo       [1 + LOW_EXTRA]  ; @point scl_lo
     jmp r0--, rbit
@@ -119,7 +131,7 @@ ack_clk:
     ldi r3, TMO
     pin SCL, hi                   ; @point scl_hi
     wait 1 pin SCL timeout r3     ; @point scl_wait
-    jmp t, stretch_timeout
+    jmp t, stretch_timeout   [HIGH_EXTRA]
     mov r0, ~pins                 ; r0[0] = SDA read back, inverted
     pin SCL, lo                   ; @point scl_lo
     pin SDA, hi

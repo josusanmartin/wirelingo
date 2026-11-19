@@ -25,7 +25,8 @@ FW = pathlib.Path(__file__).resolve().parents[2] / "firmware"
 F_PE = 50e6                       # protoemu tapeout clock
 SDA, SCL = 0, 1
 F_SCL = 100e3
-PE_I2C_DIV = host.clkdiv_for(F_PE, 8 * F_SCL)      # 62.5 clocks per tick, 8 ticks per SCL
+PE_I2C_DIV = host.clkdiv_for(F_PE, 8 * F_SCL)      # 62.5 clocks: the Standard-mode preset's 1.25 us tick
+                                                   # (4 low + 5 high per data bit: 88.9 kHz)
 PIO_I2C_TICK = 32 * F_SCL                          # pio_i2c: clkdiv = clk_sys / (32 * 100 kHz)
 TMO = 2000                                         # i2c_master.pasm's timeout, ticks
 
@@ -161,7 +162,8 @@ class I2cMonitor:
 # ---------------------------------------------------------------- protoemu I2C master
 
 class PeI2c:
-    """i2c_master.pasm on the model at 100 kHz SCL; one step() = one 50 MHz clock."""
+    """i2c_master.pasm on the model with 1.25 us ticks (the Standard-mode preset,
+    88.9 kHz SCL); one step() = one 50 MHz clock."""
     START, STOP = 2, 3
 
     def __init__(self, target):
@@ -441,18 +443,17 @@ def i2c_clean():
 
 def test_i2c_clean_transactions_match():
     r = i2c_clean()
-    # UM10204 standard mode: tHIGH >= 4.0 us, tLOW >= 4.7 us
-    assert r["pe_scl_high_min_us"] == r["pe_scl_low_min_us"] == 5.0
+    # UM10204 standard mode: tHIGH >= 4.0 us, tLOW >= 4.7 us. protoemu: 5 ticks high
+    # (312 clocks of the 62.5-clock fractional tick at 50 MHz), 4 low
+    assert r["pe_scl_high_min_us"] == 6.24 and r["pe_scl_low_min_us"] == 5.0
     # pico-examples: 5 us high; between bytes SCL is low for 15 SM clocks = 4.6875 us
     # (jmp pin [2], out, out, jmp, set, out [7])
     assert r["pio_scl_high_min_us"] == 5.0 and r["pio_scl_low_min_us"] == 4.6875
-    # bus time from START to STOP at nominal 100 kHz: protoemu is slower per byte
-    # protoemu: 105.0 and 560.0 us before fault-fixes added the SDA read-back (+9 ticks per
-    # WRITE command, +3 per READ)
-    assert r["pe_byte_us"] == pytest.approx(111.24, abs=0.01) and r["pio_byte_us"] == pytest.approx(89.6875)
-    # The four-tick START hold adds 2.5 us per START, including repeated START.
-    assert r["read"]["pe_bus_us"] == pytest.approx(606.26, abs=0.01)
-    assert r["write"]["pe_bus_us"] == pytest.approx(577.5, abs=0.01)
+    # bus time from START to STOP: protoemu (88.9 kHz) is slower per byte than PIO (100 kHz).
+    # protoemu at the release (2c97c15): 111.24 us per byte, 601.26 us for the read
+    assert r["pe_byte_us"] == pytest.approx(122.5, abs=0.01) and r["pio_byte_us"] == pytest.approx(89.6875)
+    assert r["read"]["pe_bus_us"] == pytest.approx(666.24, abs=0.01)
+    assert r["write"]["pe_bus_us"] == pytest.approx(636.24, abs=0.01)
     assert r["read"]["pio_bus_us"] == pytest.approx(478.125)
     # host traffic for the register read: protoemu 8 commands / 5 replies (3 ACK + 2 data);
     # pico-examples 19 halfword FIFO writes (START 4, RSTART 6, STOP 4, 5 bytes) and 3 reads

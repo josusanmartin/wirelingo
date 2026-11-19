@@ -5,7 +5,7 @@ START / WRITE / READ / STOP transaction (19 releases; START has none, as SCL
 idles high, so n = 0 means SCL is held low from the start), then holds it. Each
 command from then on must time out: F1 set, WRITE/READ reply 0x100, the master
 back waiting for commands. After the peer lets go, a new transaction works.
-The SCL waveform timing (4 ticks low, 4 high) is checked on the clean run."""
+The SCL waveform timing (4 ticks low, 5 high) is checked on the clean run."""
 import pathlib
 
 import pytest
@@ -64,7 +64,7 @@ def test_clean_transaction_and_scl_timing():
     replies, trace = run(mh, CMDS)
     assert replies == CLEAN_REPLIES
     assert mh.chip.flags & 2 == 0
-    # SCL high/low phases inside the WRITE and READ bytes: 4 ticks each
+    # SCL phases inside the WRITE and READ bytes: 5 ticks high, at least 4 low
     runs, level, n = [], trace[0], 0
     for v in trace:
         if v == level:
@@ -73,7 +73,7 @@ def test_clean_transaction_and_scl_timing():
             runs.append((level, n))
             level, n = v, 1
     highs = [n for lv, n in runs if lv == 1][1:-1]   # skip idle and the STOP release
-    assert set(highs) == {4 * DIV}, highs
+    assert set(highs) == {5 * DIV}, highs
     lows = [n for lv, n in runs if lv == 0][1:]      # skip the START hold
     assert min(lows) == 4 * DIV, lows
 

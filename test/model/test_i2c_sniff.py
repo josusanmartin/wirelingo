@@ -9,14 +9,24 @@ SDA, SCL = 0, 1
 
 
 class Eeprom:
-    """Minimal I2C target at 0x50 (ACKs its address and every written byte)."""
+    """Minimal I2C target at 0x50 (ACKs its address and every written byte).
+    It releases its ACK HOLD clocks after SCL falls: UM10204's timing notes
+    have a device hold SDA at least 300 ns past SCL's fall (15 clocks at
+    48 MHz). The sniffer reads SCL and SDA one clock apart, so a release one
+    clock after the fall can look like a STOP to it."""
+    HOLD = 16
 
     def __init__(self, mh):
         self.mh, self.pscl, self.psda = mh, 1, 1
         self.state, self.bits, self.byte, self.ack_next = "idle", 0, 0, False
+        self.release = 0
 
     def tick(self):
         m = self.mh
+        if self.release:
+            self.release -= 1
+            if not self.release:
+                m.ext_oe &= ~1
         v = m.bus_uio()
         sda, scl = v & 1, (v >> 1) & 1
         if scl and self.pscl and self.psda and not sda:
@@ -32,7 +42,7 @@ class Eeprom:
                 m.ext_oe = (m.ext_oe | 1) if ok else (m.ext_oe & ~1)
                 self.state = "ack"
             elif self.state == "ack":
-                m.ext_oe &= ~1
+                self.release = self.HOLD
                 self.state, self.bits, self.byte = "rx", 0, 0
                 self.first = False
         if self.state == "rx" and self.bits == 0 and not hasattr(self, "first_set"):

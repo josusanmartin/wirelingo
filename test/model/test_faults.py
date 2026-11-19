@@ -144,7 +144,7 @@ class I2c(Harness):
     name = "i2c_master"
     SDA, SCL, DIV, TMO = 0, 1, 4, 2000
     START, STOP, READ_NACK = 2, 3, 1 | 4
-    BIT = 8 * DIV
+    BIT = 9 * DIV                    # a data bit: 4 + 5 ticks (the Standard-mode default)
 
     def __init__(self, text=None):
         mh = self.mh = ModelHost()
@@ -701,12 +701,12 @@ EXPECT = {
     ("uart_rx", "flip"): (16, {}),
     ("uart_rx", "stretch"): (6, {}),
     ("uart_rx", "jitter"): (0, {}),
-    ("i2c_master", "glitch"): (13, {}),
-    ("i2c_master", "stuck"): (13, {}),
-    ("i2c_master", "truncate"): (16, {3: "second-frame"}),
-    ("i2c_master", "flip"): (13, {}),
+    ("i2c_master", "glitch"): (12, {}),
+    ("i2c_master", "stuck"): (15, {5: "second-frame", 15: "second-frame"}),
+    ("i2c_master", "truncate"): (16, {3: "second-frame", 15: "second-frame"}),
+    ("i2c_master", "flip"): (14, {}),
     ("i2c_master", "stretch"): (8, {}),
-    ("i2c_master", "jitter"): (6, {}),
+    ("i2c_master", "jitter"): (7, {}),
     ("can_rx", "glitch"): (5, {}),
     ("can_rx", "stuck"): (12, {}),
     ("can_rx", "truncate"): (14, {}),
@@ -747,21 +747,6 @@ def test_sweep(firmware, kind):
     check_sweep(HARNESS[firmware], kind, EXPECT[firmware, kind])
 
 
-@pytest.mark.parametrize("kind,expected", [
-    ("glitch", (15, {})), ("stuck", (13, {13: "second-frame"})), ("truncate", (16, {})),
-])
-def test_i2c_fault_sweep_two_tick_start_reference(kind, expected):
-    """Keep the pre-change reference for fixed-cycle fault placement."""
-    source = (FW / "i2c_master.pasm").read_text()
-    check_sweep(I2c, kind, expected, two_tick_i2c_start(source))
-
-
-def two_tick_i2c_start(source):
-    start = "pin SDA, lo              [3]  ; START:"
-    assert source.count(start) == 1
-    return source.replace(start, start.replace("[3]", "[1]"))
-
-
 def test_doc_table_is_the_sweep():
     """docs/fault-testing.md's table row for row: the numbers there are these."""
     text = (FW.parent / "docs" / "fault-testing.md").read_text()
@@ -778,9 +763,9 @@ def test_doc_table_is_the_sweep():
             assert int(cells[2]) == len(SEEDS)
     assert rows == EXPECT
     not_ok = [v for _, bad in EXPECT.values() for v in bad.values()]
-    assert (len(SEEDS) * len(EXPECT), len(not_ok)) == (576, 1)
-    assert not_ok == ["second-frame"]
-    assert f"{len(SEEDS)} seeds per firmware and fault kind: 576 cases, 1 not `ok`" in text
+    assert (len(SEEDS) * len(EXPECT), len(not_ok)) == (576, 4)
+    assert set(not_ok) == {"second-frame"}
+    assert f"{len(SEEDS)} seeds per firmware and fault kind: 576 cases, 4 not `ok`" in text
 
 
 @pytest.mark.parametrize("firmware,pin,level", [
@@ -1003,8 +988,10 @@ def test_finding_i2c_next_transfer_is_lost_after_a_truncated_read():
             assert h.good()
 
 
-def test_i2c_bus_clear_recovers_current_truncate_sweep_seed():
-    """A fault reported by the four-tick START image can leave a target driving SDA."""
+def test_i2c_bus_clear_recovers_truncate_sweep_seed_3():
+    """The sweep's truncate seed 3 holds SCL high through the end of a READ:
+    the EEPROM is left driving SDA low, the READ replies 0x200 with F1 (finding
+    3). A bus clear from the host recovers the bus."""
     h = I2c()
     assert h.good()
     assert h.faulted("truncate", 3) is None
@@ -1553,7 +1540,6 @@ def check_i2c_start_fault(text):
     assert h.run([h.START]) == ([], True)
     assert h.mh.chip.flags & 2
     assert h.wire.bus() & (1 << h.SCL) == 0
-    assert case(I2c, "stuck", 13, two_tick_i2c_start(text)).verdict == "second-frame"
 
 
 # Report 023's mutants: the first four survived 6839e10's suite; the rest were
