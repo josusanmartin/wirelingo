@@ -53,7 +53,7 @@ import usb_replay_demo as urd  # noqa: E402  (imported here: a first import insi
 from postfreeze_demo import (FIFO, STATUS, PG, SPI, I2C, GPIO, TRIG, PRE, V0, HALTED, FAULT, HwRig,  # noqa: E402
                              ModelRig, check, fw, load, setup, finish, model_clock, split_long, trigger_preamble)
 from postfreeze2_demo import rd, rxn, det, keep, span, ctrl, PLANS  # noqa: E402
-from pe import asm, host, la, sim  # noqa: E402
+from pe import asm, host, i2c_controller, la, sim  # noqa: E402
 
 TRIG_S = p2d.TRIG_S                      # 1 ms: the generator raises uio7 this long after its start
 VERSION = "legacy-1"
@@ -490,9 +490,9 @@ class EepromFar(FarM):
 @model_clock(50e6)
 def i2c_sniff_live(rig, store):
     """i2c_master (core 0, open drain) writes to a pre-timed EEPROM (generator on SDA) while i2c_sniff (core 1) watches the same pads."""
-    master = fw("i2c_master", SDA=SDA, SCL=SCL)
+    master = i2c_controller.assemble(100, sda=SDA, scl=SCL)   # the Standard-mode preset's program
     sniff = fw("i2c_sniff", SDA=SDA, SCL=SCL)
-    cd = clkdiv(rig.f_clk, 8 * 100e3)
+    cd = clkdiv(rig.f_clk, i2c_controller.tick_hz(100))      # its 1.25 us tick: SCL 88.9 kHz
     START, STOP = 2, 3
     cmds = [START, 0xA0 << 24, 0x10 << 24, 0x42 << 24, STOP, START, 0xA2 << 24, STOP]
     pins = dict(owners={SDA: 0, SCL: 0}, od=0b11, pout=0b11)
@@ -514,7 +514,8 @@ def i2c_sniff_live(rig, store):
     check([w & 1 for w in recs[0]] == [0, 0, 0, 1], f"master replies {recs[0]}")
     check(recs[1] == want, f"sniffer {[hex(x) for x in recs[1]]} != {[hex(x) for x in want]}")
     det(store, "i2c_sniff_live", master=recs[0], sniffer=recs[1])
-    return [f"master: write 0x50 [10 42] ACKed by the pre-timed EEPROM, address 0x51 NACKed (replies {recs[0]}); "
+    return [f"master (Standard-mode preset, SCL {i2c_controller.scl_hz(100) / 1e3:.2f} kHz): write 0x50 [10 42] "
+            f"ACKed by the pre-timed EEPROM, address 0x51 NACKed (replies {recs[0]}); "
             f"sniffer: {' '.join(hex(x) for x in recs[1])} (START, A0, 10, 42 with ACK, STOP, START, A2 NACK, STOP)"]
 
 

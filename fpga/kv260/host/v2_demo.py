@@ -37,7 +37,7 @@ ROOT = HERE.parents[2]
 for sub in ("tools", "tools/micropython"):
     sys.path.insert(0, str(ROOT / sub))
 
-from pe import asm, host, i2cdev, la, sim  # noqa: E402
+from pe import asm, host, i2c_controller, i2cdev, la, sim  # noqa: E402
 
 FW = ROOT / "firmware"
 ALT_RATIO = 26.125 / 24          # protoemu ticks per alternate-clock cycle (same 1200 MHz VCO)
@@ -375,7 +375,9 @@ WR = lambda b: (b << 24) | 0
 RD = lambda ack: 1 | (0 if ack else 4)
 
 
-def demo_i2c(hw, khz=100):
+def demo_i2c(hw, rate=100):
+    """i2c_master's preset (pe.i2c_controller: 100 Standard-mode, 400 Fast-mode)
+    with the preset's tick at hw.f_clk, against i2c_device on core 1."""
     pe, lab = hw.pe, hw.lab
     from pe_lab import Lab
     rng = random.Random(5)
@@ -386,8 +388,8 @@ def demo_i2c(hw, khz=100):
     pe.write(sim.A_OD, 0x0F)
     pe.write(sim.A_FCLR, 0xFF)
     lab.mode(Lab.I2C)
-    master = fw("i2c_master", SDA=0, SCL=1)
-    hw.load(0, master, out_pins=(0, 1), in_pins=0, clkdiv=host.clkdiv_for(hw.f_clk, 8 * khz * 1000))
+    master = i2c_controller.assemble(rate, sda=0, scl=1)
+    hw.load(0, master, out_pins=(0, 1), in_pins=0, clkdiv=host.clkdiv_for(hw.f_clk, i2c_controller.tick_hz(rate)))
     dprog = fw("i2c_device", SDA=2, SCL=3)
     ncall = sum(1 for w in dprog.words if w >> 27 == 13)
     dev = i2cdev.Device(0x50, mem={r: rom[r] for r in range(256)})
@@ -430,7 +432,8 @@ def demo_i2c(hw, khz=100):
     pe.write(sim.A_POUT, 0)
     lab.mode(Lab.GPIO)
     print(f"  i2c_device: {len(dprog.words)} words, {ncall} CALLs (opcode 13; the bit loop, the event push "
-          f"with its stretch, the START/STOP check are subroutines); i2c_master at {khz} kHz")
+          f"with its stretch, the START/STOP check are subroutines); i2c_master, "
+          f"{i2c_controller.NAMES[rate]} preset, SCL {i2c_controller.scl_hz(rate) / 1e3:.2f} kHz")
     for label, rep in results:
         print(f"  {label:20s} master replies {[hex(r) for r in rep]}")
     print(f"  device log (pe.i2cdev): {dev.log}; {served} read bytes served by the host; {dt * 1000:.0f} ms")
