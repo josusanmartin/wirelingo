@@ -1,74 +1,13 @@
-; Autonomous USB device, low or full speed, WITH A DATA ENDPOINT (v0.3 ISA,
-; docs/isa.md): usb_enum plus an interrupt IN endpoint 1 that reports pins:
-; each IN to endpoint 1 (once configured) gets a 2-byte DATA0/DATA1 packet,
-; [0] = P16-P23 (ui[4:0]) and [1] = P24-P31 (V0-V7, e.g. written by core 1), so
-; the device is a USB input device with no host CPU at all. 256 of the bank's
-; 256 words. First written for the v3 study (on its branch, which measured 280
-; words for the same firmware in v2 instructions), then merged with today's
-; usb_enum (the timed J WAITs, the echo check, the ACK dribble rule); the
-; table reads, CMPW, `jmp !t` and `flag tog` make the room.
-; Endpoint 1's token filter is r3 XOR EP1_K (CRC5 is linear), its DATA toggle
-; is F_T1 (DATA0 after SET_CONFIGURATION, flipped by `flag tog` on the host's
-; ACK) and F_SENT1 marks our EP1 DATA awaiting that ACK. Its IN goes through
-; got_in's timed J WAIT and turnaround (F_SENT1 sends it back to ep1_data), so
-; a bus reset there is caught as for endpoint 0.
-;
-; Enumerates to the Configured state
-; with no host CPU involvement after the load (docs/usb-enumeration.md). One
-; core (core 0) with the line unit doing NRZI, bit stuffing, bit timing and the
-; EOP. The descriptors, the standard requests, data toggles, retries and the
-; address all live here; pe.usbenum.load_writes() is the whole host side.
-;
-; Defines (pe.usbenum): DP = the line unit's TXP/RXP pin, DM = the next pin, so
-; "DM high" is J at either speed: low speed has D+ on DP and the 1.5k pull-up
-; on D-; full speed has D- on DP and the pull-up on D+ (as usb_fs_dev).
-; TURN = the delay before a response (the turnaround: 2 bit times at least,
-; 6.5 at most): 63 at low speed (32 clocks per bit), 4 at full speed (4).
-; Line unit: LINECFG = 0x49F3 (EN | NRZI | STUFF_K 6 | STUFF_ONES | DIFF |
-;   END 1 (SE0, then J) | END_BITS 2 | RX_EN); LINEDIV = 32 << 16 | 32 << 8
-;   (low speed) or 4 << 16 | 4 << 8 (full speed) at 48 MHz.
-; CRCCTRL: poly 0x8005, 16 bits, IN_TAP and OUT_TAP. Received DATA is read bit
-;   by bit through the CRC (residue 0x800D); transmitted DATA payload is sent
-;   bit by bit through it, so the CRC16 of any truncated packet is computed on
-;   the fly and needs no table.
-; SHIFTCTRL: both right, no autopush/autopull, PULL_THRESH 32 (`!osre` counts
-;   the 32 bits of one descriptor table word).
-;
-; v0.3: the descriptors are a table of words read with `mov osr, [r1]`
-; (4 bytes per word, not 2 per two-word ldi/call entry), compares use CMPW, and
-; token tails `jmp !t`.
-;
-; Requests: GET_DESCRIPTOR device / configuration (any wLength: the transfer
-; is min(wLength, length), a zero-length packet ends a short transfer whose
-; length is a multiple of 8), SET_ADDRESS (applied after its status stage),
-; SET_CONFIGURATION 0/1, GET_CONFIGURATION, GET_STATUS (device, interface,
-; endpoint: 00 00). Anything else, string descriptors included (the device
-; descriptor has no string indices), is STALLed in its data or status stage.
-; A SETUP is always ACKed and clears the STALL.
-;
-; Persistent state:
-;   r3  token filter: the 16 bits after a token's PID (address, endpoint 0,
-;       CRC5) as `mov r, ::isr` shows them, for our address (FILTER0 = address 0)
-;   r2  control transfer: [7:0] = the descriptor table word of the next
-;       packet, [8] = its DATA toggle (0: DATA1), [15:10] = bytes left. With F_ADDR: the address
-;       SET_ADDRESS gave (bit-reversed), then its filter, until the status
-;       stage completes.
-;   r1  SYNC + PID of the answer to the next IN (STALL, DATA0 or DATA1),
-;       prepared ahead (`prep`) so that an IN is answered within full speed's
-;       turnaround: the answer is queued 11 clocks after the token ends.
-;       While F_ADDR is set it is DATA1 (only `prep` leaves it changed then;
-;       a SETUP clears F_ADDR before its DATA overwrites r1), so committing
-;       the address needs no `prep`: an IN that is the first token to the
-;       new address (its status ACK lost) is answered 6 clocks later, still
-;       within the turnaround (docs/timing-check.md).
-;   F_STALL, F_ADDR, F_SENT (our DATA awaits the host's ACK), F_EXP/F_SETUP
-;   (DATA expected after an OUT/SETUP to us), F_CFG (configured).
-; The DATA toggle is r2[8], flipped with each packet the host ACKs.
-; r0 is scratch. Our own packets come back through the receiver and are
-; dropped (`echo`).
+; Autonomous USB device with EP0 and one interrupt IN endpoint that reports pins.
+; Uses 256 words including both descriptor tables.
+; r1 = complement of the outstanding EP1 report, or zero when empty.
+; Report bits 7:5 are zero on the chip, so every encoded report is nonzero.
+; r2 and r3 retain the EP0 transfer state and current token filter.
+; LR selects the SETUP continuation after its length and CRC pass.
 .program usb_enum_ep1
-.origin 0                          ; `mov pc, r2` jumps to absolute table addresses
+.origin 0                          ; descriptors live in core 0's bank
 .shift_in right
+.in_pins 16                         ; low half of PINS is the report
 .shift_out right
 .define F_STALL 0
 .define F_ADDR 1
@@ -89,14 +28,16 @@
 .define J_LATE (TURN > 8)
 .define CRC5_K 0x08                ; constant term of the software CRC5 (`addr_filter`)
     jmp reset
+se0:
+    jmp pin DP, idle
 ; ---------------------------------------------------------------- bus reset, idle
 reset:                             ; power-up and bus reset: the default address
     ldi r3, FILTER0
     flag clr F_ADDR
     flag clr F_CFG
     flag clr F_STALL
+    ldi r1, 0
     ldi r2, dev                    ; no transfer
-    call prep
     wait 1 pin DM                  ; J
 idle:
     ldi r0, 120                    ; 2.5 us of SE0 is a bus reset
@@ -131,44 +72,72 @@ tok_end:
     jmp !f F_ADDR, other           ; another address or endpoint, a SOF, a bad CRC5
     cmp r0, r2                     ; the new address, before we saw the ACK of
     jmp !z, idle                   ; SET_ADDRESS's status stage (it was lost):
-    mov r3, r2                     ; `commit`, inline: if this is an IN, its
-    flag clr F_ADDR                ; answer must still go out within full
-    ldi r2, dev                    ; speed's turnaround
+commit:
+    mov r3, r2
+    flag clr F_ADDR
+    ldi r2, dev
+    jmp f F_SENT, clear_sent
 ours:
     mov r0, isr
-    shr r0, 8                      ; the PID
-    cmp r0, 0x69
+    cmp r0, 0x6980
     jmp z, got_in
-    cmp r0, 0x2D
-    jmp z, got_setup
-    cmp r0, 0xE1
+not_in:
+    cmp r0, 0xE180
+    jmp z, expect
+    cmp r0, 0x2D80
     jmp !z, idle
-    jmp expect                     ; OUT: its DATA is ACKed (or STALLed), not kept
 got_setup:
     flag set F_SETUP
-    flag clr F_ADDR                ; a SETUP abandons a pending SET_ADDRESS
+    flag clr F_ADDR
 expect:
     flag set F_EXP
     jmp idle
-; ---------------------------------------------------------------- IN
+other:                             ; endpoint 1 at our address?
+    xor r0, EP1_K
+    cmp r0, r3
+    jmp !z, idle
+    jmp !f F_CFG, idle             ; it exists once configured
+    mov r0, isr
+    cmp r0, 0x6980
+    jmp !z, idle
+ep1_in:
+    flag set F_SENT1               ; got_in's turnaround, then back to ep1_data
 got_in:                            ; (no untimed WAIT here: a bus reset that
     ldi r0, 120                    ; runs on from the token's EOP must get out)
     wait 1 pin DM timeout r0       ; the host's EOP is over (J), or a bus reset:
     jmp t, se0                     ; SE0 (or K) for 121 ticks, no answer
-    mov osr, r1  [TURN - 2 + J_LATE] ; turnaround, as long as before fault-fixes
-    out line, 16                   ; SYNC + STALL / DATA0 / DATA1
+    ldi r0, 0x80
+    mov osr, r0 [TURN - 3 + J_LATE]
+in_sync:
+    out line, 8                    ; queue SYNC while choosing the PID
+    jmp f F_SENT1, ep1_pid
+    jmp f F_STALL, stall_pid
+    jmp f F_ADDR, data1_pid
+    mov r0, r2
+    and r0, 0x100
+    jmp z, data1_pid
+data0_pid:
+    ldi r0, 0xC3
+    jmp send_pid
+ep1_pid:
+    jmp !f F_T1, data0_pid
+data1_pid:
+    ldi r0, 0x4B
+send_pid:
+    mov osr, r0
+    out line, 8
     jmp f F_SENT1, ep1_data        ; endpoint 1's DATA (F_SENT1 is set only there)
     jmp f F_STALL, echo
     flag set F_SENT
+    mov isr, r1                    ; save the report across EP0 DATA
     mov crc, ~null                 ; CRC16 over the payload
-    ldi r0, 0                      ; SET_ADDRESS's status stage: no data
-    jmp f F_ADDR, in_n
-    call packet_len                ; r0 = bytes in this packet (0-8)
+    jmp f F_ADDR, finish          ; SET_ADDRESS's status stage: no data
+    jmp packet_len                 ; F_SENT selects the IN continuation
 in_n:
     jmp !r0, finish                ; zero-length packet
     shl r0, 3
     sub r0, 1                      ; payload bits - 1
-    mov r1, r2                     ; the table pointer (r1 is prepared again below)
+    mov r1, r2                     ; reuse r1 after saving the report in ISR
 s_word:
     mov osr, [r1]                  ; v0.3 table read: the next 4 bytes (one more clock)
     add r1, 1
@@ -184,91 +153,54 @@ finish:                            ; the CRC16, inverted, MSB first
     mov osr, ::r1
     out null, 16
     out line, 16
-    jmp !f F_ADDR, fin_prep        ; while it goes out: SET_ADDRESS's new
-    call addr_filter               ; filter (the host may use it from now on)
-fin_prep:
-    call prep                      ; r1 was the data: again, for a retry
+    jmp f F_ADDR, addr_filter
+restore:
+    mov r1, isr                    ; recover the report before reading echo
 ; ---------------------------------------------------------------- packet ends
 echo:                              ; our own packet comes back: drop it. First,
-    ldi r0, 120             [3]    ; once its first K can have reached our input,
-    wait pins != r1 mask 3 timeout r0 ; J or K there (r1 is prep's: [1:0] = 0)
+    ldi r0, 120 [2]
+    jmp pin DP, skip               ; the first K has already arrived
+    wait 1 pin DM timeout r0
     jmp t, se0                     ; SE0 for 2.5 us hid our own packet: a reset
 skip:                              ; or the rest of one we don't want
     in line, 16
     jmp t, idle
     jmp skip
-se0:
-    jmp !pin DP, reset             ; D- and D+ low for 2.5 us: bus reset
-    jmp idle                       ; (low DM in K is not SE0)
 ; ---------------------------------------------------------------- endpoint 1
-other:                             ; endpoint 1 at our address?
-    xor r0, EP1_K
-    cmp r0, r3
-    jmp !z, idle
-    jmp !f F_CFG, idle             ; it exists once configured
-    mov r0, isr
-    shr r0, 8
-    cmp r0, 0x69                   ; IN (endpoint 1 has no OUT)
-    jmp !z, idle
-    ldi r1, 0xC380                 ; SYNC + DATA0 (r1 is free: `finish` and
-    jmp !f F_T1, ep1_in            ; `prep` set it again on the way out)
-    ldi r1, 0x4B80                 ; SYNC + DATA1
-ep1_in:
-    flag set F_SENT1               ; got_in's turnaround, then back to ep1_data
-    jmp got_in
+stall_pid:
+    ldi r0, 0x1E
+    jmp send_pid
 ep1_data:
     mov crc, ~null
-    mov osr, pins                  ; the report: P16-P31, first byte P16-P23
-    out null, 16
+    jmp r1, cached
+    mov r1, ~pins                  ; complement: a captured report is never zero
+cached:
+    mov osr, ~r1
+    mov isr, r1
     ldi r0, 15
-ep1_bit:
-    out line, 1                    ; through the CRC
-    jmp r0--, ep1_bit
-    jmp finish
+    jmp s_bit
 ; ---------------------------------------------------------------- ACK
 got_ack:
-    mov isr, ~null                 ; unread bits stay ones for final-bit dribble
-    in line, 4                     ; at most three extra ones before EOP
-    jmp t, ack_short
-    jmp skip                       ; not ended: drain the remaining invalid tail
-ack_short:
+    mov isr, ~null
+    in line, 4
+    jmp !t, skip
     mov r0, ::isr
-    and r0, 15
-    cmp r0, 15
-    jmp !z, idle                   ; ended invalid: never consume the next token
+    cmp r0, 0xFFFF                 ; unread and received dribble bits are all ones
+    jmp !z, idle
 ack_end:
     jmp f F_SENT1, ack1
     jmp !f F_SENT, idle            ; not for our DATA
+    jmp f F_ADDR, commit
     flag clr F_SENT
-    jmp f F_ADDR, ack_addr
-    call packet_len                ; the packet went through: advance
-    shl r0, 10
-    sub r2, r0                     ; bytes left - n
-    add r2, 2                      ; the next packet's word
-    xor r2, 0x100                  ; and the other DATA toggle
-    call prep
-    jmp idle
+    jmp packet_len                 ; F_SENT is clear: advance after sizing
 ack1:                              ; endpoint 1's packet went through
     flag clr F_SENT1
-    flag tog F_T1                  ; v0.3: the other DATA toggle next time
+    flag tog F_T1                  ; v0.3: the other DATA toggle
+    ldi r1, 0                     ; clear the accepted report
     jmp idle
-ack_addr:                          ; SET_ADDRESS's status stage completed
-commit:                            ; the new address takes effect (also inline
-    mov r3, r2                     ; at tok_end, without the jmp). r1 needs no
-    flag clr F_ADDR                ; `prep`: it is DATA1 while F_ADDR is set,
-    ldi r2, dev                    ; and DATA1 (r2 = dev, no transfer) after
+clear_sent:
+    flag clr F_SENT
     jmp idle
-prep:                              ; r1 = SYNC + the PID the next IN gets
-    ldi r1, 0x1E80                 ; STALL
-    jmp f F_STALL, prep_ret
-    ldi r1, 0x4B80                 ; DATA1: SET_ADDRESS's status stage,
-    jmp f F_ADDR, prep_ret
-    mov r0, r2
-    and r0, 0x100
-    jmp !r0, prep_ret              ; or the toggle bit clear
-    ldi r1, 0xC380                 ; DATA0
-prep_ret:
-    ret
 packet_len:                        ; r0 = min(8, bytes left)
     mov r0, r2
     shr r0, 10
@@ -276,7 +208,12 @@ packet_len:                        ; r0 = min(8, bytes left)
     jmp c, pl_ret
     ldi r0, 8
 pl_ret:
-    ret
+    jmp f F_SENT, in_n             ; IN payload length returned in r0
+    shl r0, 10
+    sub r2, r0                     ; bytes left - n
+    add r2, 2                      ; the next packet's word
+    xor r2, 0x100                  ; and the other DATA toggle
+    jmp idle
 addr_filter:                       ; r2 |= the CRC5 of (address, endpoint 0):
     mov r0, r2                     ; long division of the 11 bits, first bit
     shr r0, 3                      ; at bit 12 (13-bit ALU immediates); the
@@ -292,7 +229,7 @@ c5_next:
     shr r0, 8                      ; the remainder was at bits 12..8
     xor r0, CRC5_K                 ; the 0x1F preset and final inversion
     or r2, r0
-    ret
+    jmp restore
 ; ---------------------------------------------------------------- DATA
 got_data1:
     jmp f F_SETUP, skip            ; a SETUP's data stage is DATA0
@@ -302,12 +239,38 @@ got_data0:
     mov crc, ~null                 ; CRC16 over what follows the PID
     ldi r0, 31
     jmp !f F_SETUP, d_count
-d_cap:                             ; a SETUP's first 4 bytes, then
-    in line, 1                     ; r1 = bRequest << 8 | bmRequestType
-    jmp t, idle                    ; r2 = wValue, bit-reversed
+d_cap:                             ; read the first four SETUP bytes through the CRC
+    in line, 1
+    jmp t, idle
     jmp r0--, d_cap
-    mov r1, isr
-    mov r2, ::isr
+setup_header:
+    mov r0, isr                    ; bRequest and bmRequestType
+    mov r2, ::isr                  ; reversed wValue
+    ; Choose the return address while wLength and CRC are still arriving.
+    ; The continuation runs after the handshake, never on rejection.
+    cmp r0, 0x0680
+    jmp z, get_desc_start
+    cmp r0, 0x0500
+    jmp z, set_addr_start
+    cmp r0, 0x0900
+    jmp z, set_cfg_start
+    ldi r2, dev + 1 + (1 << 10)
+    cmp r0, 0x0880
+    jmp !z, check_status
+    jmp !f F_CFG, capture_clamp
+    ldi r2, cfg + 1 + (1 << 10)
+capture_clamp:
+    call d_count
+    jmp clamp
+check_status:
+    ldi r2, dev + 1 + (2 << 10)
+    sub r0, 0x80
+    cmp r0, 3
+    jmp c, capture_clamp
+    call d_count
+stall:
+    flag set F_STALL
+    jmp echo
 d_count:
     ldi r0, 0                      ; bits from here on
 .wrap_target
@@ -324,43 +287,22 @@ d_crc:
     mov r0, crc                    ; residue 0x800D (v0.3: one 16-bit compare)
     cmp r0, 0x800D
     jmp !z, idle                   ; bad: no handshake, the host retries
-    ldi r0, 0xD280                 ; SYNC + ACK
-    jmp f F_SETUP, handshake       ; a SETUP is always ACKed
+    ldi r0, 0xD280
+    jmp f F_SETUP, handshake
     jmp !f F_STALL, handshake
-    ldi r0, 0x1E80                 ; SYNC + STALL: OUT data of a refused request
+    ldi r0, 0x1E80
 handshake:
     mov osr, r0
-    ldi r0, 120                    ; as in `idle`: 2.5 us
-    wait 1 pin DM timeout r0       ; the host's EOP is over (J), or a bus reset:
-    jmp t, se0  [TURN - 2 + 2 * J_LATE] ; SE0 (or K) for 121 ticks; turnaround,
-    out line, 16                   ; as long as before fault-fixes
+    ldi r0, 120
+    wait 1 pin DM timeout r0
+    jmp t, se0 [TURN - 2 + 2 * J_LATE]
+    out line, 16
     jmp !f F_SETUP, echo
-; ---------------------------------------------------------------- SETUP requests
-; While our ACK goes out (76 clocks at full speed): r1 = bRequest << 8 |
-; bmRequestType, r2 = rev16(wValue), ISR[15:0] = wLength. Every exit goes
-; through `done`.
     flag clr F_SETUP
     flag clr F_STALL
-    cmp r1, 0x0680                 ; GET_DESCRIPTOR
-    jmp z, get_desc
-    cmp r1, 0x0500                 ; SET_ADDRESS
-    jmp z, set_addr
-    cmp r1, 0x0900                 ; SET_CONFIGURATION
-    jmp z, set_cfg
-    ldi r2, dev + 1 + (1 << 10)    ; 00
-    cmp r1, 0x0880                 ; GET_CONFIGURATION
-    jmp z, get_cfg
-    ldi r2, dev + 1 + (2 << 10)    ; 00 00
-    sub r1, 0x80                   ; GET_STATUS: device, interface, endpoint
-    cmp r1, 3
-    jmp c, clamp
-stall:
-    flag set F_STALL
-    jmp done
-get_cfg:
-    jmp !f F_CFG, clamp
-    ldi r2, cfg + 1 + (1 << 10)    ; 01
-    jmp clamp
+    ret                           ; dispatch after good length and CRC
+get_desc_start:
+    call d_count
 get_desc:
     mov r0, r2
     and r0, 0xFF                   ; descriptor type, bit-reversed
@@ -370,31 +312,33 @@ get_desc:
     ldi r2, cfg + (25 << 10)
     cmp r0, 0x40                   ; 2: configuration
     jmp !z, stall                  ; strings, qualifier, ...
-clamp:                             ; bytes left = min(length, wLength)
+clamp:
     mov r0, isr                    ; wLength
-    mov r1, r2
-    shr r1, 10
-    cmp r0, r1
-    jmp !c, done
-    and r2, 0x3FF
+    cmp r0, 32                    ; both tables are shorter than 32 bytes
+    jmp !c, echo
     shl r0, 10
+    cmp r0, r2
+    jmp !c, echo
+    and r2, 0x3FF
     or r2, r0
-    jmp done
+    jmp echo
+set_addr_start:
+    call d_count
 set_addr:                          ; r2 = the address, bit-reversed (its filter
     flag set F_ADDR                ; is computed while the status stage's
-    jmp done                       ; zero-length packet goes out)
+    jmp echo
+set_cfg_start:
+    call d_count
 set_cfg:                           ; validate wValue before changing configuration or toggles
-    mov r0, r2                     ; r2 = rev16(wValue); 0 and 0x8000 are valid
-    shl r0, 1
-    jmp !z, stall                  ; a rejected request leaves the active configuration intact
+    add r2, r2                     ; Z validates wValue, C is its bit 0
+    jmp !z, stall
+    ldi r1, 0
     flag clr F_CFG
-    flag clr F_T1                  ; a valid SET_CONFIGURATION resets endpoint 1 to DATA0
-    jmp !r2, cfg_ok
+    flag clr F_T1
+    jmp !c, cfg_ok
     flag set F_CFG
 cfg_ok:
     ldi r2, dev                    ; status stage: zero-length DATA1
-done:
-    call prep
     jmp echo
 ; ---------------------------------------------------------------- descriptors
 ; v0.3: a table of 32-bit words read by `mov osr, [r1]` (docs/isa.md §5.2), four

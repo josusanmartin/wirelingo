@@ -166,11 +166,17 @@ def run_firmware(p):
 
 
 # ---- directed cases
-DIRECTED = """
+DIRECTED = r"""
 nop
 .word
 .word 0x1FFFFFFFF
+.word -2147483649
+.word -2147483648
 .word -1
+.data 0x100000000
+.data (1 << 64) | 0xa5
+.data 0xffffffff
+.data ((1 << 64) | 0xa5) & 0xffffffff
 .define
 .define X
 .define X 1 +
@@ -470,10 +476,22 @@ out pc, 8
 
 def run_directed(p):
     for case in DIRECTED.strip("\n").split("\n"):
-        p.case("directed", case.replace("\\n", "\n"))
+        text = case.replace("\\n", "\n")
+        # Keep the line-level probes and exercise complete programs as well.
+        if "\n" in text:
+            p.case("directed", text)
+        for line in text.split("\n"):
+            p.case("directed", line)
+    for text in (
+        ".define RX 16\n.in_pins RX\nRX: wait fall RX",
+        "RX: wait fall RX\n.define RX 16\n.in_pins RX",
+        ".program transmit\np1: jmp p1\n.program receive\n.define p1 16\nwait fall p1",
+    ):
+        p.case("directed", text)
     # defines given by the caller, as text
     for text, d in [("ldi r0, X", {"X": 7}), ("ldi r0, X", {"X": -1}), ("ldi r0, p3", {"p3": 9}), ("L: ldi r0, L", {"L": 9}),
-                    ("ldi r0, X", {"X": 1.5}), ("ldi r0, X", {"X": "1+1"})]:
+                    ("ldi r0, X", {"X": 1.5}), ("ldi r0, X", {"X": "1+1"}),
+                    (".in_pins RX\nRX: wait fall RX", {"RX": 16})]:
         p.case("directed", text, d)
     # line endings and empty input
     for text in ["", "\n", "nop\r\nhalt\r\n", "nop\rhalt", "nop\x0chalt", "nop\x0bhalt", "nop\x1chalt", "nop\u2028halt",

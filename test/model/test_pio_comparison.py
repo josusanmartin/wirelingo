@@ -450,8 +450,9 @@ def test_i2c_clean_transactions_match():
     # protoemu: 105.0 and 560.0 us before fault-fixes added the SDA read-back (+9 ticks per
     # WRITE command, +3 per READ)
     assert r["pe_byte_us"] == pytest.approx(111.24, abs=0.01) and r["pio_byte_us"] == pytest.approx(89.6875)
-    assert r["read"]["pe_bus_us"] == pytest.approx(601.26, abs=0.01)
-    assert r["write"]["pe_bus_us"] == pytest.approx(575.0, abs=0.01)
+    # The four-tick START hold adds 2.5 us per START, including repeated START.
+    assert r["read"]["pe_bus_us"] == pytest.approx(606.26, abs=0.01)
+    assert r["write"]["pe_bus_us"] == pytest.approx(577.5, abs=0.01)
     assert r["read"]["pio_bus_us"] == pytest.approx(478.125)
     # host traffic for the register read: protoemu 8 commands / 5 replies (3 ACK + 2 data);
     # pico-examples 19 halfword FIFO writes (START 4, RSTART 6, STOP 4, 5 bytes) and 3 reads

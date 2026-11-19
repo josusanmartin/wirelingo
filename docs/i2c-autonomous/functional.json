@@ -1,0 +1,269 @@
+{
+  "clock_ns": 20.834,
+  "address": 82,
+  "observed_registers": {
+    "18": 113,
+    "19": 3,
+    "20": 56,
+    "21": 158,
+    "22": 116,
+    "23": 230,
+    "252": 183,
+    "253": 69,
+    "254": 1,
+    "255": 86,
+    "0": 236,
+    "1": 199
+  },
+  "capture_records": 387,
+  "program_words": 76,
+  "table_words": 64,
+  "minimum_timing_ps": {
+    "period": 2500000,
+    "tLOW": 1400000,
+    "tHIGH": 1100000,
+    "tHD;STA": 700000,
+    "tSU;STA": 716000,
+    "tSU;STO": 716000,
+    "tBUF": 6316000,
+    "tSU;DAT": 800000
+  },
+  "max_sda_change_after_scl_fall_ps": 700000,
+  "replay_results": [
+    [
+      236
+    ],
+    [
+      113,
+      3,
+      56,
+      158,
+      116,
+      230
+    ],
+    [
+      183,
+      69,
+      1,
+      86,
+      236,
+      199
+    ],
+    [
+      255,
+      255
+    ],
+    [
+      true,
+      true,
+      false,
+      false
+    ],
+    [
+      113
+    ],
+    [
+      3
+    ],
+    null,
+    [
+      236,
+      199
+    ]
+  ],
+  "replay_transfers": [
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        236
+      ],
+      "acks": [
+        false
+      ],
+      "end": "P",
+      "t": 25616000
+    },
+    {
+      "addr": 82,
+      "rw": "W",
+      "addr_ack": true,
+      "data": [
+        18
+      ],
+      "acks": [
+        true
+      ],
+      "end": "Sr",
+      "t": 79748000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        113,
+        3,
+        56,
+        158,
+        116,
+        230
+      ],
+      "acks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "end": "P",
+      "t": 127564000
+    },
+    {
+      "addr": 82,
+      "rw": "W",
+      "addr_ack": true,
+      "data": [
+        252
+      ],
+      "acks": [
+        true
+      ],
+      "end": "Sr",
+      "t": 294196000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        183,
+        69,
+        1,
+        86,
+        236,
+        199
+      ],
+      "acks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "end": "P",
+      "t": 342012000
+    },
+    {
+      "addr": 82,
+      "rw": "W",
+      "addr_ack": true,
+      "data": [
+        160
+      ],
+      "acks": [
+        true
+      ],
+      "end": "Sr",
+      "t": 508644000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        255,
+        255
+      ],
+      "acks": [
+        true,
+        false
+      ],
+      "end": "P",
+      "t": 556460000
+    },
+    {
+      "addr": 82,
+      "rw": "W",
+      "addr_ack": true,
+      "data": [
+        18,
+        165,
+        92
+      ],
+      "acks": [
+        true,
+        false,
+        false
+      ],
+      "end": "P",
+      "t": 633092000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        113
+      ],
+      "acks": [
+        false
+      ],
+      "end": "P",
+      "t": 732224000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        3
+      ],
+      "acks": [
+        false
+      ],
+      "end": "P",
+      "t": 786356000
+    },
+    {
+      "addr": 83,
+      "rw": "R",
+      "addr_ack": false,
+      "data": [],
+      "acks": [],
+      "end": "P",
+      "t": 840488000
+    },
+    {
+      "addr": 82,
+      "rw": "W",
+      "addr_ack": true,
+      "data": [
+        0
+      ],
+      "acks": [
+        true
+      ],
+      "end": "Sr",
+      "t": 872120000
+    },
+    {
+      "addr": 82,
+      "rw": "R",
+      "addr_ack": true,
+      "data": [
+        236,
+        199
+      ],
+      "acks": [
+        true,
+        false
+      ],
+      "end": "P",
+      "t": 919936000
+    }
+  ]
+}

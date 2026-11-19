@@ -238,16 +238,15 @@ command.
 
 | Deadline | Bound (ticks) | Requirement | Measured (ticks) |
 |---|---|---|---|
-| SCL high, stretching allowed | 4–2006 (bounded by the WAIT timeout, TMO = 2000) | — | 4–13 |
-| SCL high, no stretching (`stall=scl_wait:0`) | 4–6 | — | 4–6 |
+| SCL high, stretching allowed | 4–2008 (bounded by the WAIT timeout, TMO = 2000) | — | 4–13 |
+| SCL high, no stretching (`stall=scl_wait:0`) | 4–8 | — | 4–8 |
 | SCL low inside a command | 4–8 | — | 4–8 |
 | tHIGH at 100 kHz | ≥ 240 clk | ≥ 192 (4.0 µs) | |
 | tLOW at 100 kHz | ≥ 240 clk | ≥ 226 (4.7 µs) | |
+| START and repeated START hold at 100 kHz | 240 clk | ≥ 192 (4.0 µs) | 4 ticks |
 
-The checker corrected the declared numbers: the high phase is 6 ticks, not
-5, for a START, whose `ldi r3, TMO` sat between the SCL release and the
-WAIT. Since `fault-fixes` that `ldi` comes before the release, and the 6
-ticks come from the `jmp !pin SDA` (the START's SDA read-back) after the WAIT.
+The START path waits for SCL and reads SDA before driving it low. The four-tick
+hold begins when SDA falls and ends when the controller drives SCL low.
 
 **usb_fs_dev** at 48 MHz. Turnaround (USB 2.0 §7.1.18.1) is from the host's
 SE0 → J at the pads to our first J → K at the pads, 8 to 26 clocks. Two

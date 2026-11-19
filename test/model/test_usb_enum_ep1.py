@@ -13,7 +13,8 @@ import pytest
 from pe import asm, sim, usb, usbdev, usbenum
 from pe.modelhost import ModelHost
 from pe.usbfs import FsControlHost
-from pe.usbhost import ControlHost
+from pe.usbhost import ControlHost, Stall
+from test_usb_ack import ack_symbols, partial_ack_symbols, send_ack
 from test_usb_autonomous import TransportIdle, SHORT_RESET
 
 FW = pathlib.Path(__file__).resolve().parents[2] / "firmware"
@@ -28,8 +29,8 @@ def program(speed):
     return usbenum.assemble(speed, (FW / "usb_enum_ep1.pasm").read_text())
 
 
-def device(speed, **host_kw):
-    mh = ModelHost()
+def device(speed, *, cores=None, **host_kw):
+    mh = ModelHost() if cores is None else ModelHost(ncores=cores, nbanks=cores)
     mh.apply(usbenum.load_writes(program(speed), speed))
     mh.pull_up = 0b10
     mh.step(100)
@@ -106,6 +107,75 @@ def test_lost_host_ack_repeats_the_toggle(speed):
         assert h.injected == {"lose_host_ack": 1}
 
 
+@pytest.mark.parametrize("cores", [2, 3])
+@pytest.mark.parametrize("speed", SPEEDS)
+def test_unacknowledged_report_retains_the_whole_packet(speed, cores):
+    peer_options = {"keepalive": False} if speed == "low" else {"sof": False}
+    mh, peer = device(speed, cores=cores, retries=0, **peer_options)
+    address = 7
+
+    def poll(pid, report, stage):
+        peer._send(usb.token(usb.PID_IN, address, 1))
+        packet = peer._response()
+        assert packet == usb.data_packet(pid, report), (stage, packet)
+
+    def acknowledge(symbols):
+        peer._steps(2)
+        send_ack(peer, symbols)
+
+    def set_configuration(value):
+        peer.control_write(address, bytes([0, 9, value, 0, 0, 0, 0, 0]))
+
+    with TransportIdle(mh):
+        configure(peer, address)
+        zero, live = b"\0\0", b"\x1f\xff"
+        poll(usb.PID_DATA0, zero, "initial report")
+        peer.gap()
+        set_inputs(mh, 31, 255)
+        mh.step(20)
+        poll(usb.PID_DATA0, zero, "lost ACK after all 13 input bits changed")
+        acknowledge(partial_ack_symbols("0"))
+        poll(usb.PID_DATA0, zero, "retry after a short ACK")
+        peer.gap()
+
+        deconfigure = bytes([0, 9, 0, 0, 0, 0, 0, 0])
+        bad_crc = bytearray(usb.data_packet(usb.PID_DATA0, deconfigure))
+        bad_crc[-1] ^= 1
+        for stage, packet in (("short SETUP", usb.data_packet(usb.PID_DATA0, deconfigure[:-1])),
+                              ("bad SETUP CRC", bytes(bad_crc))):
+            peer._send(usb.token(usb.PID_SETUP, address, 0))
+            peer._steps(2)
+            peer._send(packet)
+            assert peer._response() is None, stage
+            peer.gap()
+            poll(usb.PID_DATA0, zero, stage)
+            peer.gap()
+
+        assert peer.get_descriptor(address, 1, len(DEV)) == DEV
+        poll(usb.PID_DATA0, zero, "completed EP0 transfer")
+        peer.gap()
+        with pytest.raises(Stall):
+            set_configuration(2)
+        poll(usb.PID_DATA0, zero, "rejected SET_CONFIGURATION")
+        acknowledge(ack_symbols(stretch=3))
+        poll(usb.PID_DATA1, live, "valid ACK advances the toggle and releases the report")
+        peer.gap()
+
+        set_configuration(1)
+        set_inputs(mh, 5, 0xA5)
+        mh.step(20)
+        poll(usb.PID_DATA0, b"\x05\xa5", "valid SET_CONFIGURATION clears the report")
+        peer.gap()
+        peer.bus_reset(**SHORT_RESET)
+        configure(peer, address)
+        set_inputs(mh, 3, 0x5A)
+        mh.step(20)
+        poll(usb.PID_DATA0, b"\x03\x5a", "bus reset clears the report")
+        acknowledge(ack_symbols())
+
+    assert all(2.0 <= t <= 6.5 for t in peer.turnarounds), peer.turnarounds
+
+
 @pytest.mark.parametrize("speed", SPEEDS)
 def test_set_configuration_resets_and_disables_the_endpoint(speed):
     mh, h = device(speed)
@@ -176,34 +246,42 @@ def test_reconfigure_after_reset_starts_at_data0(speed):
 
 
 def test_deadlines_static_and_sound():
-    """firmware/usb_enum_ep1.timing at full speed: every turnaround passes the
-    static checker (endpoint 1: 19-25 clocks of 26), and the intervals measured
-    on the model during a session with jitter lie inside its bounds."""
+    """Check full-speed turnaround and SETUP continuations on the exact image."""
     from pe import timing
     from test_timing_check import soundness
-    chk, results = timing.check_source((FW / "usb_enum_ep1.pasm").read_text(), {"DP": 0, "DM": 1, "TURN": 4},
-                                       sidecar=(FW / "usb_enum_ep1.timing").read_text())
+    from usb_ep1_timing import EndpointTiming, SetupFlow, measured_intervals
+
+    source = (FW / "usb_enum_ep1.pasm").read_text()
+    image = usbenum.assemble("full", source)
+    chk = EndpointTiming(image, source, (FW / "usb_enum_ep1.timing").read_text())
+    results = chk.check()
     print()
     for r in results:
         print(r.report())
     st = {r.deadline.name: r for r in results}
     assert not chk.errors
-    assert st["in_ta_any"].status == "PASS" and st["data_ta"].status == "PASS"
-    assert st["ep1_ta"].status == "PASS (conditional)" and st["rx_bit"].status == "PASS (conditional)"
-    # Endpoint 1 has one clock of static margin at full speed (max 26): pin the
-    # bounds, so a change that costs it a clock fails here instead of eroding
-    # it silently (verifier 072, finding 2). A deliberate change updates them.
-    assert st["ep1_ta"].total() == (19, 25) and st["in_ta_any"].total() == (10, 25)
-    assert st["ep1_ta"].deadline.max == 26
+    assert all(result.status == ("PASS (conditional)" if result.deadline.reach == "conditional" else "PASS")
+               for result in results)
+    # Pin the bounds so a one-clock regression cannot silently consume margin.
+    assert st["ep1_ta"].total() == (15, 20) and st["in_ta_any"].total() == (9, 21)
+    assert st["ep1_ta"].deadline.max == 26 and st["sync_to_pid"].total() == (5, 10)
+    assert sorted(chk.setup_bounds.values()) == [(7, 7), (7, 7), (9, 14), (9, 15), (13, 22)]
+    assert SetupFlow(usbenum.assemble("low", source)).bounds() == chk.setup_bounds
     mh = ModelHost()
-    mh.apply(usbenum.load_writes(program("full"), "full"))
+    mh.apply(usbenum.load_writes(image, "full"))
     tr = timing.Tracer(mh.chip, 0, 0)
     mh.pull_up = 0b10
     mh.step(100)
     h = FsControlHost(mh, seed=4, jitter_ns=3, ppm=2500, ipd_bits=2.0, ack_bits=2.0)
     configure(h, 11)
+    assert h.control_read(11, bytes([0x80, 8, 0, 0, 0, 0, 1, 0])) == b"\1"
+    with pytest.raises(Stall):
+        h.control_write(11, bytes([0x40, 0x10, 0, 0, 0, 0, 0, 0]))
     for t in (0, 1, 0, 1):
         assert h.data_in(11, t, endp=1) == bytes([0, 0])
     s = soundness(chk, results, tr, label="usb_enum_ep1")
     assert s["ep1_ta"][0] == 4 and s["in_ta_any"][0] > 0
+    intervals = list(measured_intervals(tr, chk.flow))
+    assert {link for link, _ in intervals} == set(chk.setup_bounds)
+    assert all(chk.setup_bounds[link][0] <= cycles <= chk.setup_bounds[link][1] for link, cycles in intervals)
     print(s)

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 558" role="img" aria-labelledby="title desc">
+  <title id="title">Wirelingo's three-core programmable architecture</title>
+  <desc id="desc">A host assembles firmware and loads three independent SRAM banks over SPI. Three cores execute firmware with their own clock dividers and host FIFOs. Core zero also has access to a configurable line unit. Pin ownership routes the cores to the digital pads.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" viewBox="0 0 7 7" orient="auto-start-reverse">
+      <path d="M0 0L7 3.5L0 7Z" fill="#21626e"/>
+    </marker>
+    <marker id="load" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#a94a29"/>
+    </marker>
+    <style>
+      text{font-family:system-ui,'DejaVu Sans',sans-serif;fill:#142a31}
+      .title{font-size:31px;font-weight:750}
+      .label{font-size:17px;font-weight:750;letter-spacing:2px}
+      .h{font-size:23px;font-weight:700}
+      .copy{font-size:19px;fill:#43545a}
+      .small{font-size:17px;fill:#43545a}
+      .data{stroke:#21626e;stroke-width:2.5;fill:none;marker-start:url(#arrow);marker-end:url(#arrow)}
+      .load{stroke:#a94a29;stroke-width:2.5;fill:none;marker-end:url(#load)}
+      .bus{stroke:#21626e;stroke-width:2.5;fill:none}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1158" height="556" rx="22" fill="#f8f7f2" stroke="#d5d9d1" stroke-width="2"/>
+  <text x="36" y="51" class="title">Wirelingo</text>
+  <text x="36" y="81" class="copy">Load firmware over SPI and assign digital pins to the cores.</text>
+  <text x="1124" y="49" text-anchor="end" class="label">8 × 4 RELEASE</text>
+  <text x="1124" y="77" text-anchor="end" class="small">3 cores · 48 MHz · ISA v0.3</text>
+
+  <rect x="36" y="162" width="200" height="194" rx="14" fill="#fff2e7" stroke="#d8b9a4"/>
+  <text x="56" y="197" class="label" style="fill:#85402a">HOST</text>
+  <text x="56" y="233" class="h">Assembler</text>
+  <text x="56" y="260" class="copy">.pasm → words</text>
+  <path d="M56 282H216" stroke="#d8b9a4"/>
+  <text x="56" y="317" class="h">SPI loader</text>
+  <text x="56" y="341" class="small">1-bit or quad</text>
+
+  <rect x="308" y="112" width="831" height="382" rx="18" fill="#e9efec" stroke="#afc4bc" stroke-width="1.5"/>
+  <text x="331" y="144" class="label" style="fill:#43545a">ASIC</text>
+  <rect x="329" y="176" width="103" height="276" rx="12" fill="#fdfcf8" stroke="#aabbb5"/>
+  <text x="380.5" y="299" text-anchor="middle" class="h">Host</text>
+  <text x="380.5" y="325" text-anchor="middle" class="h">port</text>
+  <path d="M238 223H324" class="load"/>
+  <text x="280" y="207" class="small" text-anchor="middle" style="fill:#85402a">load</text>
+  <path d="M242 316H324" class="data"/>
+  <text x="280" y="300" class="small" text-anchor="middle">data</text>
+
+  <g fill="#fff" stroke="#bbcac4">
+    <rect x="474" y="166" width="280" height="94" rx="10"/>
+    <rect x="474" y="275" width="280" height="86" rx="10"/>
+    <rect x="474" y="376" width="280" height="86" rx="10"/>
+  </g>
+  <g class="h">
+    <text x="492" y="195">Core 0</text><text x="492" y="305">Core 1</text><text x="492" y="406">Core 2</text>
+  </g>
+  <g class="small">
+    <text x="492" y="220">256-word instruction SRAM</text><text x="492" y="243">8-word TX and RX FIFOs</text>
+    <text x="492" y="328">256-word instruction SRAM</text><text x="492" y="350">8-word TX and RX FIFOs</text>
+    <text x="492" y="429">256-word instruction SRAM</text><text x="492" y="451">8-word TX and RX FIFOs</text>
+  </g>
+  <g class="data">
+    <path d="M439 216H466"/><path d="M439 318H466"/><path d="M439 420H466"/>
+  </g>
+
+  <rect x="781" y="168" width="148" height="86" rx="10" fill="#d5ede8" stroke="#83ada6"/>
+  <text x="855" y="198" text-anchor="middle" class="h">Line unit</text>
+  <text x="855" y="222" text-anchor="middle" class="small">line coding</text>
+  <text x="855" y="242" text-anchor="middle" class="small">clock recovery</text>
+  <path d="M760 214H775" class="data"/>
+  <path d="M929 214H958V319H997" class="bus"/>
+  <path d="M757 250H768V269H958M757 318H958M757 419H958V319" class="bus"/>
+  <circle cx="958" cy="319" r="4.5" fill="#21626e"/>
+  <rect x="1003" y="252" width="120" height="133" rx="12" fill="#d5ede8" stroke="#83ada6"/>
+  <text x="1063" y="299" text-anchor="middle" class="h">Digital</text>
+  <text x="1063" y="327" text-anchor="middle" class="h">I/O</text>
+  <text x="1063" y="356" text-anchor="middle" class="small">pin routing</text>
+
+  <text x="36" y="529" class="small">Each core has a fractional divider and CRC tap. Core 0 also controls the line unit.</text>
+</svg>

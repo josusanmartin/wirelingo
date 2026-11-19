@@ -342,14 +342,33 @@ analogue receiver, no real host controller. It ran the 246-word firmware
 before `fault-fixes`; the current 254-word one needs a rerun on the KV260 before
 this result applies to it.
 
+## Interrupt-IN retry behavior
+
+`firmware/usb_enum_ep1.pasm` implements a vendor interrupt IN endpoint in
+256 words, including descriptor tables. It reports five input pads and eight
+virtual pins. The firmware complements the sampled report and holds it in a
+register so a zero report can be distinguished from an empty cache. EP0 can
+complete a control transfer while an EP1 report is pending.
+
+| Event | EP1 DATA PID | Report bytes |
+|---|---|---|
+| First poll | DATA0 | `05 A5` |
+| Poll after the inputs change and the ACK is lost | DATA0 | `05 A5` |
+| Poll after a completed EP0 descriptor transfer | DATA0 | `05 A5` |
+| Poll after the host acknowledges the outstanding report | DATA1 | `1B 5A` |
+
+`test_usb_autonomous_ep1_fs` and `test_usb_autonomous_ep1_ls` compare raw packets,
+including the CRC, with core 1 driving the virtual pins and SPI deselected.
+The [model suite](../test/model/test_usb_enum_ep1.py) also checks malformed ACKs,
+bad SETUP packets, rejected configuration, and cache invalidation on accepted
+configuration and bus reset. At full speed the exact-image timing check bounds
+the EP1 response start at 15–20 project clocks against an 8–26 clock window.
+The longest SETUP continuation reaches echo within 22 clocks of the ACK queue
+write. The 16 queued ACK bits take 64 clocks before EOP.
+
 ## What remains
 
-* **Data endpoints.** `firmware/usb_enum_ep1.pasm` now implements a vendor
-  interrupt IN endpoint reporting two bytes of pin state, using the v0.3
-  instructions. It occupies all 256 words. Its current retry path samples
-  the pins again rather than retaining the original payload until ACK;
-  a reliable data endpoint needs that state preserved across retries and
-  endpoint-0 traffic. Class-specific descriptors and event queues remain
+* **Data endpoints.** Class-specific descriptors and event queues remain
   separate work.
 * **String descriptors** cost one word per byte (UTF-16LE: two bytes per
   character), so a product name of 8 characters is ~20 words: over budget
@@ -382,5 +401,5 @@ silently deconfigure an active device. The regression
 `test/model/test_usb_config_reject.py` checks real USB packets on the cycle
 model, at low and full speed with 2 and 3 cores, including valid requests
 after a refusal. The change costs one word: `usb_enum` is 254 words and
-`usb_enum_ep1` is 256. The timing-checker turnaround limits are unchanged.
+`usb_enum_ep1` is 256 in the later cached-report implementation described above.
 Historical gate-level and FPGA results above predate this change.

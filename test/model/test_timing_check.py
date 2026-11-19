@@ -171,7 +171,7 @@ def test_i2c_master_sound(seed):
     s = soundness(chk, results, tr, label=f"seed={seed}")
     print(f"\ni2c_master CLKDIV {div}, random stretching:")
     show(s, results)
-    for name in ("scl_high", "scl_low", "scl_high_ns"):
+    for name in ("scl_high", "scl_low", "scl_high_ns", "t_hd_sta"):
         assert s[name][0] > 0
     assert s["scl_high"][1] == 0                  # bounded by the ISA timeout: no assumption
     assert s["scl_high_ns"][1] > 0                # stretched phases break `stall=scl_wait:0`
@@ -186,10 +186,24 @@ def test_i2c_master_no_stretch_assumption_needs_clkdiv_3():
     ms = timing.measure(chk, r.deadline, i2c_run(2, 0, stretch_p=0))
     broken = [m for m in ms if m.violations]
     assert broken and all("stall 1 > assumed 0" in m.violations[0] for m in broken)
-    # in a byte: 4 ticks + the late read-back; START: 6 + 1 (since fault-fixes its
-    # `ldi r3` comes before the SCL release, so the WAIT follows the release directly)
-    assert {m.ticks for m in broken} == {5, 7}
+    # Four ticks inside a byte and eight around START, plus the late SCL read-back.
+    assert {m.ticks for m in broken} == {5, 9}
     assert all(m.violations or r.contains(m.ticks, m.clocks) for m in ms)
+
+
+def test_i2c_controller_presets():
+    from pe import i2c_controller
+
+    pins = {"SDA": 3, "SCL": 2}
+    stock = asm.assemble((FW / "i2c_master.pasm").read_text(), pins)
+    std = i2c_controller.assemble(100, sda=3, scl=2)
+    fast = i2c_controller.assemble(400, sda=3, scl=2)
+    assert std.words == stock.words
+    assert len(fast.words) == len(std.words) == 90
+    assert fast.config["clkdiv"] == (13, 86) and std.config["clkdiv"] == (60, 0)
+    assert fast.labels == std.labels and fast.reloc == std.reloc
+    with pytest.raises(ValueError, match="100 or 400 kHz"):
+        i2c_controller.assemble(200)
 
 
 # ---------------------------------------------------------------- USB full speed

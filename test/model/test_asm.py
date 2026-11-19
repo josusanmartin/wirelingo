@@ -50,6 +50,51 @@ def test_call_is_relocated():
     assert p.relocate(256)[:2] == [isa.enc(isa.OP_CALL, 0, 258), isa.enc(isa.OP_JMP, 0, 256)]
 
 
+@pytest.mark.parametrize("source, defines, message", [
+    (".define RX 16\n.in_pins RX\nRX: wait fall RX", None, "line 3: label 'RX' conflicts with a constant"),
+    (".in_pins RX\nRX: wait fall RX", {"RX": 16}, "line 2: label 'RX' conflicts with a constant"),
+    ("RX: wait fall RX\n.define RX 16\n.in_pins RX", None, "line 2: constant 'RX' conflicts with a label"),
+])
+def test_labels_and_explicit_constants_cannot_share_a_name(source, defines, message):
+    with pytest.raises(asm.AsmError) as error:
+        asm.assemble(source, defines)
+    assert str(error.value) == message
+
+
+def test_pin_alias_labels_and_program_local_constants():
+    transmit, receive = asm.assemble_all(
+        ".program transmit\n"
+        "p1: jmp p1\n"
+        ".program receive\n"
+        ".define p1 16\n"
+        "wait fall p1\n"
+    )
+    assert isa.disasm(transmit.words[0]) == "jmp 0"
+    assert isa.disasm(receive.words[0]) == "wait fall 16"
+
+
+@pytest.mark.parametrize("directive", [".word", ".data"])
+@pytest.mark.parametrize("expr", ["-2147483649", "0x100000000", "(1 << 64) | 0xa5"])
+def test_out_of_range_raw_words_are_rejected(directive, expr):
+    with pytest.raises(asm.AsmError) as error:
+        asm.assemble(f"nop\n{directive} {expr}")
+    assert str(error.value) == f"line 2: {directive} value must fit in 32 bits"
+
+
+@pytest.mark.parametrize("directive", [".word", ".data"])
+@pytest.mark.parametrize("expr, word", [
+    ("-2147483648", 0x80000000),
+    ("-1", 0xFFFFFFFF),
+    ("0", 0),
+    ("0xFFFFFFFF", 0xFFFFFFFF),
+    ("((1 << 64) | 0xa5) & 0xffffffff", 0xA5),
+])
+def test_raw_words_keep_their_bits(directive, expr, word):
+    program = asm.assemble(f"{directive} {expr}")
+    assert program.relocate(256) == [word]
+    assert program.data == ({0} if directive == ".data" else set())
+
+
 def test_side_delay():
     p = asm.assemble(".side_set 2 opt\n out pins, 1 side 2 [3]\n nop\n")
     op, sd, _ = isa.fields(p.words[0])

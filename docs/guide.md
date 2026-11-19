@@ -64,11 +64,41 @@ The USB variants demonstrate moving bit coding between firmware and the line
 unit while preserving the host application interface. Physical timing and
 board measurements still need their own evidence.
 
+### I²C controller presets at 48 MHz
+
+Select `I2C_MASTER` for Standard-mode or `I2C_MASTER_400KHZ` for Fast-mode in
+the generated MicroPython bundle. Both use SDA on `uio0` and SCL on `uio1`.
+Assign both pads to core 0, release them in `PIN_OUT`, enable open drain, and
+connect external pull-ups before starting the controller. Both presets take
+the same FIFO commands and return the same reply format.
+
+From a checkout, assemble for the Python host tools with
+`pe.i2c_controller.assemble(400, sda=0, scl=1)`. To emit standalone source
+with its project-clock divider, run
+`PYTHONPATH=tools python -m pe.i2c_controller --rate 400`.
+
+| Nominal rate | Data-bit low + high | Clock divider | Timeout after an SCL release |
+|---|---|---|---|
+| 100 kHz | 4 + 4 ticks | 60 | About 2.5 ms |
+| 400 kHz | 5 + 4 ticks | 13 + 86/256 | About 0.556 ms |
+
+The Fast-mode divider rounds up so the shortest data period is 120 project
+clocks. The extra low tick makes the shortest SCL-low phase 66 clocks
+(1.375 µs at 48 MHz) against the 1.300 µs minimum. The pin-level test loads
+the generated image through SPI and checks eight timing bounds over a write,
+an address NACK, and a read with a repeated START.
+[NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
+
 ## Claims and evidence
+
+To see reprogramming on the 48 MHz public release, open the
+[live-reload demonstration](live-reload.md). It shows one core switching
+from UART to SENT and back while the others keep UART and I²C running,
+with archived pin traces and an RTL reproduction command.
 
 | Claim | Evidence | Reproduce |
 |---|---|---|
-| The RTL matches the spec's model cycle for cycle | random programs, pins and host traffic; registers, WAIT trackers, FIFO levels and heads compared every cycle; coverage goals required | `cd test && LOCKSTEP_SEEDS=60 PE_NCORES=2 PE_NBANKS=2 PE_FIFO_LOG2=3 make TB=chip` |
+| The three-core RTL matches the cycle model in lockstep | Registers, WAIT trackers and FIFOs are compared every cycle during constrained-random programs, pin stimulus and host traffic. The test requires its coverage goals to be met. | [Reproduce three-core lockstep](#reproduce-three-core-lockstep) |
 | The tests catch bugs | 367 mutation definitions in model, RTL, firmware, assembler, host driver and flow; the runner requires a passing baseline and an executed target-test failure; GitHub's `mutants` job killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6` ([records](../evidence/8x4-release-20261116/README.md)) | `python3 test/mutants.py` (use its recorded results for killed counts) |
 | FIFOs (incl. join) are correct for all input sequences | k-induction against reference queues, depths 4 and 8 | `make -C formal fifos` |
 | The host port is fast and safe | 193 Mbit/s simulated quad payload at SCK = clk = 50 MHz; phase/duty sweeps and reset aborts; formal bus safety | `cd test && make COCOTB_TEST_FILTER=test_host_port_fast`; `make -C formal hostport` |
@@ -92,6 +122,26 @@ board measurements still need their own evidence.
 | Existing firmware under wire faults | 576 seeded cases on the model: no hang, no needs-reset, six findings pinned with minimal cases, four of them fixed on `fault-fixes` (model and RTL tests) | [fault-testing.md](fault-testing.md); `pytest test/model/test_faults.py` |
 
 (`pytest` = `PYTHONPATH=tools python -m pytest -q` from the repo root.)
+
+### Reproduce three-core lockstep
+
+This uses the submission CI configuration with three cores, three SRAM
+banks and eight-word FIFOs. The constrained-random test uses 40 seeds
+and 1,000 cycles per seed. Run from the repository root with Icarus,
+GNU Make and cocotb on PATH. [CI configuration](../.github/workflows/test.yaml).
+
+```sh
+(
+  set -e
+  cd test
+  unset LOCKSTEP_GOALS LOCKSTEP_SEED0
+  LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 \
+    make TB=chip SIM=icarus GATES=no IMEM=sram FST=-none \
+    COCOTB_TEST_MODULES=test_lockstep COCOTB_TEST_FILTER= COCOTB_TESTCASE= \
+    COCOTB_RESULTS_FILE=lockstep_tapeout.xml
+  python3 check_results.py lockstep_tapeout.xml "$(grep -c '^@cocotb.test()' test_lockstep.py)"
+)
+```
 
 ## Known limits
 

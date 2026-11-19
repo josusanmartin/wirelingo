@@ -9,7 +9,8 @@ Default pin map (logical pins, docs/isa.md §2):
            SPI_PACKED_MODE* and SPI_PRELOADED images (divider 12: 4 ticks per
            bit, 1 MHz SCK at 48 MHz; the board helpers can change it)
     UART capture (UART_CAPTURE, UART_PACKED): RX = uio6 (P6), 115200 8N1
-    I2C:   SDA = uio0, SCL = uio1 (open drain: set OD_MASK and PIN_OUT first)
+    I2C:   SDA = uio0, SCL = uio1 (open drain: set OD_MASK and PIN_OUT first).
+           I2C_MASTER runs at 100 kHz and I2C_MASTER_400KHZ at nominal 400 kHz.
     WS2812: DOUT = uo1 (P9)
     10BASE-T TX: TD+ = uo0, TD- = uo1 (40 MHz project clock; pe.eth10_send())
     10BASE-T RX: comparator output = ui0 (P16), 50 MHz, line period 5
@@ -30,15 +31,15 @@ Clock dividers assume 48 MHz except the explicitly named Ethernet images.
 import pathlib
 import argparse
 
-from . import asm, ethhost, host, usbdev, usbenum, usb_uart_byte, usb_uart_envelope3, usb_uart_overlap4
+from . import asm, ethhost, host, i2c_controller, usbdev, usbenum, usb_uart_byte, usb_uart_envelope3, usb_uart_overlap4
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FW = ROOT / "firmware"
 F_CLK = 48e6
 
 
-def prog(name, core, defines=None, program=None, **cfg):
-    text = (FW / f"{name}.pasm").read_text()
+def prog(name, core, defines=None, program=None, *, source=None, **cfg):
+    text = (FW / f"{name}.pasm").read_text() if source is None else source
     if program is None:
         p = asm.assemble(text, defines or {})
     else:
@@ -132,7 +133,9 @@ def main():
         "SPI_MASTER": prog("spi_master", 0, out_pins=(3, 1), side_pins=2, in_pins=4,
                            clkdiv=host.clkdiv_for(F_CLK, 4 * 1e6)),
         "I2C_MASTER": prog("i2c_master", 0, {"SDA": 0, "SCL": 1}, out_pins=(0, 1), in_pins=0,
-                           clkdiv=host.clkdiv_for(F_CLK, 8 * 100e3)),   # 8 ticks per SCL period
+                           source=i2c_controller.source_for(100)),
+        "I2C_MASTER_400KHZ": prog("i2c_master", 0, {"SDA": 0, "SCL": 1}, out_pins=(0, 1), in_pins=0,
+                                  source=i2c_controller.source_for(400)),
         "WS2812": prog("ws2812", 0, side_pins=9, clkdiv=host.clkdiv_for(F_CLK, 8e6)),
         # needs a 40 MHz project clock: 4 clocks per bit; TD+ = uo0, TD- = uo1
         "ETH10_TX": prog("eth10_tx", 0, {"F_GO": 0}, side_pins=8, clkdiv=1 << 8),

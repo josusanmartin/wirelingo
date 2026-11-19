@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live-reload traces · Wirelingo</title>
+  <link rel="stylesheet" href="viewer.css">
+  <script defer src="trace.js"></script>
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a href="../../live-reload.md">Wirelingo · Live reload firmware and evidence</a>
+      <h1>Reload core 2 while UART and I²C run</h1>
+      <p>Follow the captured pin transitions through both instruction-bank writes. Inspect an edge to see how closely it matches its timing reference.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="panel" aria-labelledby="waveform-title">
+      <div class="controls">
+        <h2 id="waveform-title">Captured signals</h2>
+        <label for="simulation">Simulation
+          <select id="simulation" disabled>
+            <option value="functional">Packaged functional netlist</option>
+            <option value="slow">Slow-corner SDF</option>
+          </select>
+        </label>
+      </div>
+      <div class="windows" role="group" aria-label="Time window">
+        <button id="overview" type="button" aria-pressed="true" data-window="all" disabled>Full trace</button>
+        <button id="sent" type="button" aria-pressed="false" data-window="0" disabled>
+          <strong>Load SENT</strong>
+          <span id="sent-metrics"></span>
+        </button>
+        <button id="uart" type="button" aria-pressed="false" data-window="1" disabled>
+          <strong>Restore UART</strong>
+          <span id="uart-metrics"></span>
+        </button>
+      </div>
+      <figure>
+        <svg id="waveform" role="img" aria-labelledby="chart-title chart-description">
+          <title id="chart-title">Live reload waveforms</title>
+          <desc id="chart-description">UART TX and I²C SCL transition during both writes to core 2.</desc>
+        </svg>
+        <figcaption>The lower lane marks the captured bank-write intervals. The I²C clock is idle between reads.</figcaption>
+      </figure>
+      <div class="readout">
+        <div>
+          <label for="transition">Captured edge</label>
+          <input id="transition" aria-describedby="edge-help" type="range" min="0" max="0" value="0" disabled>
+          <p id="edge-help" class="muted">Use the arrow keys or select a point on the waveform.</p>
+        </div>
+        <div>
+          <output for="transition" id="edge"></output>
+          <p id="edge-comparison"></p>
+          <p id="edge-window" class="muted"></p>
+        </div>
+      </div>
+      <noscript><p class="controls">Enable JavaScript to inspect the waveforms. The original captures are linked below.</p></noscript>
+    </section>
+    <section class="panel evidence" aria-labelledby="evidence-title">
+      <div class="controls">
+        <h2 id="evidence-title">Cadence checks</h2>
+        <button id="largest" type="button" disabled>Jump to largest UART offset</button>
+      </div>
+      <dl class="checks">
+        <div><dt>UART vs. baud schedule</dt><dd id="uart-check"></dd></div>
+        <div><dt>SCL vs. control read</dt><dd id="scl-check"></dd></div>
+        <div><dt>Per-edge limit</dt><dd id="limit"></dd></div>
+      </dl>
+      <p class="muted">Each comparison uses elapsed time from that signal’s initial edge. The SCL control ran without a reload.</p>
+    </section>
+    <footer>
+      <p>Digital simulation at the 48 MHz project clock.</p>
+      <a href="../live-reload-gates.json">Functional capture</a>
+      <a href="../live-reload-slow.json">Slow-corner capture</a>
+      <a href="../../live-reload.md#reproduce-the-rtl-run">Reproduce the test</a>
+    </footer>
+  </main>
+</body>
+</html>

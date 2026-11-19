@@ -31,6 +31,11 @@ writes = host.load_program(core=1, prog=prog, in_pins=16, clkdiv=host.clkdiv_for
 * **Case:** mnemonics and keywords are case-insensitive; symbols are
   case-sensitive.
 
+In each `.program` block, labels need distinct names from `.define` constants
+and host-supplied definitions. Labels may still share names with built-in pin
+aliases, as in the `p1` and `p2` Wiegand transmit loops. An instruction that
+uses such a name resolves it to the label.
+
 ## Directives
 
 | Directive | Effect |
@@ -46,6 +51,10 @@ writes = host.load_program(core=1, prog=prog, in_pins=16, clkdiv=host.clkdiv_for
 | `.fifo join_tx` | set SHIFTCTRL.FJOIN_TX: RXF becomes a second TX stage (2·D words of TX buffering) |
 | `.word value` | raw 32-bit instruction word |
 | `.data value` | a 32-bit table word for `mov osr, [src]` (v0.3): never relocated, and the loader doesn't check it as a jump |
+
+Both raw-word directives accept signed or unsigned 32-bit values
+(`-0x80000000` through `0xffffffff`). Negative values use two's complement.
+To keep the low 32 bits of a wider expression, write `expr & 0xffffffff`.
 
 Pin and shift directives are defaults. `host.load_program(..., out_pins=…)`
 and friends override them.

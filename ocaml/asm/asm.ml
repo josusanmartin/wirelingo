@@ -189,6 +189,7 @@ let assemble_block name lines defs =
          | Some m ->
            let l = Option.get (Pyre.group m !line 1) in
            if Hashtbl.mem prog.labels l then err "line %d: duplicate label %s" lineno l;
+           if Hashtbl.mem defs l then err "line %d: label '%s' conflicts with a constant" lineno l;
            Hashtbl.replace prog.labels l !pc;
            line := Option.get (Pyre.group m !line 2)
        done;
@@ -204,7 +205,10 @@ let assemble_block name lines defs =
            match d with
            | ".define" ->
              let v = ev (String.concat " " (tail args)) lineno in
-             Hashtbl.replace defs (nth args 0) (Z.to_string v)
+             let name = nth args 0 in
+             if Hashtbl.mem prog.labels name
+             then err "line %d: constant '%s' conflicts with a label" lineno name;
+             Hashtbl.replace defs name (Z.to_string v)
            | ".origin" -> prog.origin <- Some (ev (String.concat " " args) lineno)
            | ".side_set" ->
              prog.side_count <- ev (nth args 0) lineno;
@@ -676,6 +680,8 @@ let encode line prog defs lineno =
   if Pyre.starts_with ~prefix:".word" line || Pyre.starts_with ~prefix:".data" line
   then (
     let v = eval_expr (String.sub line 5 (String.length line - 5)) defs lineno in
+    if not (in_range v (-0x80000000) 0x100000000)
+    then err "line %d: %s value must fit in 32 bits" lineno (String.sub line 0 5);
     Z.to_int (Z.logand v (Z.of_int 0xFFFFFFFF)), false)
   else (
     let line, side, delay = split_suffix line in

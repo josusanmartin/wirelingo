@@ -20,7 +20,8 @@ FW = Path(__file__).resolve().parents[2] / "firmware"
 DESCRIPTOR_REQUEST = bytes.fromhex("8006000100001200")
 FIRST = usb.data_packet(usb.PID_DATA1, usbdev.DEVICE_DESC[:8])
 SECOND = usb.data_packet(usb.PID_DATA0, usbdev.DEVICE_DESC[8:16])
-VARIANTS = ("enum-low", "enum-full", "fifo-full", "fifo-low")
+AUTONOMOUS_VARIANTS = ("enum-low", "enum-full", "enum-ep1-low", "enum-ep1-full")
+VARIANTS = AUTONOMOUS_VARIANTS + ("fifo-full", "fifo-low")
 ACK_CASES = (
     pytest.param(b"", 0, True, id="nominal"),
     pytest.param(b"", 1, True, id="dribble-4-bit-run"),
@@ -117,8 +118,9 @@ def device(variant, phase, gap_bits=4):
             mh.chip.fifo_depth) == (2, 2, 256, 8)
     software = None
     if variant.startswith("enum"):
-        speed = "low" if variant == "enum-low" else "full"
-        mh.apply(usbenum.load_writes(usbenum.assemble(speed), speed))
+        speed = variant.rsplit("-", 1)[1]
+        source = (FW / "usb_enum_ep1.pasm").read_text() if variant.startswith("enum-ep1") else None
+        mh.apply(usbenum.load_writes(usbenum.assemble(speed, source), speed))
     else:
         filename = "usb_ls_dev.pasm" if variant == "fifo-low" else "usb_fs_dev.pasm"
         program = asm.assemble((FW / filename).read_text(), usbdev.defines())
@@ -132,7 +134,7 @@ def device(variant, phase, gap_bits=4):
         software = usbdev.DeviceSoftware(mh, program, usbdev.DESCRIPTORS, 0, 0)
     mh.pull_up = 2
     mh.step(100)
-    if variant in ("enum-low", "fifo-low"):
+    if variant.endswith("-low"):
         peer = ControlHost(mh, bit=32, keepalive=False, retries=0, gap_bits=gap_bits)
     else:
         peer = FsControlHost(mh, sof=False, retries=0, seed=phase+1,
@@ -260,7 +262,7 @@ def minimum_ack(peer, states):
         peer._steps(peer.gap_bits - 1)
 
 
-@pytest.mark.parametrize("variant", ("enum-low", "enum-full"))
+@pytest.mark.parametrize("variant", AUTONOMOUS_VARIANTS)
 @pytest.mark.parametrize("phase", (0, 1))
 def test_partial_ack_minimum_first_retry(variant, phase, record_property):
     mh, peer, software = device(variant, phase, gap_bits=2)

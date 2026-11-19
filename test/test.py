@@ -9,7 +9,7 @@ import importlib.util
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer, ValueChange
 from cocotb.utils import get_sim_time
 from cocotb.task import bridge, resume
 
@@ -133,6 +133,19 @@ async def run_program(spi, core, prog, base=None, **cfg):
     await spi.apply(host.start_writes(1 << core, ctrl & 15))
 
 
+def load_python_file(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def write_board_image(spi, image):
+    await spi.write(image["base"], image["words"])
+    settings = [image[k] for k in ("clkdiv", "pinctrl0", "pinctrl1", "shiftctrl", "base", "wrap")]
+    await spi.write(sim.core_reg(image["core"], sim.C_CLKDIV), settings)
+
+
 # ------------------------------------------------------------------ tests
 
 @cocotb.test()
@@ -142,16 +155,11 @@ async def test_generated_uart_virtual_loopback(dut):
     """
     assert NCORES >= 2, "the board loopback requires two cores"
     spi = await setup(dut, clock_ns=20.834)  # 48 MHz within simulator precision
-    path = FW.parent / "tools/micropython/protoemu_fw.py"
-    spec = importlib.util.spec_from_file_location("board_firmware", path)
-    bundle = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bundle)
+    bundle = load_python_file(FW.parent / "tools/micropython/protoemu_fw.py")
     await spi.write(sim.A_CTRL, [3 << 16])
     await spi.apply(host.pin_owner_writes({24: 0}, profile=PROFILE))
     for image in (bundle.UART_RX_V24, bundle.UART_TX_V24):
-        await spi.write(image["base"], image["words"])
-        settings = [image[k] for k in ("clkdiv", "pinctrl0", "pinctrl1", "shiftctrl", "base", "wrap")]
-        await spi.write(sim.core_reg(image["core"], sim.C_CLKDIV), settings)
+        await write_board_image(spi, image)
     await spi.write(sim.A_CTRL, [3 | (3 << 8)])
     payload = bytes(range(32)) + b"protoemu: two cores\x00\xff"
     sent, got, stalled = 0, bytearray(), False
@@ -453,6 +461,7 @@ class I2cEeprom:
         self.mem = bytearray(range(256))
         self.ptr = 0
         self.log = []
+        self.start_holds_ps = []
         self.task = cocotb.start_soon(self.run())
 
     def _pull(self, pin, low):
@@ -470,10 +479,12 @@ class I2cEeprom:
         rw = 0
         first = True
         send = None  # byte being sent to master
+        start_ps = None
         while True:
             await RisingEdge(clk)
             sda, scl = self._bus()
             if scl and pscl and psda and not sda:  # START
+                start_ps = get_sim_time(unit="ps")
                 state, bits, byte, first = "addr", 0, 0, True
                 self._pull(self.sda, False)
                 self.log.append("S")
@@ -489,6 +500,9 @@ class I2cEeprom:
                 elif state == "rdata" and bits == 9:
                     self.master_ack = sda == 0
             elif pscl and not scl:  # SCL falling: drive
+                if start_ps is not None:
+                    self.start_holds_ps.append(get_sim_time(unit="ps") - start_ps)
+                    start_ps = None
                 if state in ("addr", "wdata") and bits == 8:
                     if state == "addr":
                         if (byte >> 1) == self.addr:
@@ -608,6 +622,98 @@ async def test_i2c_master(dut):
     assert r[0] & 1 == 1
     assert (await spi.read(sim.A_FSET))[0] & 2 == 0, "clock-stretch timeout flag set"
     dut._log.info("i2c log: " + " ".join(eeprom.log))
+
+
+@cocotb.test()
+async def test_i2c_master_start_hold(dut):
+    """An EEPROM random read exercises START and repeated START at 100 kHz."""
+    spi = await setup(dut, clock_ns=20.834)
+    sda, scl = UIO(0), UIO(1)
+    prog = load_fw("i2c_master", SDA=sda, SCL=scl)
+    if not need_words(len(prog.words)):
+        return
+
+    dut.pull_up.value = 3
+    owner = core(3)
+    await spi.write(sim.A_POUT, [3])
+    await spi.write(sim.A_OD, [3])
+    await spi.apply(host.pin_owner_writes({sda: owner, scl: owner}, profile=PROFILE))
+    eeprom = I2cEeprom(dut, sda, scl)
+    divider = 60  # Eight core ticks per SCL period at the 48 MHz project clock.
+    await run_program(spi, owner, prog, out_pins=(sda, 1), in_pins=sda, clkdiv=divider << 8)
+    fifo = sim.core_reg(owner, sim.C_FIFO)
+    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24], fixed=True)
+    await ClockCycles(dut.clk, 250 * divider)
+    await spi.write(fifo, [2, 0xA1 << 24, 5, 3], fixed=True)
+    await ClockCycles(dut.clk, 250 * divider)
+    assert await spi.read(fifo, 4, fixed=True) == [0, 0, 0, 0x10]
+    assert eeprom.log == ["S", "Aa0", "W10", "S", "Aa1", "R10", "P"], eeprom.log
+    assert (await spi.read(sim.A_FSET))[0] & 2 == 0
+    holds = eeprom.start_holds_ps
+    dut._log.info("I2C START and repeated START holds (ps): %s", holds)
+    # NXP UM10204 Table 11, Standard-mode tHD;STA.
+    assert len(holds) == 2 and min(holds) >= 4_000_000, holds
+
+
+@cocotb.test()
+async def test_i2c_master_400khz(dut):
+    """Queue a write, NACK and random read using the generated Fast-mode image."""
+    clock_ns = 20.834
+    spi = await setup(dut, clock_ns=clock_ns)
+    bundle = load_python_file(FW.parent / "tools/micropython/protoemu_fw.py")
+    image = bundle.I2C_MASTER_400KHZ
+    if not need_words(len(image["words"])):
+        return
+    timing = load_python_file(FW.parent / "docs/baseline-protocols/i2c_controller.py")
+    sda, scl = UIO(0), UIO(1)
+    owner = image["core"]
+    dut.pull_up.value = 3
+    await spi.write(sim.A_POUT, [3])
+    await spi.write(sim.A_OD, [3])
+    await spi.apply(host.pin_owner_writes({sda: owner, scl: owner}, profile=PROFILE))
+    await write_board_image(spi, image)
+    eeprom = I2cEeprom(dut, sda, scl)
+    edges = []
+
+    async def capture():
+        previous = int(dut.uio_in.value) & 3
+        assert previous == 3
+        while True:
+            await ValueChange(dut.uio_in)
+            await ReadOnly()
+            value = int(dut.uio_in.value) & 3
+            if value != previous:
+                edges.append((int(get_sim_time(unit="ps")), value))
+                previous = value
+
+    watch = cocotb.start_soon(capture())
+    fifo = sim.core_reg(owner, sim.C_FIFO)
+    # Queue a STOP and the next START together to exercise the bus-free time
+    # at the controller's own command pace.
+    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 0xD3 << 24, 3, 2, 0xB0 << 24, 3], fixed=True)
+    await spi.apply(host.start_writes(1 << owner))
+    wait_clocks = 650 * ((image["clkdiv"] + 255) >> 8)
+    await ClockCycles(dut.clk, wait_clocks)
+    assert await spi.read(fifo, 4, fixed=True) == [0, 0, 0, 1]
+    await spi.write(fifo, [2, 0xA0 << 24, 0x10 << 24, 2, 0xA1 << 24, 1, 5, 3], fixed=True)
+    await ClockCycles(dut.clk, wait_clocks)
+    assert await spi.read(fifo, 5, fixed=True) == [0, 0, 0, 0xD3, 0x11]
+    assert (await spi.read(sim.A_FSET))[0] & 2 == 0
+    assert eeprom.log == ["S", "Aa0", "W10", "Wd3", "P", "S", "Nb0", "P",
+                          "S", "Aa0", "W10", "S", "Aa1", "Rd3", "R11", "P"], eeprom.log
+    watch.cancel()
+    eeprom.task.cancel()
+    intervals = timing.pin_timings(edges)
+    assert {name: len(samples) for name, samples in intervals.items()} == {
+        "period": 81, "tHIGH": 81, "tLOW": 85, "tSU;DAT": 81, "tHD;STA": 4,
+        "tSU;STA": 1, "tSU;STO": 3, "tBUF": 2,
+    }
+    minima = {name: min(samples) for name, samples in intervals.items()}
+    dut._log.info("400 kHz I2C minimum pin timings (ps): %s", minima)
+    limits = timing.MINIMUM_PS[400]
+    for name, limit in limits.items():
+        assert minima[name] >= limit, (name, minima[name], limit)
+    assert minima["period"] <= limits["period"] + round(clock_ns * 1000), minima
 
 
 @cocotb.test()
@@ -1305,43 +1411,80 @@ async def usb_autonomous(dut, speed):
 
 @cocotb.test()
 async def test_usb_autonomous_ep1_fs(dut):
-    """v0.3: firmware/usb_enum_ep1 at full speed: enumerate to Configured (with
-    the configuration's endpoint descriptor), then interrupt INs to endpoint 1
-    report ui[4:0] with alternating DATA0/DATA1, a lost host ACK repeats the
-    toggle, and endpoint 0 still answers. The host port stays idle."""
+    await check_usb_autonomous_ep1(dut, "full")
+
+
+@cocotb.test()
+async def test_usb_autonomous_ep1_ls(dut):
+    await check_usb_autonomous_ep1(dut, "low")
+
+
+async def check_usb_autonomous_ep1(dut, speed):
+    """Observe raw interrupt IN retries while core 1 changes the input byte."""
     from pe import usb, usbenum
     import sys
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "model"))
     import test_usb_enum_ep1 as ep1
     spi = await setup(dut, clock_ns=20.834)       # 48 MHz
     dut.pull_up.value = 0b10
-    prog = usbenum.assemble("full", (FW / "usb_enum_ep1.pasm").read_text())
-    await spi.apply(usbenum.load_writes(prog, "full"))
+    spi.set_low_inputs(0x05)
+    source = asm.assemble("""
+        .program report_source
+            ldi r0, 0xA5
+            mov pins, r0
+            wait 1 pin 20
+            ldi r0, 0x5A
+            mov pins, r0
+            halt
+    """)
+    await spi.apply(host.pin_owner_writes({p: 1 for p in range(24, 32)}, profile=PROFILE))
+    await spi.apply(host.load_program(1, source, profile=PROFILE, out_pins=(24, 8)))
+    await spi.apply(usbenum.load_writes(ep1.program(speed), speed, start=False))
+    await spi.apply(host.start_writes(0b11))
     await ClockCycles(dut.clk, 100)
-    h = rtl_control_host(dut, bit=usbenum.CLOCKS_PER_BIT["full"], keepalive=False)
-    await bridge(lambda: ep1.configure(h, 7))()
-    toggle, got = [0], []
-    for ui, lose in ((0x15, False), (0x0A, True), (0x1F, False), (0x03, False)):
-        dut.ui_in.value = (int(dut.ui_in.value) & 0xE0) | ui
-        await ClockCycles(dut.clk, 20)            # through the synchronizer
+    h = rtl_control_host(dut, bit=usbenum.CLOCKS_PER_BIT[speed], keepalive=False)
+    address = 7
 
-        def one(lose=lose):
-            if lose:
-                h.faults["lose_host_ack"] = 1     # the device misses our ACK: it repeats
-            got.append(h.data_in(7, toggle[0], endp=1))
-            toggle[0] ^= 1
-            if lose:                              # the repeat is ACKed and dropped, then the next
-                got.append(h.data_in(7, toggle[0], endp=1))
-                toggle[0] ^= 1
-        await bridge(one)()
-    assert got == [bytes([0x15, 0]), bytes([0x0A, 0]), bytes([0x0A, 0]), bytes([0x1F, 0]), bytes([0x03, 0])], got
-    assert await bridge(lambda: h.get_descriptor(7, 1, 18))() == ep1.DEV
+    async def watch_spi():
+        while True:
+            assert int(dut.ui_in.value) & 0x80, "SPI selected during USB traffic"
+            await ValueChange(dut.ui_in)
+
+    def poll():
+        h._send(usb.token(usb.PID_IN, address, 1))
+        return h._response()
+
+    watcher = cocotb.start_soon(watch_spi())
+    await bridge(lambda: ep1.configure(h, address))()
+    initial = await bridge(poll)()
+    assert initial == usb.data_packet(usb.PID_DATA0, b"\x05\xa5")
+    await bridge(h.gap)()
+    spi.set_low_inputs(0x16)
+    await ClockCycles(dut.clk, 20)
+    retry = await bridge(poll)()
+    assert retry == initial, (initial, retry)
+    await bridge(h.gap)()
+    assert await bridge(lambda: h.get_descriptor(address, 1, len(ep1.DEV)))() == ep1.DEV
+    spi.set_low_inputs(0x1B)
+    await ClockCycles(dut.clk, 20)
+    after_control = await bridge(poll)()
+    assert after_control == initial, (initial, after_control)
+
+    def acknowledge_and_poll():
+        h._steps(2)
+        h._send(usb.handshake(usb.PID_ACK))
+        h.gap()
+        return poll()
+
+    following = await bridge(acknowledge_and_poll)()
+    assert following == usb.data_packet(usb.PID_DATA1, b"\x1b\x5a")
+    watcher.cancel()
     assert all(2.0 <= t <= 6.5 for t in h.turnarounds), (min(h.turnarounds), max(h.turnarounds))
     st = usbenum.decode_state((await spi.read(sim.A_FSET))[0] & 0x3F,
                               (await spi.read(sim.core_reg(0, sim.C_R0 + 3)))[0])
     assert st == dict(address=7, configured=True, pending_address=False, stalled=False), st
-    dut._log.info(f"usb_enum_ep1 (full speed): {len(h.log)} transactions, turnaround "
-                  f"{min(h.turnarounds):.2f}-{max(h.turnarounds):.2f} bit times")
+    dut._log.info("EP1 %s speed: initial/retry/after EP0 %s, after ACK %s; turnaround %.3f–%.3f bit times",
+                  speed, initial.hex(), following.hex(), min(h.turnarounds), max(h.turnarounds))
 
 
 # ------------------------------------------------------------------ USB full speed (study)

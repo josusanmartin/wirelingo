@@ -120,9 +120,12 @@ def _assemble_block(name, lines, defs):
             m = re.match(r"^([A-Za-z_][A-Za-z_0-9]*):\s*(.*)$", line)
             if not m:
                 break
-            if m.group(1) in prog.labels:
-                raise AsmError(f"line {lineno}: duplicate label {m.group(1)}")
-            prog.labels[m.group(1)] = pc
+            label = m.group(1)
+            if label in prog.labels:
+                raise AsmError(f"line {lineno}: duplicate label {label}")
+            if label in defs:
+                raise AsmError(f"line {lineno}: label '{label}' conflicts with a constant")
+            prog.labels[label] = pc
             line = m.group(2)
         if not line:
             continue
@@ -130,7 +133,11 @@ def _assemble_block(name, lines, defs):
             parts = line.split()
             d, args = parts[0], parts[1:]
             if d == ".define":
-                defs[args[0]] = _eval(" ".join(args[1:]), defs, lineno)
+                value = _eval(" ".join(args[1:]), defs, lineno)
+                name = args[0]
+                if name in prog.labels:
+                    raise AsmError(f"line {lineno}: constant '{name}' conflicts with a label")
+                defs[name] = value
             elif d == ".origin":
                 prog.origin = _eval(" ".join(args), defs, lineno)
             elif d == ".side_set":
@@ -463,7 +470,10 @@ _ENCODERS = {
 def _encode(line, prog, defs, lineno):
     """(word, is_jump) for one source line; jumps are relocated later."""
     if line.startswith(".word") or line.startswith(".data"):
-        return _eval(line[5:], defs, lineno) & 0xFFFFFFFF, False
+        value = _eval(line[5:], defs, lineno)
+        if not -0x80000000 <= value <= 0xFFFFFFFF:
+            raise AsmError(f"line {lineno}: {line[:5]} value must fit in 32 bits")
+        return value & 0xFFFFFFFF, False
     line, side, delay = _split_suffix(line, lineno)
     ln = _Line(line, defs, lineno)
     sd = _side_delay(prog, side, delay, ln)

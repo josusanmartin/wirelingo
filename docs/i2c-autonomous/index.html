@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>I²C snapshot inspector · Wirelingo</title>
+  <link rel="stylesheet" href="inspector.css">
+  <script defer src="trace.js"></script>
+  <script defer src="inspector.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a href="../i2c-autonomous.md">Wirelingo · Snapshot firmware and test</a>
+      <h1>I²C snapshot inspector</h1>
+      <p>Follow a reply from a captured EEPROM register through instruction SRAM to the replacement target. The replacement runs at 400 kHz with SPI idle.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="flow" aria-label="Capture to replay">
+      <div><strong id="capture-count"></strong><span>FIFO words captured by core 0</span></div>
+      <div><strong id="observed-count"></strong><span>observed registers decoded by the host</span></div>
+      <div><strong id="table-count"></strong><span>SRAM table words served by core 1</span></div>
+    </div>
+    <div class="workspace">
+      <section class="panel transfer" aria-labelledby="replay">
+        <h2 id="replay">Recorded replay</h2>
+        <label for="simulation">Simulation</label>
+        <select id="simulation" disabled>
+          <option value="functional">Packaged functional netlist</option>
+          <option value="slow">Slow-corner SDF</option>
+        </select>
+        <label for="transfer">Transfer</label>
+        <select id="transfer" disabled></select>
+        <div class="reply">
+          <p id="transfer-summary" aria-live="polite"></p>
+          <div id="transfer-bytes" class="bytes" role="group" aria-label="Recorded transfer bytes"></div>
+          <p id="transfer-timing" class="muted"></p>
+        </div>
+        <dl id="timing" aria-label="Measured digital bus timing"></dl>
+      </section>
+      <section class="panel memory" aria-labelledby="register-map">
+        <div class="map-heading">
+          <div>
+            <h2 id="register-map">Register map</h2>
+            <p id="map-help" class="muted">Pick a byte or use the arrow keys. Blank cells return <code>FF</code>.</p>
+          </div>
+          <label for="register">Register
+            <select id="register" disabled></select>
+          </label>
+        </div>
+        <div class="word">
+          <div>
+            <h3 id="word-title">SRAM word</h3>
+            <p id="register-summary" class="muted" aria-live="polite"></p>
+          </div>
+          <div id="packed" class="bytes" role="group" aria-label="Bytes in this SRAM word"></div>
+        </div>
+        <div id="registers" role="group" aria-label="Snapshot registers" aria-describedby="map-help"></div>
+        <div class="legend" aria-label="Register map legend">
+          <span><i class="learned"></i> Captured byte</span>
+          <span><i class="in-transfer"></i> In this transfer</span>
+        </div>
+      </section>
+    </div>
+    <section class="panel bank" aria-labelledby="bank-heading">
+      <h2 id="bank-heading">Core 1 instruction bank</h2>
+      <div class="bank-bar" aria-hidden="true"><div id="code-area"></div><div id="table-area"></div><div id="free-area"></div></div>
+      <div class="legend">
+        <span><i class="instructions"></i> <span id="code-label"></span></span>
+        <span><i class="learned"></i> <span id="table-label"></span></span>
+        <span><i class="unused"></i> <span id="free-label"></span></span>
+      </div>
+    </section>
+    <details class="panel">
+      <summary>Original EEPROM capture</summary>
+      <p class="muted">These transfers were decoded from the FIFO words before the model was removed.</p>
+      <ul id="original" class="capture-list"></ul>
+    </details>
+    <noscript><p>Enable JavaScript to inspect the snapshot. The capture and replay records are available below.</p></noscript>
+    <footer>
+      <p>Digital simulation with modeled pull-ups and devices. The timing and replies are from the recorded transfers.</p>
+      <a href="capture.hex">Raw FIFO words</a>
+      <a href="functional.json">Functional record</a>
+      <a href="slow.json">Slow-corner record</a>
+      <a href="../i2c-autonomous.md#reproduce">Reproduce the run</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -90,7 +90,7 @@ protoemu 8 ticks per bit at 800 kHz.
 | SPI fastest correct loopback | 4 system clocks per SCK (synchroniser bypassed): 33 MHz at 133 MHz | g4: 8 per SCK (at 4 the synchroniser makes MISO a bit late), 6.25 MHz. v2 with `SYNC_BYPASS`: 4 per SCK, 12.5 MHz | g4: PIO; v2: equal per clock, PIO in absolute rate |
 | **I2C** program | 18 instr in PIO + START/STOP/RSTART injected by the CPU as instructions in the FIFO | 90 instr, all in the engine | PIO on size; protoemu on autonomy |
 | I2C register read (repeated START, 2 bytes): host accesses | 19 FIFO writes + 3 FIFO reads + 3 control-register writes | 8 FIFO writes + 5 FIFO reads | protoemu (count); bytes similar, see below |
-| I2C bus time, START to STOP | 478 µs; 89.7 µs per byte | 601 µs; 111 µs per byte (560 and 105 before the SDA read-back) | PIO |
+| I2C bus time, START to STOP | 478 µs; 89.7 µs per byte | 606 µs; 111 µs per byte (560 and 105 before the SDA read-back and longer START hold) | PIO |
 | I2C SCL low between bytes at 100 kHz | 4.69 µs (UM10204 minimum 4.7) | 5.00 µs | protoemu (marginal) |
 | **I2C SCL held low** | SM waits forever; `pio_i2c_write_blocking` doesn't return (100 ms simulated) | error reply after 2.5 ms per command; idle after 7.6 ms; works again when SCL is freed | protoemu |
 | I2C address NACK | SM halts on `irq wait`; CPU drains, forces a JMP, clears the IRQ, sends STOP; no further bytes clocked | per-byte ACK bit to host; keeps clocking bytes already queued | PIO (stops by itself) |
@@ -231,8 +231,8 @@ START. Both engines run against the same target model at 100 kHz.
 
 | | PIO: FIFO writes / reads / control writes | protoemu: FIFO writes / reads | PIO bus time | protoemu bus time |
 |---|---|---|---|---|
-| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 575 µs (519 before the SDA read-back) |
-| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 601 µs (560 before) |
+| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 577.5 µs |
+| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 606.26 µs |
 
 * **Host accesses.** protoemu needs about half as many host FIFO accesses and
   no control-register writes. pio_i2c toggles autopush and clears FDEBUG.
@@ -245,7 +245,8 @@ START. Both engines run against the same target model at 100 kHz.
   against protoemu's 89 ticks (111 µs; 84 and 105 before `fault-fixes` added
   the SDA read-back, which costs a WRITE 9 ticks and a READ 3). protoemu decodes a command word before
   each byte (`pull`, `mov`, `and`, compares), and that costs about 1.5 bit
-  times.
+  times. START and repeated START each hold SDA low for 5.0 µs before
+  the next SCL falling edge.
 * **SCL timing.** Measured inside the transfers: protoemu holds SCL 5.00 µs
   high and at least 5.00 µs low. pico-examples holds it 5.00 µs high, but low
   for only 15 SM clocks = 4.69 µs between bytes (`jmp pin [2]`, `out`, `out`,
