@@ -2,14 +2,21 @@
 ; Ticks per data bit: 4 + LOW_EXTRA low, 4 + HIGH_EXTRA high. The source's
 ; defaults are the Standard-mode preset: at CLKDIV 60 (48 MHz) a tick is 1.25 us,
 ; SCL is 5.0 us low and 6.25 us high, 88.9 kHz. The Fast-mode preset is
-; LOW_EXTRA 2, HIGH_EXTRA 0 at CLKDIV 13: 1.625 + 1.083 us, 369 kHz. Assemble a
-; preset with python -m pe.i2c_controller --rate 100|400 (docs/guide.md).
-; Every high phase is timed from the WAIT that sees SCL high, not from the
-; release: after a stretched clock or a slow rise, the master still holds SCL
-; high 3 + HIGH_EXTRA ticks after the tick on which it saw it high (tHIGH), and
-; waits as long before a repeated START (tSU;STA) and 1 tick more before a
-; STOP (tSU;STO). The high phase needs CLKDIV >= 3; below that the 2-clock
-; input synchronizer delays the SCL read-back WAIT by a tick.
+; LOW_EXTRA 1, HIGH_EXTRA 0 at CLKDIV 14: 1.458 + 1.167 us, 380.95 kHz. Assemble
+; a preset with python -m pe.i2c_controller --rate 100|400 (docs/guide.md).
+; Each high phase is timed from the controller's own SCL read-back: the tick on
+; which the WAIT sees SCL high, not the release. After that tick SCL stays high
+; 3 + HIGH_EXTRA ticks (tHIGH), SDA falls for a repeated START after
+; 4 + HIGH_EXTRA ticks (tSU;STA) and rises for a STOP after 3 + HIGH_EXTRA
+; ticks (tSU;STO) (python -m pe.timing: t_high_wait, t_su_sta, t_su_sto).
+; After a stretched clock released at any phase, on the cycle model and from
+; SCL's rise, the shortest tHIGH, tSU;STA and tSU;STO are 5.06, 6.31 and
+; 5.06 us (Standard-mode) and 0.938, 1.229 and 0.938 us (Fast-mode). Each is
+; above its UM10204 minimum by more than the mode's largest allowed rise time
+; (1 us, 0.3 us). The closest are tHIGH and tSU;STO: 1.063 us over against
+; 1 us, and 0.338 us over against 0.3 us (test/model/test_i2c_presets.py).
+; The high phase needs CLKDIV >= 3; below that the 2-clock input synchronizer
+; delays the SCL read-back WAIT by a tick.
 ; Command words (TX FIFO):
 ;   [31:24] data byte (MSB first), [1:0] cmd: 0=WRITE 1=READ 2=START 3=STOP
 ;   [2] for READ: ack bit to send (0 = ACK, 1 = NACK)
@@ -32,19 +39,19 @@
 ; `pin SCL` to the next, inside a command (avoid=top: SCL low between commands
 ; lasts as long as the host makes it). Clock stretching lengthens the high phase,
 ; up to the TMO-tick timeout; with no stretching (stall=scl_wait:0, which needs
-; CLKDIV >= 3) it is 5 ticks inside a byte and 9 around a START. The *_wait
+; CLKDIV >= 3) it is 5 ticks inside a byte and 10 around a START. The *_wait
 ; deadlines start at the tick the WAIT sees SCL high, so they hold whatever the
 ; release-to-high time is. START hold is 4 ticks.
 ; @assume clkdiv=60                               ; Standard-mode at 48 MHz: 1 tick = 1.25 us
-; @deadline scl_high from=scl_hi to=scl_lo avoid=top min=5 max=2009 unit=tick reach=conditional "high, stretching up to the timeout"
-; @deadline scl_high_ns from=scl_hi to=scl_lo avoid=top stall=scl_wait:0 min=5 max=9 unit=tick reach=conditional "high, no stretching"
+; @deadline scl_high from=scl_hi to=scl_lo avoid=top min=5 max=2010 unit=tick reach=conditional "high, stretching up to the timeout"
+; @deadline scl_high_ns from=scl_hi to=scl_lo avoid=top stall=scl_wait:0 min=5 max=10 unit=tick reach=conditional "high, no stretching"
 ; @deadline scl_low from=scl_lo to=scl_hi avoid=top min=4 max=8 unit=tick reach=conditional "low phase inside a command"
 ; @deadline t_high from=scl_hi to=scl_lo avoid=top min=192 reach=conditional "100 kHz: tHIGH >= 4.0 us (192 clk)"
-; @deadline t_high_wait from=scl_wait to=scl_lo avoid=top min=192 reach=conditional "100 kHz: tHIGH >= 4.0 us after SCL is seen high"
+; @deadline t_high_wait from=scl_wait to=scl_lo avoid=top min=240 reach=conditional "100 kHz: tHIGH >= 4.0 us + 1 us rise after the SCL read-back"
 ; @deadline t_low from=scl_lo to=scl_hi avoid=top min=226 reach=conditional "100 kHz: tLOW >= 4.7 us (226 clk)"
-; @deadline t_su_sta from=start_wait to=start_hold avoid=top min=226 reach=conditional "100 kHz: repeated START setup >= 4.7 us after SCL is seen high"
+; @deadline t_su_sta from=start_wait to=start_hold avoid=top min=274 reach=conditional "100 kHz: repeated START setup >= 4.7 us + 1 us rise after the SCL read-back"
 ; @deadline t_su_sta_ns from=start_scl to=start_hold avoid=top stall=start_wait:0 min=274 reach=conditional "100 kHz: repeated START setup >= 4.7 us + 1 us rise"
-; @deadline t_su_sto from=stop_wait to=stop_rise avoid=top min=192 reach=conditional "100 kHz: STOP setup >= 4.0 us after SCL is seen high"
+; @deadline t_su_sto from=stop_wait to=stop_rise avoid=top min=240 reach=conditional "100 kHz: STOP setup >= 4.0 us + 1 us rise after the SCL read-back"
 ; @deadline t_hd_sta from=start_hold to=scl_lo min=192 "100 kHz: START hold >= 4.0 us (192 clk)"
 .program i2c_master
 .shift_out left
@@ -76,7 +83,7 @@ do_start:
     ldi r3, TMO
     pin SCL, hi                   ; @point scl_hi @point start_scl
     wait 1 pin SCL timeout r3     ; @point scl_wait @point start_wait
-    jmp t, stretch_timeout   [HIGH_EXTRA]
+    jmp t, stretch_timeout   [HIGH_EXTRA + 1]
     jmp !pin SDA, start_fault     ; SDA low with SCL high: no START
     pin SDA, lo              [3]  ; START: SDA falls while SCL high  @point start_hold
     pin SCL, lo              [1]  ; @point scl_lo

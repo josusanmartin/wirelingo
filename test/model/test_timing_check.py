@@ -186,8 +186,8 @@ def test_i2c_master_no_stretch_assumption_needs_clkdiv_3():
     ms = timing.measure(chk, r.deadline, i2c_run(2, 0, stretch_p=0))
     broken = [m for m in ms if m.violations]
     assert broken and all("stall 1 > assumed 0" in m.violations[0] for m in broken)
-    # Five ticks inside a byte and nine around START, plus the late SCL read-back.
-    assert {m.ticks for m in broken} == {6, 10}
+    # Five ticks inside a byte and ten around START, plus the late SCL read-back.
+    assert {m.ticks for m in broken} == {6, 11}
     assert all(m.violations or r.contains(m.ticks, m.clocks) for m in ms)
 
 

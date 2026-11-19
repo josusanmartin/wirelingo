@@ -102,8 +102,8 @@ of a frame). The table is pinned to the sweep by `test_doc_table_is_the_sweep`.
 | uart_rx | flip | 16 | 16 | - |
 | uart_rx | stretch | 16 | 6 | - |
 | uart_rx | jitter | 16 | 0 | - |
-| i2c_master | glitch | 16 | 12 | - |
-| i2c_master | stuck | 16 | 15 | 5: second-frame, 15: second-frame |
+| i2c_master | glitch | 16 | 13 | - |
+| i2c_master | stuck | 16 | 14 | 5: second-frame, 15: second-frame |
 | i2c_master | truncate | 16 | 16 | 3: second-frame, 15: second-frame |
 | i2c_master | flip | 16 | 14 | - |
 | i2c_master | stretch | 16 | 8 | - |
@@ -141,9 +141,9 @@ also moved glitch and flip's Changed); `can_rx` glitch (a dropped idle glitch
 changes nothing).
 
 **The `i2c_master` rows since the Standard-mode timing (2026-11-19).** Every
-SCL high phase is now a tick longer, so a data bit takes 9 ticks and the
-sweep's bit time is 36 clocks (it was 32). Faults fixed in clocks land on
-other bits again. At the release (`2c97c15`, `EXPECT` in its
+SCL high phase is now a tick longer, and a START's two ticks longer, so a
+data bit takes 9 ticks and the sweep's bit time is 36 clocks (it was 32).
+Faults fixed in clocks land on other bits again. At the release (`2c97c15`, `EXPECT` in its
 `test/model/test_faults.py`) the rows were glitch 15, stuck 13 (seed 13
 `second-frame`), truncate 16, flip 13, stretch 8 and jitter 6. The four
 `second-frame` cases now are one kind. SCL is held high during a transfer,
@@ -193,10 +193,10 @@ left the SCL waveform inside a command as it was. A WRITE command took
 88 ticks instead of 79 (4 more before its first bit, 5 after its ACK), and a
 READ 3 more (after its ACK), so back-to-back written bytes ran 11 % slower.
 The Standard-mode timing of 2026-11-19 added a tick to every high phase:
-9 to a WRITE or a READ, 3 to a START (two of them for its longer hold) and
-2 to a STOP. Below the documented minimum of CLKDIV 3, the synchroniser adds
-a tick to each high phase: 6 ticks inside a byte and 10 around a START at
-CLKDIV 2 (`test_i2c_master_no_stretch_assumption_needs_clkdiv_3`). RTL:
+9 to a WRITE or a READ, 4 to a START (two after its SCL WAIT, two for its
+longer hold) and 2 to a STOP. Below the documented minimum of CLKDIV 3, the
+synchroniser adds a tick to each high phase: 6 ticks inside a byte and 11
+around a START at CLKDIV 2 (`test_i2c_master_no_stretch_assumption_needs_clkdiv_3`). RTL:
 `test_i2c_master_bus_fault`. The master still drives all 8 bits of a byte
 before comparing, so it does not stop early on a lost arbitration; it is not
 a multi-master.

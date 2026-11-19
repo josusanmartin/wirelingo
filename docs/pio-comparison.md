@@ -92,7 +92,7 @@ each high phase is timed from the WAIT that sees SCL high,
 | SPI fastest correct loopback | 4 system clocks per SCK (synchroniser bypassed): 33 MHz at 133 MHz | g4: 8 per SCK (at 4 the synchroniser makes MISO a bit late), 6.25 MHz. v2 with `SYNC_BYPASS`: 4 per SCK, 12.5 MHz | g4: PIO; v2: equal per clock, PIO in absolute rate |
 | **I2C** program | 18 instr in PIO + START/STOP/RSTART injected by the CPU as instructions in the FIFO | 90 instr, all in the engine | PIO on size; protoemu on autonomy |
 | I2C register read (repeated START, 2 bytes): host accesses | 19 FIFO writes + 3 FIFO reads + 3 control-register writes | 8 FIFO writes + 5 FIFO reads | protoemu (count); bytes similar, see below |
-| I2C bus time, START to STOP | 478 µs at 100 kHz; 89.7 µs per byte | 666 µs at 88.9 kHz; 122.5 µs per byte (601 and 111 at the release, at 100 kHz) | PIO |
+| I2C bus time, START to STOP | 478 µs at 100 kHz; 89.7 µs per byte | 668 µs at 88.9 kHz; 122.5 µs per byte (601 and 111 at the release, at 100 kHz) | PIO |
 | I2C SCL low between bytes | 4.69 µs (UM10204 minimum 4.7) | 5.00 µs | protoemu (marginal) |
 | **I2C SCL held low** | SM waits forever; `pio_i2c_write_blocking` doesn't return (100 ms simulated) | error reply after 2.5 ms per command; idle after 7.6 ms; works again when SCL is freed | protoemu |
 | I2C address NACK | SM halts on `irq wait`; CPU drains, forces a JMP, clears the IRQ, sends STOP; no further bytes clocked | per-byte ACK bit to host; keeps clocking bytes already queued | PIO (stops by itself) |
@@ -234,8 +234,8 @@ protoemu at 88.9 kHz.
 
 | | PIO: FIFO writes / reads / control writes | protoemu: FIFO writes / reads | PIO bus time | protoemu bus time |
 |---|---|---|---|---|
-| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 636.24 µs |
-| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 666.24 µs |
+| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 636.26 µs |
+| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 667.5 µs |
 
 * **Host accesses.** protoemu needs about half as many host FIFO accesses and
   no control-register writes. pio_i2c toggles autopush and clears FDEBUG.

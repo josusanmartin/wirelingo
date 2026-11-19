@@ -108,8 +108,8 @@ rest on an agent's word:
 * **Formal proofs** of the FIFOs, the host port against a pin-level
   reference, core invariants and line-unit bounds; **mutation testing**
   (34 of 34 mutants killed in the run recorded 2026-10-05, the v2 code at
-  2 cores; `test/mutants.py` now defines 367, run by CI's `mutants` job,
-  which on GitHub killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6`
+  2 cores; `test/mutants.py` now defines 371, run by CI's `mutants` job,
+  which on GitHub killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6`, before the four I2C timing mutants were added
   ([records](../evidence/8x4-release-20261116/README.md)); 25 of them are
   judged by 3-core tests: the 22 3-core lockstep entries and the 3 top-level
   entries).

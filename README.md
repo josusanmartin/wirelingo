@@ -85,9 +85,10 @@ the typical and fast corners only. Full table:
 [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven);
 each program's limits: [docs/verification.md](docs/verification.md#what-runs-on-it).
 
-**Controller firmware.** The I2C master's presets meet UM10204's Standard-
-and Fast-mode minima at 48 MHz with margin, also after a stretched clock, at
-88.9 and 369 kHz (model and RTL simulation;
+**Controller firmware.** The I2C master's presets, at 88.9 and 380.95 kHz,
+meet UM10204's Standard- and Fast-mode minima at 48 MHz. After a stretched
+clock they still beat each minimum by more than the rise time the mode
+allows (model and RTL simulation;
 [presets](docs/guide.md#i2c-controller-presets-at-48-mhz)). The release's
 100 kHz image fell short of Standard-mode; the fix is firmware only
 ([docs/release.md](docs/release.md#firmware-changes-after-the-release)).
@@ -110,10 +111,10 @@ it would be a new chip ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
 RTL run random programs side by side, compared every cycle. Formal proofs
 cover the FIFOs, host port, core invariants and line unit, and the release
 netlist is proven equivalent to the RTL. To check the tests,
-`test/mutants.py` now defines 367 mutants (25 of them judged by 3-core tests:
+`test/mutants.py` now defines 371 mutants (25 of them judged by 3-core tests:
 the 22 3-core lockstep entries and the 3 top-level entries; the others by
-model, flow or 2-core RTL tests); CI killed all 367 at the shipping commit
-([docs/verification.md](docs/verification.md)).
+model, flow or 2-core RTL tests); CI killed all 367 it defined at the shipping
+commit ([docs/verification.md](docs/verification.md)).
 
 ## Release status
 

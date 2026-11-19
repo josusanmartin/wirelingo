@@ -80,36 +80,41 @@ with its project-clock divider, run
 | Preset | SCL rate | Data bit, low + high | Clock divider | Timeout after an SCL release |
 |---|---|---|---|---|
 | `I2C_MASTER`, Standard-mode | 88.9 kHz | 4 + 5 ticks | 60 | 2.5 ms |
-| `I2C_MASTER_400KHZ`, Fast-mode | 369 kHz | 6 + 4 ticks | 13 | 0.54 ms |
+| `I2C_MASTER_400KHZ`, Fast-mode | 380.95 kHz | 5 + 4 ticks | 14 | 0.58 ms |
 
-Both dividers are whole numbers, so each SCL period is a fixed number of
-project clocks: 540 and 130, which is 11.25 µs and 2.708 µs at exactly
-48 MHz. Each high phase is timed from the WAIT that sees SCL high. A target
-that stretches the clock, or a slow rise, therefore cannot shorten it.
+`--rate 100` and `--rate 400` name the mode, not the rate. Both dividers are
+whole numbers, so each SCL period is a fixed number of project clocks: 540
+and 126, which is 11.25 µs and 2.625 µs at exactly 48 MHz. Each high phase is
+measured from the controller's own SCL read-back: it starts on the tick on
+which the WAIT sees SCL high, not at the release.
 
 The table gives the shortest times at exactly 48 MHz on the cycle model
 ([test_i2c_presets.py](../test/model/test_i2c_presets.py)). "Stretched" is
-the shortest over every release phase of a stretched clock, measured from
-SCL's actual rise. The top-level tests `test_i2c_master_100khz` and
-`test_i2c_master_400khz` check the same images in RTL simulation, with and
-without a stretching target.
+the shortest over every release phase of a stretched clock, for every kind of
+SCL release (write and read data and ACK clocks, repeated STARTs, STOPs),
+measured from SCL's rise in the model, where edges are ideal. The top-level
+tests `test_i2c_master_100khz` and `test_i2c_master_400khz` check the same
+images in RTL simulation, with and without a stretching target.
 
 | UM10204 minimum | Standard-mode | `I2C_MASTER` | Fast-mode | `I2C_MASTER_400KHZ` |
 |---|---:|---:|---:|---:|
-| SCL period | 10 µs | 11.25 µs | 2.5 µs | 2.708 µs |
-| tLOW | 4.7 µs | 5.0 µs | 1.3 µs | 1.625 µs |
-| tHIGH | 4.0 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
-| tHD;STA | 4.0 µs | 5.0 µs | 0.6 µs | 1.083 µs |
-| tSU;STA | 4.7 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
-| tSU;STO | 4.0 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
-| tBUF | 4.7 µs | 23.75 µs | 1.3 µs | 4.875 µs |
-| tSU;DAT | 0.25 µs | 2.5 µs | 0.1 µs | 0.542 µs |
+| SCL period | 10 µs | 11.25 µs | 2.5 µs | 2.625 µs |
+| tLOW | 4.7 µs | 5.0 µs | 1.3 µs | 1.458 µs |
+| tHIGH | 4.0 µs | 6.25 µs, stretched 5.063 µs | 0.6 µs | 1.167 µs, stretched 0.938 µs |
+| tHD;STA | 4.0 µs | 5.0 µs | 0.6 µs | 1.167 µs |
+| tSU;STA | 4.7 µs | 7.5 µs, stretched 6.313 µs | 0.6 µs | 1.458 µs, stretched 1.229 µs |
+| tSU;STO | 4.0 µs | 6.25 µs, stretched 5.063 µs | 0.6 µs | 1.167 µs, stretched 0.938 µs |
+| tBUF | 4.7 µs | 25.0 µs | 1.3 µs | 5.542 µs |
+| tSU;DAT | 0.25 µs | 2.5 µs | 0.1 µs | 0.583 µs |
 
-With ideal edges the repeated-START setup exceeds its minimum by more than
-the largest rise time UM10204 allows: 1000 ns in Standard-mode, 300 ns in
-Fast-mode. These are digital simulations. Rise and fall times on a board
-depend on the pull-ups and the load.
-[NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
+UM10204 measures these times from the 0.7·VDD point of a rising SCL, and on a
+board SCL rises in up to 1000 ns (Standard-mode) or 300 ns (Fast-mode). After
+a stretched clock every stretched interval above still exceeds its minimum by
+more than that: the closest are tHIGH and tSU;STO, 1.063 µs over against
+1 µs and 0.338 µs over against 0.3 µs. With ideal edges the repeated-START
+setup exceeds its minimum by 2.8 µs and 0.858 µs. These are digital
+simulations. Rise and fall times on a board depend on the pull-ups and the
+load. [NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
 
 **The release's image was short of Standard-mode.** The `I2C_MASTER` image
 shipped with the release (`2c97c15`) held START for 2.5 µs, below the
@@ -129,7 +134,7 @@ archived pin traces and an RTL reproduction command.
 | Claim | Evidence | Reproduce |
 |---|---|---|
 | The three-core RTL matches the cycle model in lockstep | Registers, WAIT trackers and FIFOs are compared every cycle during constrained-random programs, pin stimulus and host traffic. The test requires its coverage goals to be met. | [Reproduce three-core lockstep](#reproduce-three-core-lockstep) |
-| The tests catch bugs | 367 mutation definitions in model, RTL, firmware, assembler, host driver and flow; the runner requires a passing baseline and an executed target-test failure; GitHub's `mutants` job killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6` ([records](../evidence/8x4-release-20261116/README.md)) | `python3 test/mutants.py` (use its recorded results for killed counts) |
+| The tests catch bugs | 371 mutation definitions in model, RTL, firmware, assembler, host driver and flow; the runner requires a passing baseline and an executed target-test failure; GitHub's `mutants` job killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6`, before the four I2C timing mutants were added ([records](../evidence/8x4-release-20261116/README.md)) | `python3 test/mutants.py` (use its recorded results for killed counts) |
 | FIFOs (incl. join) are correct for all input sequences | k-induction against reference queues, depths 4 and 8 | `make -C formal fifos` |
 | The host port is fast and safe | 193 Mbit/s simulated quad payload at SCK = clk = 50 MHz; phase/duty sweeps and reset aborts; formal bus safety | `cd test && make COCOTB_TEST_FILTER=test_host_port_fast`; `make -C formal hostport` |
 | Protocols work through the real host port | RTL UART, SPI, I2C, concurrent USB service, full Ethernet RX frames and overflow recovery | `cd test && make` |

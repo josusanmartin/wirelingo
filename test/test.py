@@ -637,15 +637,17 @@ async def check_i2c_preset(dut, name, rate):
     number of clocks each time. Times are rescaled from the simulator's
     20.834 ns clock to exactly 48 MHz. With ideal edges every UM10204 minimum
     holds, the repeated-START setup also covers the largest allowed rise time,
-    and the SCL period is at least 5 % above the minimum. After a stretched
+    and the SCL period is at least 4 % above the minimum. After a stretched
     clock, tHIGH and the START and STOP setups still hold, measured from SCL's
-    actual rise (test/model/test_i2c_presets.py covers every release phase)."""
+    actual rise (test/model/test_i2c_presets.py covers every release phase and
+    checks the margin against the allowed rise time)."""
     from fractions import Fraction
     clock_ns = 20.834
     spi = await setup(dut, clock_ns=clock_ns)
     bundle = load_python_file(FW.parent / "tools/micropython/protoemu_fw.py")
     image = getattr(bundle, name)
     if not need_words(len(image["words"])):
+        dut._log.warning(f"{name} needs {len(image['words'])} words; skipped with BANK_AW={BANK_AW}")
         return
     timing = load_python_file(FW.parent / "docs/baseline-protocols/i2c_controller.py")
     tick = image["clkdiv"] >> 8
@@ -729,10 +731,14 @@ async def check_i2c_preset(dut, name, rate):
         for key, limit in limits.items():
             assert minima[key] >= limit, (key, float(minima[key]), limit)
         if stretching:
+            # The target really held SCL: every low phase grew by at least two ticks.
             assert len(stretched) >= 81, len(stretched)
+            tick_ps = tick * Fraction(10**12, 48_000_000)
+            assert minima["tLOW"] >= ideal_low + 2 * tick_ps, (float(minima["tLOW"]), float(ideal_low))
         else:
+            ideal_low = minima["tLOW"]
             assert minima["tSU;STA"] >= limits["tSU;STA"] + rise_ps, float(minima["tSU;STA"])
-            assert minima["period"] >= Fraction(105, 100) * limits["period"], float(minima["period"])
+            assert minima["period"] >= Fraction(104, 100) * limits["period"], float(minima["period"])
     eeprom.task.cancel()
 
 

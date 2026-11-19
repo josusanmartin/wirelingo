@@ -90,6 +90,33 @@ MUTANTS = {
                                     "    wait 1 pin SCL timeout r3     ; clock stretching",
                                     "    wait 1 pin SCL                ; clock stretching",
                                     pytest("test/model/test_i2c_timeout.py")),
+    # The I2C presets' timing (docs/guide.md#i2c-controller-presets-at-48-mhz):
+    # a READ's high phases timed from the release instead of the read-back, a
+    # repeated START a tick short, and a STOP clock's SDA setup a tick short.
+    "fw-i2c-rbit-high-from-release": ("firmware/i2c_master.pasm",
+                                      "    pin SCL, hi                   ; high: pin, wait, jmp, in  @point scl_hi\n"
+                                      "    wait 1 pin SCL timeout r3     ; @point scl_wait\n"
+                                      "    jmp t, stretch_timeout   [HIGH_EXTRA]\n"
+                                      "    in pins, 1                    ; sample at the end of the high phase",
+                                      "    pin SCL, hi [HIGH_EXTRA]\n    wait 1 pin SCL timeout r3\n"
+                                      "    jmp t, stretch_timeout\n    in pins, 1",
+                                      pytest("test/model/test_i2c_presets.py -k stretched")),
+    "fw-i2c-ack-clock-high-from-release": ("firmware/i2c_master.pasm",
+                                           "ack_clk:\n    ldi r3, TMO\n"
+                                           "    pin SCL, hi                   ; @point scl_hi\n"
+                                           "    wait 1 pin SCL timeout r3     ; @point scl_wait\n"
+                                           "    jmp t, stretch_timeout   [HIGH_EXTRA]\n",
+                                           "ack_clk:\n    ldi r3, TMO\n    pin SCL, hi [HIGH_EXTRA]\n"
+                                           "    wait 1 pin SCL timeout r3\n    jmp t, stretch_timeout\n",
+                                           pytest("test/model/test_i2c_presets.py -k stretched")),
+    "fw-i2c-repeated-start-setup-short": ("firmware/i2c_master.pasm",
+                                          "    jmp t, stretch_timeout   [HIGH_EXTRA + 1]\n"
+                                          "    jmp !pin SDA, start_fault",
+                                          "    jmp t, stretch_timeout   [HIGH_EXTRA]\n    jmp !pin SDA, start_fault",
+                                          pytest("test/model/test_i2c_presets.py -k ideal_edges")),
+    "fw-i2c-stop-sda-setup-short": ("firmware/i2c_master.pasm",
+                                    "do_stop:\n    pin SDA, lo              [1]", "do_stop:\n    pin SDA, lo",
+                                    pytest("test/model/test_i2c_presets.py -k ideal_edges")),
     "fw-can-no-stuff-check": ("firmware/can_rx.pasm", "    jmp z, stuff_error                ; S+5   six identical bits",
                               "    nop                               ; S+5", pytest("test/model/test_can.py -k stuff")),
     "fw-eth10-short-tp-idl": ("firmware/eth10_tx.pasm", "    nop                       side 1 [9]",

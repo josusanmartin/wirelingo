@@ -235,21 +235,20 @@ CLKDIV 1 and 3.5). No assumptions needed.
 1 tick = 1.25 µs; the soundness runs use CLKDIV 4 with a peer that stretches
 SCL at random). The phases are the master's drive, from each `pin SCL` to the
 next inside a command. The `_wait` rows start at the tick the SCL WAIT
-completes, that is, when the master has seen SCL high. They hold however long
-the release took, so they bound tHIGH and the setup times after a stretched
-clock or a slow rise.
+completes: the controller's own read-back of SCL high. Their requirement is
+the minimum plus Standard-mode's largest allowed rise time, 1 µs.
 
 | Deadline | Bound (ticks) | Requirement | Measured (ticks) |
 |---|---|---|---|
-| SCL high, stretching allowed | 5–2009 (bounded by the WAIT timeout, TMO = 2000) | — | 5–14 |
-| SCL high, no stretching (`stall=scl_wait:0`) | 5–9 | — | 5–9 |
+| SCL high, stretching allowed | 5–2010 (bounded by the WAIT timeout, TMO = 2000) | — | 5–14 |
+| SCL high, no stretching (`stall=scl_wait:0`) | 5–10 | — | 5–10 |
 | SCL low inside a command | 4–8 | — | 4–8 |
 | tHIGH at 100 kHz (`t_high`) | ≥ 300 clk | ≥ 192 (4.0 µs) | |
-| tHIGH from the WAIT (`t_high_wait`) | 4–8: ≥ 240 clk | ≥ 192 (4.0 µs) | 4–8 |
+| tHIGH from the read-back (`t_high_wait`) | 4–9: ≥ 240 clk | ≥ 240 (4.0 µs + 1 µs) | 4–9 |
 | tLOW at 100 kHz | ≥ 240 clk | ≥ 226 (4.7 µs) | |
-| Repeated-START setup from the WAIT (`t_su_sta`) | 4: 240 clk | ≥ 226 (4.7 µs) | 4 |
-| Repeated-START setup, no stretching (`t_su_sta_ns`) | 5: 300 clk | ≥ 274 (4.7 µs + 1 µs rise) | 5 |
-| STOP setup from the WAIT (`t_su_sto`) | 4: 240 clk | ≥ 192 (4.0 µs) | 4 |
+| Repeated-START setup from the read-back (`t_su_sta`) | 5: 300 clk | ≥ 274 (4.7 µs + 1 µs) | 5 |
+| Repeated-START setup, no stretching (`t_su_sta_ns`) | 6: 360 clk | ≥ 274 (4.7 µs + 1 µs) | 6 |
+| STOP setup from the read-back (`t_su_sto`) | 4: 240 clk | ≥ 240 (4.0 µs + 1 µs) | 4 |
 | START and repeated START hold | 4: 240 clk | ≥ 192 (4.0 µs) | 4 |
 
 The measured ranges are one soundness run's (seed 0). The pin-level minima

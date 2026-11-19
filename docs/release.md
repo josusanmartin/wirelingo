@@ -102,7 +102,7 @@ shipped with the release have changed since:
   SCL period was exactly the 10 µs minimum. After a stretched clock its
   tHIGH fell to 3.81 µs (minimum 4.0), its repeated-START setup to
   3.81 µs (4.7) and its STOP setup to 2.56 µs (4.0). The current presets meet
-  every minimum with margin, at 88.9 and 369 kHz
+  every minimum with margin, at 88.9 and 380.95 kHz
   ([guide.md](guide.md#i2c-controller-presets-at-48-mhz)). The fix is in
   firmware alone and needs no chip change. Evidence: model measurement, and
   RTL simulation of the current images. The release run's gate-level suite

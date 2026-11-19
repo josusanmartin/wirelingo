@@ -11,7 +11,7 @@ Default pin map (logical pins, docs/isa.md §2):
     UART capture (UART_CAPTURE, UART_PACKED): RX = uio6 (P6), 115200 8N1
     I2C:   SDA = uio0, SCL = uio1 (open drain: set OD_MASK and PIN_OUT first).
            I2C_MASTER is the Standard-mode preset (88.9 kHz at 48 MHz) and
-           I2C_MASTER_400KHZ the Fast-mode one (369 kHz); see pe.i2c_controller.
+           I2C_MASTER_400KHZ the Fast-mode one (380.95 kHz); see pe.i2c_controller.
     WS2812: DOUT = uo1 (P9)
     10BASE-T TX: TD+ = uo0, TD- = uo1 (40 MHz project clock; pe.eth10_send())
     10BASE-T RX: comparator output = ui0 (P16), 50 MHz, line period 5

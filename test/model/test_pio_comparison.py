@@ -452,8 +452,8 @@ def test_i2c_clean_transactions_match():
     # bus time from START to STOP: protoemu (88.9 kHz) is slower per byte than PIO (100 kHz).
     # protoemu at the release (2c97c15): 111.24 us per byte, 601.26 us for the read
     assert r["pe_byte_us"] == pytest.approx(122.5, abs=0.01) and r["pio_byte_us"] == pytest.approx(89.6875)
-    assert r["read"]["pe_bus_us"] == pytest.approx(666.24, abs=0.01)
-    assert r["write"]["pe_bus_us"] == pytest.approx(636.24, abs=0.01)
+    assert r["read"]["pe_bus_us"] == pytest.approx(667.5, abs=0.01)
+    assert r["write"]["pe_bus_us"] == pytest.approx(636.26, abs=0.01)
     assert r["read"]["pio_bus_us"] == pytest.approx(478.125)
     # host traffic for the register read: protoemu 8 commands / 5 replies (3 ACK + 2 data);
     # pico-examples 19 halfword FIFO writes (START 4, RSTART 6, STOP 4, 5 bytes) and 3 reads
