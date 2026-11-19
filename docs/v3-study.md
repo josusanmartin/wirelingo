@@ -341,9 +341,12 @@ PATH=$HOME/tools/oss-cad-suite/bin:$PATH syn/v3-study/synth.sh V3_CMPW V3_CMPW_S
 The study checked `usb_enum_ep1`'s turnaround with the stock checker
 (`python -m pe.timing` with `firmware/usb_enum_ep1.timing`). Today's firmware
 keeps an unacknowledged report and chooses each SETUP continuation by CALL
-and RET. The stock checker takes flags as the outside world, so its CALL/RET
-check fails on it. The current check tracks the flags exactly, on the
-assumption that core 0 alone writes them (the firmware's header):
+and RET. When a request is rejected or a bus reset comes, that CALL's return
+is abandoned at `idle`. The stock checker's CALL/RET scan follows the
+abandoned path across `idle` to the next SETUP and counts its fresh CALL as a
+nested one, so it fails on this firmware. The current check starts a fresh
+link at `idle` and tracks the flags exactly, on the assumption that core 0
+alone writes them (the firmware's header):
 
 ```sh
 PYTHONPATH=tools python -m pytest -q test/model/test_usb_enum_ep1.py -k deadlines

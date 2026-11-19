@@ -44,13 +44,15 @@
 ; r0 is scratch. Our own packets come back through the receiver and are
 ; dropped (`echo`).
 ;
-; Assumption: core 0 is the sole writer of the flags F0-F7 while this runs (no
-; other core and no host write to FSET or FCLR; reading them is fine). The
-; timing and SETUP-continuation check in test/model/usb_ep1_timing.py uses it
-; (test_usb_enum_ep1.py -k deadlines). The stock checker (python -m pe.timing)
-; treats flags as the outside world, so it reports the `ret` after `handshake`
-; as reachable with a stale LR: a path on which F_SETUP is clear at
-; `got_data0` and set at `handshake`, which only another writer can make.
+; Timing check: test/model/usb_ep1_timing.py (test_usb_enum_ep1.py -k
+; deadlines). A SETUP continuation is a CALL whose return is abandoned at
+; `idle` when the request is rejected or a bus reset comes. The stock checker's
+; CALL/RET scan (python -m pe.timing) follows that abandoned path across `idle`
+; to the next SETUP and counts its fresh CALL as a nested one that overwrote
+; LR, so it fails here. The test-local check starts a fresh link at `idle` and
+; follows each live continuation with the flags tracked exactly, which assumes
+; core 0 is the sole writer of F0-F7 while this runs (no other core and no
+; host write FSET or FCLR; reading them is fine).
 .program usb_enum_ep1
 .origin 0                          ; descriptors live in core 0's bank
 .shift_in right
