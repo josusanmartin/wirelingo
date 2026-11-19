@@ -39,7 +39,7 @@ def main():
         count = fetch(args.out)
     except (OSError, ValueError) as error:
         parser.exit(1, f"PDK model download failed: {error}\n")
-    print(f"Fetched and verified {count} IHP Verilog models in {args.out}")
+    print(f"Fetched {count} IHP Verilog models, each matching its SHA-256, in {args.out}")
 
 
 if __name__ == "__main__":

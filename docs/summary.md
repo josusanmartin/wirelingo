@@ -42,7 +42,8 @@ program, not a new chip. v0.3 adds three: `eth10_tx_fcs` and `eth10_rx_fcs`
 append and check the 10BASE-T FCS in the engine (model, RTL simulation and
 the 3-core netlist, functional; `eth10_rx_fcs` needs 50 MHz), and
 `usb_enum_ep1` is the autonomous USB device with an interrupt IN endpoint
-(model, RTL at full speed, the 3-core netlist, functional). The protocol table
+(model and RTL simulation at both speeds; at gate level only its earlier
+version, at full speed, functional). The protocol table
 in [status.md](status.md#what-runs-on-it-and-how-far-each-is-proven) gives each
 program's clock and where timing closes at it.
 
@@ -174,8 +175,10 @@ the 3-core v0.3 RTL on 2026-11-10, made before the CRC retime. Seven programs
 have changed since software `5457d8e`, the software of fo6's gate-level
 receipts (`uart_rx`, `i2c_master`, `can_rx`, `usb_enum`, `usb_fs_dev`,
 `usb_ls_dev`, `usb_ls_tx`). The 3-core release run's gate-level suite
-(2026-11-16) ran the current version of all of them but `can_rx`, which has
-no gate-level test; their FPGA results apply to them only after a rerun; the
+(2026-11-16) ran the version of that day of all of them but `can_rx`, which
+has no gate-level test; `i2c_master`'s timing has changed since
+([release.md](release.md#firmware-changes-after-the-release)). Their FPGA
+results apply to them only after a rerun; the
 [firmware table](verification.md#what-runs-on-it) and
 [verification-story.md](verification-story.md) say which run used which
 version. SWD exists on the model only and is parked.

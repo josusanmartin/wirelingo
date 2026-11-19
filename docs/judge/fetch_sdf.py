@@ -1,4 +1,7 @@
-"""Fetch a verified OpenSTA timing file from the public Tiny Tapeout build."""
+"""Fetch a hash-checked OpenSTA timing file from the public Tiny Tapeout build.
+
+The build's GDS_logs artifact needs GitHub CLI signed in, and GitHub deletes it
+on 2027-02-15; after that, pass a saved GDS_logs ZIP with --archive."""
 
 import argparse
 from http.client import HTTPException
@@ -180,7 +183,7 @@ def main():
 
     if isinstance(archive, RemoteZip):
         print(f"Read {archive.transferred:,} of {archive.size:,} ZIP bytes from public run {run}.")
-    print(f"Verified {args.corner}-corner SDF, SHA-256 with DATE cleared {digest}")
+    print(f"Hash-checked {args.corner}-corner SDF, SHA-256 with DATE cleared {digest}")
 
 
 if __name__ == "__main__":

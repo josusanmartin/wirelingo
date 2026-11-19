@@ -61,13 +61,13 @@ tests functionally (in the rehearsal and in the release run); its SDF sets ran t
 |---|---|---|---|---|---|---|
 | UART 8N1 | `uart_tx`, `uart_rx` | any | yes | yes | yes (`uart_rx`\*); 3-core | yes (`uart_rx`\*) |
 | SPI master: modes 0-3, packed, 4 clocks per SCK | `spi_master`, `spi_master_modes`, `spi_master_packed`, `spi_master_fast` | any | yes | `spi_master`, `spi_master_packed`, `spi_master_fast` (modes 1-3: model and FPGA only) | `spi_master`, `spi_master_fast`; `spi_master_packed` suppl.; 3-core: `spi_master`, `spi_master_fast` | yes |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | yes | master, target | master\*, target; 3-core: master, target | yes (master\*) |
+| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any (presets: 88.9 and 369 kHz at 48 MHz) | yes | master, target | master\*, target; 3-core: master\*, target | yes (master\*) |
 | Logic analyzer, then an I2C target cloning the captured device | `la_capture` + `i2c_device` | any | yes | yes | yes; 3-core | yes |
 | USB low speed, two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | exactly 48 MHz: every corner | yes | yes | yes (`usb_ls_tx`\*); 3-core | |
 | USB low speed, one core and the line unit | `usb_ls_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core | yes\* |
 | USB full speed (12 Mbit/s), one core and the line unit | `usb_fs_dev` | exactly 48 MHz: every corner | yes | yes | yes\*; 3-core, also with SDF | yes\*, also with Linux |
 | USB device that enumerates by itself | `usb_enum` | exactly 48 MHz: every corner | yes | yes | yes\*, also with SDF; 3-core, also with SDF | yes\*, also with Linux |
-| The same with an interrupt IN endpoint 1 (v0.3) | `usb_enum_ep1` | exactly 48 MHz: every corner | yes | full speed | 3-core (full speed) | |
+| The same with an interrupt IN endpoint 1 (v0.3) | `usb_enum_ep1` | exactly 48 MHz: every corner | yes | both speeds | 3-core (full speed)\* | |
 | 10BASE-T transmit, receive | `eth10_tx`, `eth10_rx` | 40 MHz (every corner, inferred from the 48 MHz STA, not timed separately) or 50 MHz (typical and fast only), not 48; 802.3's ±13.5 ns jitter only at 50 MHz | yes | yes | yes; 3-core | yes |
 | 10BASE-T with carrier sense; ARP, ping and UDP echo with the host's stack | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz, as above | yes | yes | yes | yes, one frame at a time, also with Linux |
 | 10BASE-T FCS appended and checked in the engine (v0.3, the 32-bit CRC tap) | `eth10_tx_fcs`, `eth10_rx_fcs` | `eth10_rx_fcs`: 50 MHz only (typical and fast only); `eth10_tx_fcs`: 40 or 50 MHz | yes | yes (core 1 to core 0, 50 MHz) | 3-core | |
@@ -103,7 +103,9 @@ network stack in
   stuck SDA and a missed bus reset inside a token. Four are fixed and tested on
   the model and in RTL simulation; three of the fixed programs (`uart_rx`,
   `i2c_master`, `usb_enum`) also ran at gate level in the 3-core release run
-  (2026-11-16), and `can_rx` has no gate-level test. None has been rerun on the
+  (2026-11-16), and `can_rx` has no gate-level test. `i2c_master`'s timing
+  has changed since ([release.md](release.md#firmware-changes-after-the-release)).
+  None has been rerun on the
   FPGA. Two are left, with the reason.
 * [docs/blind-test.md](blind-test.md): a fresh agent given two protocols
   drawn by a rule (HD44780 4-bit and ATA PIO), with the chip and tools frozen.
@@ -187,8 +189,9 @@ yet, so neither archive is published ([docs/release-evidence.md](release-evidenc
   `test_usb_fs_device` with SDF at 20.834 ns at each corner. With no host
   software after loading, one core also enumerates as a USB device on its
   own, low or full speed ([docs/usb-enumeration.md](usb-enumeration.md)),
-  and v0.3's `usb_enum_ep1` adds an interrupt IN endpoint 1 (model at both
-  speeds, RTL at full speed, the 3-core netlist functionally).
+  and v0.3's `usb_enum_ep1` adds an interrupt IN endpoint 1 (model and RTL
+  simulation at both speeds; at gate level, functionally on the 3-core
+  netlist, only its earlier version, at full speed).
 * **v0.3's own firmware:** `eth10_tx_fcs` appends the 802.3 FCS and
   `eth10_rx_fcs` checks it in the engine (the 32-bit CRC tap), on the model
   and in RTL simulation (core 1 to core 0 at 50 MHz), and functionally on

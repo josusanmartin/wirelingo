@@ -1,4 +1,4 @@
-"""Replay an 8×4 demonstration on RTL or the verified release netlist."""
+"""Replay an 8×4 demonstration on RTL or on the hash-checked release netlist."""
 
 import argparse
 from dataclasses import dataclass
@@ -200,8 +200,8 @@ def main():
     parser.add_argument("--rtl", action="store_true", help="run the pinned public RTL")
     parser.add_argument("--release-artifact", type=Path,
                         help="tt_submission ZIP or extracted directory from the public GDS build")
-    parser.add_argument("--pdk-root", type=Path, help="directory containing the verified IHP models")
-    parser.add_argument("--sdf", type=Path, help="verified raw OpenSTA delay file")
+    parser.add_argument("--pdk-root", type=Path, help="directory containing the hash-checked IHP models")
+    parser.add_argument("--sdf", type=Path, help="hash-checked raw OpenSTA delay file")
     parser.add_argument("--out", type=Path, required=True, help="new directory for logs, receipts and traces")
     args = parser.parse_args()
     if args.rtl and any((args.release_artifact, args.pdk_root, args.sdf)):

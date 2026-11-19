@@ -1305,7 +1305,7 @@ firmware with three connections; see the next section.
 
 Software: `spim.pmod({0: 0, 1: 1})`, `OD_MASK` = 0x03 and `PIN_OUT` bits 0-1 = 1
 (release the lines) before starting `firmware/i2c_master.pasm` (`I2C_MASTER`
-in `tools/micropython/protoemu_fw.py`, 100 kHz at 48 MHz; recompute CLKDIV for 50 MHz).
+in `tools/micropython/protoemu_fw.py`: the Standard-mode preset, 88.9 kHz at 48 MHz; recompute CLKDIV for 50 MHz).
 
 (iii) has not been wired or run.
 

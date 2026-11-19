@@ -89,6 +89,31 @@ the route if a job ever hits the limit, not tried here:
 [the custom GDS fallback](release-evidence.md#the-fallback-route-a-local-harden-and-tiny-tapeouts-custom-gds-action);
 [records](../evidence/8x4-release-20261116/README.md).
 
+## Firmware changes after the release
+
+Firmware is loaded over SPI, so changing it changes no part of the chip. The
+build inputs (`src/`, `flow/`, `info.yaml`) are those of `2c97c15`, and
+`flow/build_manifest.py compare` reports the same build. Two programs that
+shipped with the release have changed since:
+
+* **`i2c_master`: the release's 100 kHz image was short of Standard-mode.**
+  On the cycle model at CLKDIV 60 and 48 MHz, the `I2C_MASTER` image of
+  `2c97c15` held START for 2.5 µs, against UM10204's 4.0 µs minimum. Its
+  SCL period was exactly the 10 µs minimum. After a stretched clock its
+  tHIGH fell to 3.81 µs (minimum 4.0), its repeated-START setup to
+  3.81 µs (4.7) and its STOP setup to 2.56 µs (4.0). The current presets meet
+  every minimum with margin, at 88.9 and 369 kHz
+  ([guide.md](guide.md#i2c-controller-presets-at-48-mhz)). The fix is in
+  firmware alone and needs no chip change. Evidence: model measurement, and
+  RTL simulation of the current images. The release run's gate-level suite
+  (2026-11-16) ran the release's program, not the current one.
+* **`usb_enum_ep1` now keeps an unacknowledged report.** The release's
+  version sampled the pins again on each retry. The current one resends the
+  first report until the host ACKs it
+  ([usb-enumeration.md](usb-enumeration.md#interrupt-in-retry-behavior)).
+  Evidence: model and RTL simulation. The release run's gate-level suite
+  ran the earlier version.
+
 ## Historical physical status (6x4 run fo6)
 
 * **Signoff passes with no waiver** (`flow/signoff.py`, and the stricter
@@ -148,9 +173,11 @@ in git and not yet published: the repository has no GitHub release yet.
   delays. (These receipts ran software `5457d8e`, with the firmware of that
   time; `uart_rx`, `i2c_master`, `can_rx` and the current 254-word `usb_enum`,
   with subsequent fault/configuration fixes, have not run on fo6's netlist;
-  the 3-core release run's gate-level suite of 2026-11-16 ran the current
+  the 3-core release run's gate-level suite of 2026-11-16 ran the shipping
   `uart_rx`, `i2c_master` and `usb_enum` on the release netlist; `can_rx` has
-  no gate-level test.) The GDS passes Tiny Tapeout's precheck. Outside the release gate,
+  no gate-level test. `i2c_master` has changed since; see
+  [firmware changes after the release](#firmware-changes-after-the-release).)
+  The GDS passes Tiny Tapeout's precheck. Outside the release gate,
   the 16 post-freeze protocol tests pass on the netlist too (functional,
   hash-bound receipt). With SDF at the typical corner all 16 pass
   ([docs/post-freeze-protocols.md](post-freeze-protocols.md)), and at the

@@ -64,7 +64,7 @@ The USB variants demonstrate moving bit coding between firmware and the line
 unit while preserving the host application interface. Physical timing and
 board measurements still need their own evidence.
 
-### I²C controller presets at 48 MHz
+### I2C controller presets at 48 MHz
 
 Select `I2C_MASTER` for Standard-mode or `I2C_MASTER_400KHZ` for Fast-mode in
 the generated MicroPython bundle. Both use SDA on `uio0` and SCL on `uio1`.
@@ -77,24 +77,54 @@ From a checkout, assemble for the Python host tools with
 with its project-clock divider, run
 `PYTHONPATH=tools python -m pe.i2c_controller --rate 400`.
 
-| Nominal rate | Data-bit low + high | Clock divider | Timeout after an SCL release |
-|---|---|---|---|
-| 100 kHz | 4 + 4 ticks | 60 | About 2.5 ms |
-| 400 kHz | 5 + 4 ticks | 13 + 86/256 | About 0.556 ms |
+| Preset | SCL rate | Data bit, low + high | Clock divider | Timeout after an SCL release |
+|---|---|---|---|---|
+| `I2C_MASTER`, Standard-mode | 88.9 kHz | 4 + 5 ticks | 60 | 2.5 ms |
+| `I2C_MASTER_400KHZ`, Fast-mode | 369 kHz | 6 + 4 ticks | 13 | 0.54 ms |
 
-The Fast-mode divider rounds up so the shortest data period is 120 project
-clocks. The extra low tick makes the shortest SCL-low phase 66 clocks
-(1.375 µs at 48 MHz) against the 1.300 µs minimum. The pin-level test loads
-the generated image through SPI and checks eight timing bounds over a write,
-an address NACK, and a read with a repeated START.
+Both dividers are whole numbers, so each SCL period is a fixed number of
+project clocks: 540 and 130, which is 11.25 µs and 2.708 µs at exactly
+48 MHz. Each high phase is timed from the WAIT that sees SCL high. A target
+that stretches the clock, or a slow rise, therefore cannot shorten it.
+
+The table gives the shortest times at exactly 48 MHz on the cycle model
+([test_i2c_presets.py](../test/model/test_i2c_presets.py)). "Stretched" is
+the shortest over every release phase of a stretched clock, measured from
+SCL's actual rise. The top-level tests `test_i2c_master_100khz` and
+`test_i2c_master_400khz` check the same images in RTL simulation, with and
+without a stretching target.
+
+| UM10204 minimum | Standard-mode | `I2C_MASTER` | Fast-mode | `I2C_MASTER_400KHZ` |
+|---|---:|---:|---:|---:|
+| SCL period | 10 µs | 11.25 µs | 2.5 µs | 2.708 µs |
+| tLOW | 4.7 µs | 5.0 µs | 1.3 µs | 1.625 µs |
+| tHIGH | 4.0 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
+| tHD;STA | 4.0 µs | 5.0 µs | 0.6 µs | 1.083 µs |
+| tSU;STA | 4.7 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
+| tSU;STO | 4.0 µs | 6.25 µs, stretched 5.06 µs | 0.6 µs | 1.083 µs, stretched 0.875 µs |
+| tBUF | 4.7 µs | 23.75 µs | 1.3 µs | 4.875 µs |
+| tSU;DAT | 0.25 µs | 2.5 µs | 0.1 µs | 0.542 µs |
+
+With ideal edges the repeated-START setup exceeds its minimum by more than
+the largest rise time UM10204 allows: 1000 ns in Standard-mode, 300 ns in
+Fast-mode. These are digital simulations. Rise and fall times on a board
+depend on the pull-ups and the load.
 [NXP UM10204, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
+
+**The release's image was short of Standard-mode.** The `I2C_MASTER` image
+shipped with the release (`2c97c15`) held START for 2.5 µs, below the
+4.0 µs minimum, and its period was exactly 10 µs. After a stretched clock
+its tHIGH fell to 3.81 µs, its repeated-START setup to 3.81 µs and its STOP
+setup to 2.56 µs. These are model measurements at CLKDIV 60 and 48 MHz. The
+fix is in firmware alone: the chip needs no change
+([release.md](release.md#firmware-changes-after-the-release)).
 
 ## Claims and evidence
 
-To see reprogramming on the 48 MHz public release, open the
-[live-reload demonstration](live-reload.md). It shows one core switching
-from UART to SENT and back while the others keep UART and I²C running,
-with archived pin traces and an RTL reproduction command.
+The [live-reload demonstration](live-reload.md) shows reprogramming in
+gate-level simulation of the 48 MHz release netlist: one core switches from
+UART to SENT and back while the others keep UART and I2C running. It has the
+archived pin traces and an RTL reproduction command.
 
 | Claim | Evidence | Reproduce |
 |---|---|---|
@@ -103,7 +133,7 @@ with archived pin traces and an RTL reproduction command.
 | FIFOs (incl. join) are correct for all input sequences | k-induction against reference queues, depths 4 and 8 | `make -C formal fifos` |
 | The host port is fast and safe | 193 Mbit/s simulated quad payload at SCK = clk = 50 MHz; phase/duty sweeps and reset aborts; formal bus safety | `cd test && make COCOTB_TEST_FILTER=test_host_port_fast`; `make -C formal hostport` |
 | Protocols work through the real host port | RTL UART, SPI, I2C, concurrent USB service, full Ethernet RX frames and overflow recovery | `cd test && make` |
-| The routed netlist does the same | Run fo6's final netlist passes all 29 top-level tests at gate level (functional; main suite 25, compiled PIO 2, Ethernet capture 2); with its SDF, a five-test subset passes at typ, slow and fast at 50 MHz and a control case fails at slow/100 MHz; the v2-feature set (fast SPI with `SYNC_BYPASS`, WAIT kind 7, CALL/RET at 50 MHz, full-speed USB at 48 MHz) and autonomous USB enumeration (low and full speed, 48 MHz) pass at all three corners. Hash-bound receipts for validation roots `00dfa75`, `4f5179d` and `5457d8e` (the certified software) ([release-evidence.md](release-evidence.md)). Those runs used the firmware of those roots: `uart_rx`, `i2c_master`, `can_rx` and `usb_enum` as changed by `fault-fixes` have not run on fo6's netlist. On the 3-core release netlist the release run (2026-11-16) ran the shipping firmware: `test/test.py` 30/30 functional, `uart_rx`, `i2c_master` and `usb_enum` included (`can_rx` has no gate-level test) ([records](../evidence/8x4-release-20261116/README.md)) | `flow/release_evidence.py <run> --validation-commit <rev>`, or `flow/gl_test.sh <run>`; `flow/gl_sdf_test.sh <run> [v2\|v2long]` |
+| The routed netlist does the same | Run fo6's final netlist passes all 29 top-level tests at gate level (functional; main suite 25, compiled PIO 2, Ethernet capture 2); with its SDF, a five-test subset passes at typ, slow and fast at 50 MHz and a control case fails at slow/100 MHz; the v2-feature set (fast SPI with `SYNC_BYPASS`, WAIT kind 7, CALL/RET at 50 MHz, full-speed USB at 48 MHz) and autonomous USB enumeration (low and full speed, 48 MHz) pass at all three corners. Hash-bound receipts for validation roots `00dfa75`, `4f5179d` and `5457d8e` (the certified software) ([release-evidence.md](release-evidence.md)). Those runs used the firmware of those roots: `uart_rx`, `i2c_master`, `can_rx` and `usb_enum` as changed by `fault-fixes` have not run on fo6's netlist. On the 3-core release netlist the release run (2026-11-16) ran the shipping firmware: `test/test.py` 30/30 functional, `uart_rx`, `i2c_master` and `usb_enum` included (`can_rx` has no gate-level test) ([records](../evidence/8x4-release-20261116/README.md)); `i2c_master` and `usb_enum_ep1` have changed since ([release.md](release.md#firmware-changes-after-the-release)) | `flow/release_evidence.py <run> --validation-commit <rev>`, or `flow/gl_test.sh <run>`; `flow/gl_sdf_test.sh <run> [v2\|v2long]` |
 | USB device service, on two cores or one | Concurrent RTL service at 48 MHz; address changes, lost ACK, malformed PID/CRC/stuffing, duplicate OUT, interrupted SETUP and reset | `cd test && make COCOTB_TEST_FILTER=test_usb_concurrent_service`; model USB tests |
 | Capture, understand, impersonate (reverse engineering) | core 0 captures a master and an EEPROM; the host decodes the transcript and register image; core 1 clones the EEPROM at the decoded address: same answers, same transcript; then a man in the middle changes a register. Capture timestamps within one 5-tick sample; sustained edge rate measured through the port | [reverse-engineering.md](reverse-engineering.md); `cd test && make COCOTB_TEST_FILTER=test_reverse_engineering`; `pytest test/model/test_reverse_engineering.py` |
 | I2C can't hang | SCL stuck low at every one of 19 releases, plus before START | `pytest test/model/test_i2c_timeout.py` |

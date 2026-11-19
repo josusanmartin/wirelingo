@@ -12,7 +12,7 @@ Open the [snapshot inspector](i2c-autonomous/index.html) from a local
 checkout. Select a recorded transfer and follow its register addresses
 into core 1's packed SRAM table. The wraparound read highlights
 `FC` through `FF`, then `00` and `01`. The inspector runs offline
-and includes both packaged functional and slow-corner timing records.
+and holds both gate-level records, functional and with slow-corner delays.
 
 ## From capture to replacement
 
@@ -39,16 +39,17 @@ serves each byte over SPI under clock stretching.
 
 ## What the replay checked
 
-The RTL, packaged functional netlist and verified slow-corner runs
-learned the same 12 register values at address `0x52` from
-387 capture records each. The replay covered nine controller operations
+The RTL simulation and both gate-level simulations of the packaged netlist,
+functional and with the hash-checked slow-corner SDF, learned the same
+12 register values at address `0x52` from 387 capture records each. The replay covered nine controller operations
 and 13 transfers. It checked ordinary and wraparound reads, `FF` at
 unseen registers, NACK on data writes and on a different target address,
 and successful reads afterward. The fixture monitored SPI idle and
-verified that the replacement never drove SCL.
+checked that the replacement never drove SCL.
 
-At 400 kHz, the functional capture measured 1.400 µs SCL low, 1.100 µs
-SCL high, and a minimum SDA setup of 800 ns. The greatest observed time
+The replay's controller is the testbench's, not Wirelingo's. At 400 kHz the
+functional gate-level capture measured 1.400 µs SCL low, 1.100 µs SCL high,
+and a minimum SDA setup of 800 ns. The greatest observed time
 from SCL falling to an SDA change during the low phase was 700 ns.
 The slow-corner run matched these numbers. The fixture checks the digital
 Fast-mode limits for these measurements along with START, STOP and
@@ -73,8 +74,9 @@ PYTHONPATH=tools python3 docs/i2c-autonomous/image.py \
   i2c-autonomous-results/i2c_snapshot_capture.hex --out captured-target.pasm
 ```
 
-For gate-level simulation, use the verified
-[release artifact and PDK models](live-reload.md#reproduce-the-gate-level-captures).
+For gate-level simulation, use the hash-checked
+[release artifact and PDK models](live-reload.md#reproduce-the-gate-level-captures),
+which need GitHub CLI signed in until 2027-02-15 and saved files after it.
 Omit `--sdf slow.sdf` and choose a new output directory for a functional run.
 
 ```sh

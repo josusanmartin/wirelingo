@@ -7,6 +7,7 @@ code blocks are not links and are skipped.
 """
 import pathlib
 import re
+import unicodedata
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -40,10 +41,13 @@ def strip_code(text):
 
 
 def slug(heading):
-    """GitHub's anchor for a heading's text."""
+    """GitHub's anchor for a heading's text (github-slugger): lower case, then
+    keep letters, marks, decimal digits, `_`, `-` and spaces, and spaces become
+    `-`. Other characters go, superscripts such as "²" included."""
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)      # a link's text
     text = re.sub(r"<[^>]+>", "", text).strip().lower()
-    text = re.sub(r"[^\w\- ]", "", text)
+    text = "".join(c for c in text if c in "-_ " or unicodedata.category(c)[0] in "LM"
+                   or unicodedata.category(c) == "Nd")
     return text.replace(" ", "-")
 
 
@@ -105,9 +109,10 @@ def test_a_broken_link_is_caught(tmp_path):
     root = tmp_path / "repo"
     (root / "docs").mkdir(parents=True)
     (tmp_path / "outside.md").write_text("# Outside\n")       # exists, but not in the repository
-    (root / "docs/a.md").write_text("# A title\n\n## Second `code` part\n\n## Again\n\n## Again\n\ntext\n")
+    (root / "docs/a.md").write_text("# A title\n\n## Second `code` part\n\n## Again\n\n## Again\n\n"
+                                    "## I²C at 48 MHz, Größe_2\n\ntext\n")
     good = ("[a](docs/a.md) [b](docs/a.md#a-title) [c](docs/a.md#second-code-part)\n"
-            "[d](docs/a.md#again) [e](docs/a.md#again-1)\n"
+            "[d](docs/a.md#again) [e](docs/a.md#again-1) [g](docs/a.md#ic-at-48-mhz-größe_2)\n"
             '<img src="docs/a.md"> <a href="docs/a.md#again">h</a>\n'
             "[ref]: docs/a.md\n\n"
             "`[x](missing.md)`\n```\n[y](missing.md)\n```\n[w](https://example.com/x)\n")
@@ -117,7 +122,8 @@ def test_a_broken_link_is_caught(tmp_path):
                  "[o](../outside.md)",                        # outside the repository
                  '<img src="docs/pic.png">', '<a href="docs/missing.md">x</a>',   # HTML links
                  "[bad]: docs/missing.md",                    # a reference-style link
-                 "[f](docs/a.md#again-2)"):                   # one duplicate heading: -1 only
+                 "[f](docs/a.md#again-2)",                    # one duplicate heading: -1 only
+                 "[s](docs/a.md#i2c-at-48-mhz-größe_2)"):     # GitHub drops the "²"
         (root / "README.md").write_text(good + "\n" + link + "\n")
         assert len(broken(root / "README.md", root)) == 1, link
 

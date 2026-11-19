@@ -83,8 +83,9 @@ USB), because the sweep's `stuck` is bounded by a frame.
 
 ## Results
 
-16 seeds per firmware and fault kind: 576 cases, 1 not `ok`: a `second-frame`
-(`i2c_master` under `truncate`, seed 3, below). No `hang`, no `needs-reset`, no
+16 seeds per firmware and fault kind: 576 cases, 4 not `ok`, all
+`second-frame` (`i2c_master` under `stuck`, seeds 5 and 15, and under
+`truncate`, seeds 3 and 15; below). No `hang`, no `needs-reset`, no
 `bus-clear`, no `false-good`. Before `fault-fixes` (at `0232d4d`) the same sweep
 gave 7 not `ok`: 5 `false-good` (findings 1 and 2) and 2 `second-frame`
 (finding 3). "Changed" counts the cases where the fault changed what the
@@ -101,12 +102,12 @@ of a frame). The table is pinned to the sweep by `test_doc_table_is_the_sweep`.
 | uart_rx | flip | 16 | 16 | - |
 | uart_rx | stretch | 16 | 6 | - |
 | uart_rx | jitter | 16 | 0 | - |
-| i2c_master | glitch | 16 | 13 | - |
-| i2c_master | stuck | 16 | 13 | - |
-| i2c_master | truncate | 16 | 16 | 3: second-frame |
-| i2c_master | flip | 16 | 13 | - |
+| i2c_master | glitch | 16 | 12 | - |
+| i2c_master | stuck | 16 | 15 | 5: second-frame, 15: second-frame |
+| i2c_master | truncate | 16 | 16 | 3: second-frame, 15: second-frame |
+| i2c_master | flip | 16 | 14 | - |
 | i2c_master | stretch | 16 | 8 | - |
-| i2c_master | jitter | 16 | 6 | - |
+| i2c_master | jitter | 16 | 7 | - |
 | can_rx | glitch | 16 | 5 | - |
 | can_rx | stuck | 16 | 12 | - |
 | can_rx | truncate | 16 | 14 | - |
@@ -132,20 +133,25 @@ of a frame). The table is pinned to the sweep by `test_doc_table_is_the_sweep`.
 | eth10_match | stretch | 16 | 10 | - |
 | eth10_match | jitter | 16 | 2 | - |
 
-The rows that moved: `uart_rx` glitch (seed 3 is now `ok`; a glitch the
-receiver drops changes nothing, so Changed went 10 to 9); `i2c_master` stuck,
-truncate and flip (findings 2 and 3; its WRITE command is now 9 ticks longer,
-so a fault fixed in clocks lands on other bits, which also moves glitch and
-flip's Changed); `can_rx` glitch (a dropped idle glitch changes nothing).
+The rows that moved with `fault-fixes`: `uart_rx` glitch (seed 3 is now `ok`;
+a glitch the receiver drops changes nothing, so Changed went 10 to 9);
+`i2c_master` stuck, truncate and flip (findings 2 and 3; its WRITE command
+became 9 ticks longer, so a fault fixed in clocks landed on other bits, which
+also moved glitch and flip's Changed); `can_rx` glitch (a dropped idle glitch
+changes nothing).
 
-**START timing and fixed-cycle faults.** The four-tick START shifts the
-sampled fault phase. With a two-tick START, 15 glitch cases changed the
-reported result, stuck seed 13 needed a second clean transfer, and all
-truncate seeds recovered on the next transfer. The test suite still runs
-those three reference rows against a two-tick START variant. The current
-truncate seed 3 leaves the target driving SDA low and sets F1. The current
-sweep records `second-frame`. A separate test performs a bus clear after
-that exact fault and checks the next transfer succeeds.
+**The `i2c_master` rows since the Standard-mode timing (2026-11-19).** Every
+SCL high phase is now a tick longer, so a data bit takes 9 ticks and the
+sweep's bit time is 36 clocks (it was 32). Faults fixed in clocks land on
+other bits again. At the release (`2c97c15`, `EXPECT` in its
+`test/model/test_faults.py`) the rows were glitch 15, stuck 13 (seed 13
+`second-frame`), truncate 16, flip 13, stretch 8 and jitter 6. The four
+`second-frame` cases now are one kind. SCL is held high during a transfer,
+so the EEPROM misses clocks and is left driving SDA low. The faulted
+transfer's last reply is 0x200 and F1 is set, so the host is told. The next
+transfer fails and the one after works. This is finding 3's case.
+`test_i2c_bus_clear_recovers_truncate_sweep_seed_3` checks that a bus clear
+after truncate seed 3 recovers the bus at once.
 
 ## Failures found
 
@@ -182,23 +188,24 @@ WRITE or READ replies 0x200 (bit 9; an SCL timeout is 0x100) instead of its
 ACK or data. START and STOP have no reply, so F1 alone. A START that finds
 SDA low is not made, but SCL still goes low once, as after a START, so a
 target holding SDA for a clock edge gets one. The same minimal case now
-replies 0x200 to every byte with F1 set. Cost: 19 words (71 to 90). The SCL
-waveform inside a command is unchanged (4 ticks low, 4 high, 6 for START's
-high phase; the timing checker's five deadlines pass with the same bounds). A
-WRITE command takes 88 ticks instead of 79 (4 more before its first bit, 5
-after its ACK), a READ 3 more (after its ACK); START and STOP none. So
-back-to-back written bytes run 11 % slower. Below the documented minimum of
-CLKDIV 3. With the four-tick START hold, the START's high phase is nine
-ticks at CLKDIV 2. RTL:
+replies 0x200 to every byte with F1 set. Cost: 19 words (71 to 90). The fix
+left the SCL waveform inside a command as it was. A WRITE command took
+88 ticks instead of 79 (4 more before its first bit, 5 after its ACK), and a
+READ 3 more (after its ACK), so back-to-back written bytes ran 11 % slower.
+The Standard-mode timing of 2026-11-19 added a tick to every high phase:
+9 to a WRITE or a READ, 3 to a START (two of them for its longer hold) and
+2 to a STOP. Below the documented minimum of CLKDIV 3, the synchroniser adds
+a tick to each high phase: 6 ticks inside a byte and 10 around a START at
+CLKDIV 2 (`test_i2c_master_no_stretch_assumption_needs_clkdiv_3`). RTL:
 `test_i2c_master_bus_fault`. The master still drives all 8 bits of a byte
 before comparing, so it does not stop early on a lost arbitration; it is not
 a multi-master.
 
 **3. `i2c_master`'s next transfer is lost after a truncated read. Left: the
 usual result without a bus clear.** SCL held high over the end of a READ
-leaves the EEPROM model driving SDA low. The directed test and the current
-sweep's truncate seed 3 both exercise this condition. The
-read-back now sees it at the NACK, so that READ replies 0x200 with F1. The
+leaves the EEPROM model driving SDA low. The sweep's four `second-frame`
+cases, two of them in writes, end the same way. In the directed test the
+read-back sees it at the NACK, so that READ replies 0x200 with F1. The
 firmware has no bus clear, so the next transfer is NACKed (the host is told)
 and clocks the target free; the one after works. The host can do the bus
 clear itself with the existing commands: READ with NACK, then STOP.
@@ -331,8 +338,8 @@ bits dropped, 92 before, and never a bit of the host's).
   those WAITs, which must leave the address set; it also catches each
   timeout lowered to 100 ticks); `echo` without its `[3]`;
   the mid-bit check a tick late; the read-back compare ignoring the LSB;
-  `start_fault` without its SCL low (the pin stays high, and two-tick START
-  stuck seed 13 hangs); the SOF
+  `start_fault` without its SCL low (SCL stays high after the failed START);
+  the SOF
   routed back through `sample`. Each fails the test of its check, which the
   real firmware passes.
 * The UART strict receiver and the FCS check have their own tests, including

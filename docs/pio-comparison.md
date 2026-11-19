@@ -73,9 +73,11 @@ PYTHONPATH=tools:test/model python test/model/test_pio_comparison.py      # prin
 ## Summary
 
 Unless a row says "datasheet" or "source", PIO behaviour comes from the PIO
-model and protoemu behaviour from the protoemu model. 100 kHz I2C uses each
-side's own divider: pico-examples runs 32 SM clocks per bit at 3.2 MHz,
-protoemu 8 ticks per bit at 800 kHz.
+model and protoemu behaviour from the protoemu model. I2C uses each side's
+own divider: pico-examples runs 32 SM clocks per bit at 3.2 MHz (100 kHz),
+protoemu its Standard-mode preset, 9 ticks per bit at 800 kHz (88.9 kHz:
+each high phase is timed from the WAIT that sees SCL high,
+[guide.md](guide.md#i2c-controller-presets-at-48-mhz)).
 
 | | RP2040 PIO (pico-examples) | protoemu (firmware/) | Better |
 |---|---|---|---|
@@ -90,8 +92,8 @@ protoemu 8 ticks per bit at 800 kHz.
 | SPI fastest correct loopback | 4 system clocks per SCK (synchroniser bypassed): 33 MHz at 133 MHz | g4: 8 per SCK (at 4 the synchroniser makes MISO a bit late), 6.25 MHz. v2 with `SYNC_BYPASS`: 4 per SCK, 12.5 MHz | g4: PIO; v2: equal per clock, PIO in absolute rate |
 | **I2C** program | 18 instr in PIO + START/STOP/RSTART injected by the CPU as instructions in the FIFO | 90 instr, all in the engine | PIO on size; protoemu on autonomy |
 | I2C register read (repeated START, 2 bytes): host accesses | 19 FIFO writes + 3 FIFO reads + 3 control-register writes | 8 FIFO writes + 5 FIFO reads | protoemu (count); bytes similar, see below |
-| I2C bus time, START to STOP | 478 µs; 89.7 µs per byte | 606 µs; 111 µs per byte (560 and 105 before the SDA read-back and longer START hold) | PIO |
-| I2C SCL low between bytes at 100 kHz | 4.69 µs (UM10204 minimum 4.7) | 5.00 µs | protoemu (marginal) |
+| I2C bus time, START to STOP | 478 µs at 100 kHz; 89.7 µs per byte | 666 µs at 88.9 kHz; 122.5 µs per byte (601 and 111 at the release, at 100 kHz) | PIO |
+| I2C SCL low between bytes | 4.69 µs (UM10204 minimum 4.7) | 5.00 µs | protoemu (marginal) |
 | **I2C SCL held low** | SM waits forever; `pio_i2c_write_blocking` doesn't return (100 ms simulated) | error reply after 2.5 ms per command; idle after 7.6 ms; works again when SCL is freed | protoemu |
 | I2C address NACK | SM halts on `irq wait`; CPU drains, forces a JMP, clears the IRQ, sends STOP; no further bytes clocked | per-byte ACK bit to host; keeps clocking bytes already queued | PIO (stops by itself) |
 | I2C SDA held low | false ACK, "success" | bus fault: reply 0x200, F1 (false ACK and data 0x00 before `fault-fixes`) | protoemu |
@@ -227,12 +229,13 @@ more than 32.
 ### Host traffic and bus time
 
 Register write is 3 data bytes. Register read is 2 bytes after a repeated
-START. Both engines run against the same target model at 100 kHz.
+START. Both engines run against the same target model, PIO at 100 kHz and
+protoemu at 88.9 kHz.
 
 | | PIO: FIFO writes / reads / control writes | protoemu: FIFO writes / reads | PIO bus time | protoemu bus time |
 |---|---|---|---|---|
-| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 577.5 µs |
-| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 606.26 µs |
+| Register write | 13 / 0 / 2 | 7 / 5 | 463 µs | 636.24 µs |
+| Register read | 19 / 3 / 3 | 8 / 5 | 478 µs | 666.24 µs |
 
 * **Host accesses.** protoemu needs about half as many host FIFO accesses and
   no control-register writes. pio_i2c toggles autopush and clears FDEBUG.
@@ -242,13 +245,15 @@ START. Both engines run against the same target model at 100 kHz.
   claim is fewer host interactions and no instruction-level choreography by the
   CPU, not less data.
 * **Bus time.** PIO is faster on the bus: 287 SM clocks (89.7 µs) per byte
-  against protoemu's 89 ticks (111 µs; 84 and 105 before `fault-fixes` added
-  the SDA read-back, which costs a WRITE 9 ticks and a READ 3). protoemu decodes a command word before
-  each byte (`pull`, `mov`, `and`, compares), and that costs about 1.5 bit
-  times. START and repeated START each hold SDA low for 5.0 µs before
-  the next SCL falling edge.
-* **SCL timing.** Measured inside the transfers: protoemu holds SCL 5.00 µs
-  high and at least 5.00 µs low. pico-examples holds it 5.00 µs high, but low
+  against protoemu's 98 ticks (122.5 µs). Most of the difference is the
+  command word protoemu decodes before each byte (`pull`, `mov`, `and`,
+  compares): 17 ticks, about 1.9 bit times. The rest is its slower SCL, a
+  data bit of 9 ticks (11.25 µs) against PIO's 10 µs. At the release a byte
+  was 89 ticks (111 µs) at 8 ticks per bit. START and repeated START each
+  hold SDA low for 5.0 µs before the next SCL falling edge.
+* **SCL timing.** Measured inside the transfers: protoemu holds SCL 6.24 µs
+  high (5 ticks of the 62.5-clock divider at 50 MHz) and at least 5.00 µs
+  low. pico-examples holds it 5.00 µs high, but low
   for only 15 SM clocks = 4.69 µs between bytes (`jmp pin [2]`, `out`, `out`,
   `jmp`, `set`, `out [7]`). UM10204's Standard-mode minimum is t_LOW = 4.7
   µs[^i2c]. The shortfall is 0.3 %, harmless in practice, but it is a measured
@@ -263,7 +268,7 @@ of a register write.
 * **protoemu.** The master releases SCL, and the WAIT gives up after
   (TMO + 1) ticks. The host gets 0x100 instead of an ACK, 2.51 ms after the
   release, and F1 is set. The data byte and STOP behind it time out the same
-  way, and the core is back at `pull block` with an empty FIFO 7.56 ms after
+  way, and the core is back at `pull block` with an empty FIFO 7.57 ms after
   the release. When the target lets go, the next transaction works (measured).
   [test_i2c_timeout.py](../test/model/test_i2c_timeout.py) repeats this at
   every one of the 19 SCL releases of a START/WRITE/READ/STOP transaction.
@@ -288,10 +293,11 @@ of a register write.
   cost is an inference, not measured here. protoemu's WAIT carries the timeout
   in its encoding ([isa.md §5.2](isa.md)).
 * **The trade-off, honestly.** I2C itself allows a target to stretch SCL for
-  any time. protoemu's default TMO of 2000 ticks is 2.5 ms at 100 kHz, so a
-  legitimately longer stretch is reported as an error where PIO would wait it
-  out. SMBus defines t_TIMEOUT as 25–35 ms[^smbus]. TMO is a `.define` and R3
-  is 16 bits: up to 65 535 ticks, 82 ms at 100 kHz. TMO = 20 000 gives 25 ms.
+  any time. protoemu's default TMO of 2000 ticks is 2.5 ms with 1.25 µs
+  ticks, so a legitimately longer stretch is reported as an error where PIO
+  would wait it out. SMBus defines t_TIMEOUT as 25–35 ms[^smbus]. TMO is a
+  `.define` and R3 is 16 bits: up to 65 535 ticks, 82 ms with those ticks.
+  TMO = 20 000 gives 25 ms.
 
 **Address NACK** (nobody at 0x51; three data bytes queued behind it).
 
@@ -428,8 +434,8 @@ for ([isa.md](isa.md) is normative):
 3. **Code density.** 16-bit instructions, and smaller programs where the PIO
    design pushes work to the CPU: I2C uses 36 B against 284 B, UART RX 18 B
    against 52 B.
-4. **I2C bus efficiency.** 15 % less bus time per byte, and no command decode
-   between bytes.
+4. **I2C bus efficiency.** 27 % less bus time per byte (100 kHz against
+   protoemu's 88.9), and no command decode between bytes.
 5. **Host link.** An on-chip bus and DMA against an external SPI link (193
    Mbit/s, simulated and FPGA-measured, not yet on a board).
 6. **Engine count.** 8 state machines against 2 cores.
@@ -445,9 +451,10 @@ for ([isa.md](isa.md) is normative):
 
 1. **The I2C master can't hang, without host help.** Measured: with SCL held
    low, every queued command ends within (TMO + 1) ticks, which is 2.5 ms per
-   command at 100 kHz. The host sees an error reply and the core returns to
-   idle. Under the same fault, pico-examples' SM stalls indefinitely and its
-   blocking call doesn't return (100 ms simulated). PIO's WAIT has no timeout
+   command with the Standard-mode preset's 1.25 µs ticks. The host sees an
+   error reply and the core returns to idle. Under the same fault,
+   pico-examples' SM stalls indefinitely and its blocking call doesn't return
+   (100 ms simulated). PIO's WAIT has no timeout
    field (datasheet §3.4.3), so only the CPU can bound the wait.
 2. **Protocol control stays in the engine.**
    * I2C START/STOP/repeated START and per-byte ACK need one command word each.

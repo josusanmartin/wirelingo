@@ -1,16 +1,17 @@
 # Reload core 2 while UART and I²C run
 
-On the qualified 8×4 design, the host loads a 77-word SENT fast-channel
-receiver into core 2 and later restores its UART receiver. Both programs
-receive on `ui[0]`. During both instruction-bank writes, core 0 keeps
-transmitting UART on `uo[0]` and core 1 completes an I²C EEPROM read.
+In gate-level simulation of the released 8×4 netlist at 48 MHz, the host
+loads a 77-word SENT fast-channel receiver into core 2 and later restores its
+UART receiver. Both programs receive on `ui[0]`. During both instruction-bank
+writes, core 0 keeps transmitting UART on `uo[0]` and core 1 completes an I²C
+EEPROM read.
 
 ![UART and I²C pin activity during both writes to core 2](figures/live-reload.svg)
 
 Open the [offline trace viewer](sent-fast/live-reload/index.html) from a
 local checkout. Choose either write to zoom in, or select an edge to compare
-it with its reference. The viewer includes the packaged functional-netlist
-capture and the slow-corner timing simulation.
+it with its reference. The viewer holds both gate-level captures: the
+functional netlist and the netlist with slow-corner SDF delays.
 
 ## What the captures show
 
@@ -28,12 +29,12 @@ with an earlier control read.
 | UART receiver | 14 | 78.919 µs | 3 | 12 |
 
 Core 2 receives `U`, SENT word `0x0B183F92`, and `R`. The two EEPROM reads
-return `BE EF` and `12 34`. In functional simulation all 80 UART edges match
-their schedule. In slow-corner simulation the maximum UART deviation is
-80 ps, within the test's 10.416 ns per-edge limit. Both 94-edge SCL traces
-match the control in both simulations. The cadence comparisons measure
-elapsed time from each signal's first edge. These are digital simulations
-at the 48 MHz project clock.
+return `BE EF` and `12 34`. In the functional gate-level simulation all
+80 UART edges match their schedule. With slow-corner delays the largest UART
+deviation is 80 ps, within the test's 10.416 ns per-edge limit. Both 94-edge
+SCL traces match the control in both simulations. The cadence comparisons
+measure elapsed time from each signal's first edge. These are digital
+simulations at the 48 MHz project clock, not silicon.
 
 [Functional pin capture](sent-fast/live-reload-gates.json) ·
 [Slow-corner pin capture](sent-fast/live-reload-slow.json) ·
@@ -50,8 +51,8 @@ python3 docs/figures/live_reload.py --check
 python3 docs/sent-fast/live-reload/build_trace.py --check
 ```
 
-Both captures were generated from the packaged netlist of the public
-48 MHz build, with SHA-256
+Both captures come from gate-level simulation of the packaged netlist of the
+public 48 MHz build, with SHA-256
 `453d0af7bea77dd59421b9391c737312aee8c10b9eb024d213f65e1e8e468b08`.
 The slow-corner run used the delay file from the same build, with SHA-256
 `aa6e788e5a1e393bda772e79fe7dd35e4f01197222dd75a6eb694f814f8ba33e`
@@ -60,7 +61,7 @@ after clearing its DATE field. [Public build and precheck](https://github.com/jo
 ## Reproduce the RTL run
 
 Use Icarus Verilog, GNU Make and cocotb on PATH. The run uses a clean
-checkout of the qualified public revision for the RTL, host tools and
+checkout of the public revision `90bdb46` for the RTL, host tools and
 top-level testbench. Run these commands from the root of the checkout
 containing this page.
 
@@ -90,9 +91,20 @@ summary explicitly.
 ## Reproduce the gate-level captures
 
 Use the public Git checkout from the RTL instructions and the same
-Icarus, GNU Make and cocotb setup. With GitHub CLI authenticated, download
-the packaged release and fetch the five pinned IHP cell and SRAM models.
-Then run the fixture on the verified netlist.
+Icarus, GNU Make and cocotb setup. Download the packaged release and fetch
+the five pinned IHP cell and SRAM models. Then run the fixture on the
+netlist, which the runner checks against the release hashes.
+
+The downloads come from the public build's GitHub Actions artifacts,
+`tt_submission` and `GDS_logs`. Both `gh run download` and
+`docs/judge/fetch_sdf.py` need GitHub CLI signed in (`gh auth login`), even
+for this public repository. GitHub deletes the artifacts on 2027-02-15 at
+17:14 UTC, so save both ZIP files from the run's page before then
+(`GDS_logs` is about 570 MB). After that date, pass the saved files:
+`--release-artifact` takes the `tt_submission` ZIP or its extracted
+directory, and `fetch_sdf.py --archive GDS_logs.zip` reads the delay file
+from the saved logs. The PDK models come from IHP's public repository and
+need no sign-in.
 
 ```sh
 (
@@ -106,8 +118,7 @@ Then run the fixture on the verified netlist.
 )
 ```
 
-Add the slow-corner delay file for the timing-annotated replay. The fetcher
-can also read a saved `GDS_logs.zip` using `--archive GDS_logs.zip`.
+Add the slow-corner delay file for the timing-annotated replay.
 
 ```sh
 (
@@ -120,7 +131,7 @@ can also read a saved `GDS_logs.zip` using `--archive GDS_logs.zip`.
 ```
 
 With saved inputs, run the replay command directly from a local checkout.
-`--release-artifact` also accepts the Actions ZIP. The runner uses the
+The runner uses the
 public revision's release manifest to check the netlist and normalized GDS.
 It checks the copied PDK models and optional SDF before invoking Icarus.
 The output directory holds the identity receipts, simulator log, XML test
