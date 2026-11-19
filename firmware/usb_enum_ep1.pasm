@@ -1,9 +1,56 @@
-; Autonomous USB device with EP0 and one interrupt IN endpoint that reports pins.
-; Uses 256 words including both descriptor tables.
-; r1 = complement of the outstanding EP1 report, or zero when empty.
-; Report bits 7:5 are zero on the chip, so every encoded report is nonzero.
-; r2 and r3 retain the EP0 transfer state and current token filter.
-; LR selects the SETUP continuation after its length and CRC pass.
+; Autonomous USB device, low or full speed, with an interrupt IN endpoint 1
+; (v0.3 ISA, docs/isa.md): usb_enum plus endpoint 1, which reports pins. Each
+; IN to endpoint 1, once configured, gets a 2-byte DATA0/DATA1 packet:
+; [0] = P16-P23 (ui[4:0]) and [1] = P24-P31 (V0-V7, for example written by
+; core 1). 256 of the bank's 256 words, descriptor tables included; the table
+; reads, CMPW, `jmp !t` and `flag tog` make the room.
+;
+; Retries: a report is sampled once, when the first IN for it arrives, and
+; held until the host ACKs it. A retry after a lost ACK resends the same bytes
+; with the same DATA toggle, even if the inputs changed and even after EP0
+; transfers in between. The ACK clears the report and flips the toggle.
+; SET_CONFIGURATION empties the report and resets the toggle to DATA0. A bus
+; reset deconfigures the device, so endpoint 1 is silent until the next
+; SET_CONFIGURATION (docs/usb-enumeration.md#interrupt-in-retry-behavior).
+;
+; One core (core 0) with the line unit doing NRZI, bit stuffing, bit timing and
+; the EOP; pe.usbenum.load_writes() is the whole host side.
+; Defines (pe.usbenum): DP = the line unit's TXP/RXP pin, DM = the next pin, so
+; "DM high" is J at either speed: low speed has D+ on DP and the 1.5k pull-up
+; on D-; full speed has D- on DP and the pull-up on D+. TURN = the delay before
+; a response: 63 at low speed (32 clocks per bit), 4 at full speed (4).
+; Line unit: LINECFG = 0x49F3 (EN | NRZI | STUFF_K 6 | STUFF_ONES | DIFF |
+;   END 1 (SE0, then J) | END_BITS 2 | RX_EN); LINEDIV = 32 << 16 | 32 << 8
+;   (low speed) or 4 << 16 | 4 << 8 (full speed) at 48 MHz, CLKDIV 1.
+; CRCCTRL: poly 0x8005, 16 bits, IN_TAP and OUT_TAP: received DATA is read bit
+;   by bit through the CRC (residue 0x800D), and transmitted payload is sent
+;   bit by bit through it.
+; SHIFTCTRL: both right, no autopush or autopull.
+;
+; Persistent state:
+;   r3  token filter: the 16 bits after a token's PID (address, endpoint 0,
+;       CRC5) as `mov r, ::isr` shows them; endpoint 1's is r3 XOR EP1_K.
+;   r2  control transfer: [7:0] = the descriptor table word of the next packet,
+;       [8] = its DATA toggle (0: DATA1), [15:10] = bytes left. With F_ADDR:
+;       the address SET_ADDRESS gave, then its filter, until the status stage.
+;   r1  the complement of the outstanding EP1 report, or zero when there is
+;       none. Report bits 7:5 are zero on the chip, so a held report is never
+;       zero. ISR keeps it while an EP0 IN reuses r1 as the table pointer.
+;   LR  the SETUP continuation, chosen while wLength and the CRC arrive and
+;       taken (`ret`) only after both pass.
+;   F_STALL, F_ADDR, F_SENT (our EP0 DATA awaits the host's ACK), F_EXP and
+;   F_SETUP (DATA expected after an OUT or SETUP to us), F_CFG (configured),
+;   F_T1 (endpoint 1's toggle), F_SENT1 (our EP1 DATA awaits the ACK).
+; r0 is scratch. Our own packets come back through the receiver and are
+; dropped (`echo`).
+;
+; Assumption: core 0 is the sole writer of the flags F0-F7 while this runs (no
+; other core and no host write to FSET or FCLR; reading them is fine). The
+; timing and SETUP-continuation check in test/model/usb_ep1_timing.py uses it
+; (test_usb_enum_ep1.py -k deadlines). The stock checker (python -m pe.timing)
+; treats flags as the outside world, so it reports the `ret` after `handshake`
+; as reachable with a stale LR: a path on which F_SETUP is clear at
+; `got_data0` and set at `handshake`, which only another writer can make.
 .program usb_enum_ep1
 .origin 0                          ; descriptors live in core 0's bank
 .shift_in right
@@ -36,7 +83,8 @@ reset:                             ; power-up and bus reset: the default address
     flag clr F_ADDR
     flag clr F_CFG
     flag clr F_STALL
-    ldi r1, 0
+    ldi r1, 0                      ; no report (no observable effect: endpoint 1
+                                   ; is off until SET_CONFIGURATION empties it)
     ldi r2, dev                    ; no transfer
     wait 1 pin DM                  ; J
 idle:

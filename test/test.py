@@ -1440,7 +1440,10 @@ async def test_usb_autonomous_ep1_ls(dut):
 
 
 async def check_usb_autonomous_ep1(dut, speed):
-    """Observe raw interrupt IN retries while core 1 changes the input byte."""
+    """Raw interrupt IN packets while core 1 changes the input byte: a retry
+    after a lost ACK and after an EP0 transfer resends the first report
+    (DATA0); the host's ACK releases it (DATA1 with new inputs), and the ACK
+    of that DATA1 rolls the toggle back to DATA0."""
     from pe import usb, usbenum
     import sys
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "model"))
@@ -1498,13 +1501,19 @@ async def check_usb_autonomous_ep1(dut, speed):
 
     following = await bridge(acknowledge_and_poll)()
     assert following == usb.data_packet(usb.PID_DATA1, b"\x1b\x5a")
+    # The ACK of DATA1 rolls the toggle over to DATA0, with a fresh report.
+    spi.set_low_inputs(0x09)
+    await ClockCycles(dut.clk, 20)
+    rollover = await bridge(acknowledge_and_poll)()
+    assert rollover == usb.data_packet(usb.PID_DATA0, b"\x09\x5a"), rollover
+    await bridge(lambda: (h._steps(2), h._send(usb.handshake(usb.PID_ACK)), h.gap()))()
     watcher.cancel()
     assert all(2.0 <= t <= 6.5 for t in h.turnarounds), (min(h.turnarounds), max(h.turnarounds))
     st = usbenum.decode_state((await spi.read(sim.A_FSET))[0] & 0x3F,
                               (await spi.read(sim.core_reg(0, sim.C_R0 + 3)))[0])
     assert st == dict(address=7, configured=True, pending_address=False, stalled=False), st
-    dut._log.info("EP1 %s speed: initial/retry/after EP0 %s, after ACK %s; turnaround %.3f–%.3f bit times",
-                  speed, initial.hex(), following.hex(), min(h.turnarounds), max(h.turnarounds))
+    dut._log.info("EP1 %s speed: initial/retry/after EP0 %s, after ACK %s, rollover %s; turnaround %.3f–%.3f bit times",
+                  speed, initial.hex(), following.hex(), rollover.hex(), min(h.turnarounds), max(h.turnarounds))
 
 
 # ------------------------------------------------------------------ USB full speed (study)

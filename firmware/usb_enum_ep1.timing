@@ -5,6 +5,10 @@
 ; Bounds use adjust=-3..2 for those intervals and assume a free line transmitter.
 ; test_usb_enum_ep1.py combines these deadlines with an exact-image check of
 ; the SETUP continuations, including the CALL abandoned on rejection or reset.
+; That check (test/model/usb_ep1_timing.py) tracks the flags exactly, which
+; holds only while core 0 is the sole writer of F0-F7: no other core and no
+; host writes FSET or FCLR. The stock `python -m pe.timing` takes flags as the
+; outside world and fails here on its CALL/RET lint (see the firmware header).
 @point in_tmo at=got_in+1
 @point hs_tmo at=handshake+2
 @point hs_out at=handshake+4

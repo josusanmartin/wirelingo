@@ -345,26 +345,36 @@ this result applies to it.
 ## Interrupt-IN retry behavior
 
 `firmware/usb_enum_ep1.pasm` implements a vendor interrupt IN endpoint in
-256 words, including descriptor tables. It reports five input pads and eight
-virtual pins. The firmware complements the sampled report and holds it in a
-register so a zero report can be distinguished from an empty cache. EP0 can
-complete a control transfer while an EP1 report is pending.
+256 words, descriptor tables included. It reports five input pads and eight
+virtual pins. The firmware samples a report when the first IN for it arrives
+and holds it, complemented, in a register, so a zero report is told apart
+from an empty one. It resends that report until the host ACKs it, also after
+the inputs change and across EP0 control transfers.
 
 | Event | EP1 DATA PID | Report bytes |
 |---|---|---|
 | First poll | DATA0 | `05 A5` |
 | Poll after the inputs change and the ACK is lost | DATA0 | `05 A5` |
 | Poll after a completed EP0 descriptor transfer | DATA0 | `05 A5` |
-| Poll after the host acknowledges the outstanding report | DATA1 | `1B 5A` |
+| Poll after the host acknowledges that report | DATA1 | `1B 5A` |
+| Poll after the host acknowledges the DATA1 | DATA0 | `09 5A` |
 
-`test_usb_autonomous_ep1_fs` and `test_usb_autonomous_ep1_ls` compare raw packets,
-including the CRC, with core 1 driving the virtual pins and SPI deselected.
-The [model suite](../test/model/test_usb_enum_ep1.py) also checks malformed ACKs,
-bad SETUP packets, rejected configuration, and cache invalidation on accepted
-configuration and bus reset. At full speed the exact-image timing check bounds
-the EP1 response start at 15–20 project clocks against an 8–26 clock window.
-The longest SETUP continuation reaches echo within 22 clocks of the ACK queue
-write. The 16 queued ACK bits take 64 clocks before EOP.
+`test_usb_autonomous_ep1_fs` and `test_usb_autonomous_ep1_ls` run this
+sequence in RTL simulation and compare raw packets, CRC included, with core 1
+driving the virtual pins and SPI deselected. The
+[model suite](../test/model/test_usb_enum_ep1.py) also checks malformed ACKs,
+bad SETUP packets and a rejected configuration, none of which releases the
+report, and that SET_CONFIGURATION empties it. A report still unacknowledged
+at a bus reset is never resent: the reset deconfigures the device, endpoint 1
+stays silent until SET_CONFIGURATION, and that empties the report. (The
+reset's own `ldi r1, 0` has no observable effect.)
+
+At full speed the exact-image timing check bounds the EP1 response start at
+15–20 project clocks, inside the 8–26 clock window. The longest SETUP
+continuation reaches `echo` within 22 clocks of the ACK queue write, and the
+16 queued ACK bits take 64 clocks before EOP. The check follows the flags
+exactly, which holds while core 0 is their only writer (the firmware's
+header).
 
 ## What remains
 

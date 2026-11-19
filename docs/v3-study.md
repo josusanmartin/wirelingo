@@ -335,8 +335,18 @@ This needs no respin and can go to `main` as a firmware change.
 cd ~/dev/protoemu-v3
 PYTHONPATH=tools python -m pytest -q test/model                    # everything (~10 min)
 PYTHONPATH=tools python -m pytest -q test/model/test_v3_isa.py test/model/test_v3_usb_ep1.py test/model/test_v3_eth_fcs.py
-PYTHONPATH=tools python -m pe.timing firmware/usb_enum_ep1.pasm --timing firmware/usb_enum_ep1.timing -D DP=0 -D DM=1 -D TURN=4
 PATH=$HOME/tools/oss-cad-suite/bin:$PATH syn/v3-study/synth.sh V3_CMPW V3_CMPW_SPLIT V3_NT V3_TBL V3_TBL_OSR V3_BANKREL V3_TOG
+```
+
+The study checked `usb_enum_ep1`'s turnaround with the stock checker
+(`python -m pe.timing` with `firmware/usb_enum_ep1.timing`). Today's firmware
+keeps an unacknowledged report and chooses each SETUP continuation by CALL
+and RET. The stock checker takes flags as the outside world, so its CALL/RET
+check fails on it. The current check tracks the flags exactly, on the
+assumption that core 0 alone writes them (the firmware's header):
+
+```sh
+PYTHONPATH=tools python -m pytest -q test/model/test_usb_enum_ep1.py -k deadlines
 ```
 
 Commits, in order: the model/assembler/checker support; CMPW and `jmp !t` in

@@ -166,11 +166,18 @@ def test_unacknowledged_report_retains_the_whole_packet(speed, cores):
         mh.step(20)
         poll(usb.PID_DATA0, b"\x05\xa5", "valid SET_CONFIGURATION clears the report")
         peer.gap()
+        # That report is still unacknowledged at a bus reset. The reset
+        # deconfigures the device: endpoint 1 stays silent at the new address
+        # until SET_CONFIGURATION, which empties the report.
         peer.bus_reset(**SHORT_RESET)
-        configure(peer, address)
+        peer.control_write(0, bytes([0x00, 5, address, 0, 0, 0, 0, 0]))
+        peer._send(usb.token(usb.PID_IN, address, 1))
+        assert peer._response() is None, "endpoint 1 answered before SET_CONFIGURATION"
+        peer.gap()
+        set_configuration(1)
         set_inputs(mh, 3, 0x5A)
         mh.step(20)
-        poll(usb.PID_DATA0, b"\x03\x5a", "bus reset clears the report")
+        poll(usb.PID_DATA0, b"\x03\x5a", "first report after a bus reset and SET_CONFIGURATION")
         acknowledge(ack_symbols())
 
     assert all(2.0 <= t <= 6.5 for t in peer.turnarounds), peer.turnarounds
