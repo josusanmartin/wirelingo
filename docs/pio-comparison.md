@@ -250,7 +250,7 @@ protoemu at 87.43 kHz.
   compares): 17 ticks, about 1.9 bit times. The rest is its slower SCL, a
   data bit of 9 ticks (11.44 µs) against PIO's 10 µs. At the release a byte
   was 89 ticks (111 µs) at 8 ticks per bit. START and repeated START each
-  hold SDA low for 5.0 µs before the next SCL falling edge.
+  hold SDA low for 5.08 µs (4 ticks) before the next SCL falling edge.
 * **SCL timing.** Measured inside the transfers: protoemu holds SCL 6.34 µs
   high (5 ticks of the 63.5-clock divider at 50 MHz) and at least 5.08 µs
   low. pico-examples holds it 5.00 µs high, but low
