@@ -84,6 +84,39 @@ class SpiPortModel:
             self.load_word()
 
 
+class PortValue:
+    """What the demo board SDK's `.value` returns, a microcotb LogicArray, cut down to the
+    operators that type has: it converts to int and takes &, |, ^, ~ and comparisons, and
+    it has no shift and no arithmetic with an int on the left. The driver must go through
+    int()."""
+
+    def __init__(self, v):
+        self._v = v
+
+    def __int__(self):
+        return self._v
+
+    __index__ = __int__
+
+    def __eq__(self, other):
+        return self._v == int(other)
+
+    def __and__(self, other):
+        return PortValue(self._v & int(other))
+
+    def __or__(self, other):
+        return PortValue(self._v | int(other))
+
+    def __xor__(self, other):
+        return PortValue(self._v ^ int(other))
+
+    def __invert__(self):
+        return PortValue(~self._v & 0xFF)
+
+    def __bool__(self):
+        return bool(self._v)
+
+
 class FakeTT:
     """Just enough of the demo board's `tt` object: ui_in.value / uo_out.value."""
 
@@ -93,12 +126,12 @@ class FakeTT:
 
         @property
         def value(self):
-            return self._v
+            return PortValue(self._v)
 
         @value.setter
         def value(self, v):
-            self._v = v
-            self.port.pins(v)
+            self._v = int(v)
+            self.port.pins(self._v)
 
     class _Out:
         def __init__(self, port, mh):
@@ -107,7 +140,7 @@ class FakeTT:
         @property
         def value(self):
             uo, _, _ = self.mh.chip.outputs()
-            return uo | (self.port.miso << 7)
+            return PortValue(uo | (self.port.miso << 7))
 
     def __init__(self, mh):
         self.port = SpiPortModel(mh)

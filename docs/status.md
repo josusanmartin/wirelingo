@@ -142,7 +142,7 @@ yet, so neither archive is published ([docs/release-evidence.md](release-evidenc
   process then wrote random data through USB and read it back, 350 of 350 round
   trips equal, over 2 MB at 17.6 kB/s, a rate set by the Python loop. (That was
   `usb_fs_dev` before the got_in guard of 2026-11-04; not re-run on the board
-  with the 142-word one yet.) Details and
+  with the current 159-word one yet.) Details and
   limits: [fpga/kv260/README.md](../fpga/kv260/README.md); the kernel and step logs
   of the enumeration runs, which hold part of these counts, are in
   [evidence/kv260-usb-20261030/](../evidence/kv260-usb-20261030/README.md).

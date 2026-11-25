@@ -118,7 +118,8 @@ class ProtoEmu:
     def _bit(self, b):
         self.ui = (self.ui & ~(1 << MOSI)) | (b << MOSI)
         self._set_ui()
-        r = (self.tt.uo_out.value >> 7) & 1
+        # .value is the SDK's LogicArray: it converts to int but has no shift operator
+        r = (int(self.tt.uo_out.value) >> 7) & 1
         self.ui |= 1 << SCK
         self._set_ui()
         self.ui &= ~(1 << SCK)
