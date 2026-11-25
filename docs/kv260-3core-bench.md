@@ -5,8 +5,10 @@ against far ends that are not the Kria itself: a separate Linux PC as the USB ho
 a Linux laptop's Ethernet port, and real parts on a breadboard. This page covers the
 FPGA apps, the scripts on both sides and the commands in order. Every result these
 demos give is evidence of the RTL in FPGA fabric (3.3 V LVCMOS33 pads), not of
-silicon and not of the IHP pads or the Tiny Tapeout mux. Nothing on this page has
-run on the board yet; the tests named here are model and RTL-simulation tests.
+silicon and not of the IHP pads or the Tiny Tapeout mux. On the board so far: the
+three apps' smoke tests (2026-11-17, results below), against the chip's own fabric
+only. The demos on this page, against real far ends, have not run on the board yet;
+their tests are model and RTL-simulation tests.
 
 The general KV260 rules hold throughout ([fpga/kv260/README.md](../fpga/kv260/README.md)):
 one process on the board at a time; the load is `sudo xmutil unloadapp`, then
@@ -239,13 +241,15 @@ each build's output is its report directory's `drive_readback.txt`; the first
 readback's output was not kept, so it was rerun on the same checkpoints, no rebuild):
 4, 4 and 12 mA, SLOW, LVCMOS33, as each `build_info.json` records.
 
-| App | Built from | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
+| App | Built from (before the rebase; now) | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
 |---|---|---|---|---|---|---|---|
-| `protoemu3c48` (clk_div 25) | 1658d7a | 63ce1510 | 4 mA | +0.529 / +0.012 | SPI device clock (400 MHz) internal; its crossings are cut at this clock | 13605 / 7211 | `37284f02c2cff8abd295e6ad017c5b8a90dac0036f84ac75645a6e64f3905035` |
-| `protoemu3c` (clk_div 24) | 0dc5765 | 63ce1510 | 4 mA | +0.050 / +0.018 | SPI device -> protoemu clock (2.5 ns budget) | 13608 / 7211 | `a7c0ede7a0a603c172c1e8efd3e57645f3e5fd1918b78b3d5fa293bb76706dbf` |
-| `protoemu3c12ma` (clk_div 24) | 260ddb1 | d33ded58 | 12 mA | +0.148 / +0.017 | protoemu clock -> SPI device (2.5 ns budget) | 13596 / 7211 | `8d9c3a1f7eecfd4f6df7564c031338585c18bd3392aeaad027fa8156affb8a8d` |
+| `protoemu3c48` (clk_div 25) | 1658d7a; b434e27 | 63ce1510 | 4 mA | +0.529 / +0.012 | SPI device clock (400 MHz) internal; its crossings are cut at this clock | 13605 / 7211 | `37284f02c2cff8abd295e6ad017c5b8a90dac0036f84ac75645a6e64f3905035` |
+| `protoemu3c` (clk_div 24) | 0dc5765; de52eda | 63ce1510 | 4 mA | +0.050 / +0.018 | SPI device -> protoemu clock (2.5 ns budget) | 13608 / 7211 | `a7c0ede7a0a603c172c1e8efd3e57645f3e5fd1918b78b3d5fa293bb76706dbf` |
+| `protoemu3c12ma` (clk_div 24) | 260ddb1; fee5a20 | d33ded58 | 12 mA | +0.148 / +0.017 | protoemu clock -> SPI device (2.5 ns budget) | 13596 / 7211 | `8d9c3a1f7eecfd4f6df7564c031338585c18bd3392aeaad027fa8156affb8a8d` |
 
-The commits differ only in host software, tests and docs, not in any RTL input, so
+"Built from" is the commit each `build_info.json` records (and pe_lab reads back),
+on this branch before it was rebased onto 9b7e4cf, then the same change after the
+rebase. The commits differ only in host software, tests and docs, not in any RTL input, so
 the three carry one RTL revision; the digest covers the staged RTL and fabric
 sources (the 12 mA build's staged `kv260.xdc` has the DRIVE line, hence its own
 digest). `protoemu3c`'s +0.050 ns is below the v0.3 builds recorded in
@@ -257,12 +261,50 @@ and paths redacted: [v03-20261117-3c48](../fpga/kv260/reports/v03-20261117-3c48/
 [v03-20261117-3c12ma](../fpga/kv260/reports/v03-20261117-3c12ma/). The bitstreams stay
 on the build host (`~/protoemu-flow/bl-fpga-3core/fpga-{3c48,3c,3c12ma}/build/out/`)
 and in the builder's untracked output directories; install with the commands above.
-None has been on the board yet.
+
+### Board smoke tests of the three apps (2026-11-17, the orchestrator; RTL in FPGA fabric)
+
+`board_smoke.py --app X --out-dir fpga/kv260/out-bl/<d>` for each app in turn
+(phases install, load, smoke), 19:50-19:55 UTC: **ALL PASS, exit 0, on all
+three.** The records are verbatim:
+[v03-20261117-3c/board_smoke.log](../fpga/kv260/reports/v03-20261117-3c/board_smoke.log),
+[v03-20261117-3c48/board_smoke.log](../fpga/kv260/reports/v03-20261117-3c48/board_smoke.log),
+[v03-20261117-3c12ma/board_smoke.log](../fpga/kv260/reports/v03-20261117-3c12ma/board_smoke.log).
+Each installed the bitstream with the sha256 above, RTL revision `1ea5cb7` (the
+`src/` of main, CRC retime included), and checked it against the checkout's.
+
+| App | Clock measured (bring-up) | ID | Quad host port, SCK = clk (4096 words; 64-word write) | v2 demos |
+|---|---|---|---|---|
+| `protoemu3c` | 49.9981 MHz | 0x50453303 | 199.9 Mbit/s; 193.6 Mbit/s | call, la, spi, i2c |
+| `protoemu3c48` | 48.0006 MHz | 0x50453303 | 191.9 Mbit/s; 185.8 Mbit/s | call, la, i2c |
+| `protoemu3c12ma` | 49.9995 MHz | 0x50453303 | 199.9 Mbit/s; 193.6 Mbit/s | call, la, spi, i2c |
+
+What ran, from the logs, on each:
+* the load: `unloadapp` (Ok), `loadapp` (`Loaded with slot_handle 0`), `listapps`
+  with the app as the one active row; PMOD0 and PMOD1 `00000000` before and after;
+* bring-up: the identity against `expected_build.json`; the clock; ID
+  `0x50453303` (v0.3, 3 cores, 3 banks); register rounds on all three cores;
+  pins; the UART ring 0 -> 1 -> 2 -> 0; uart_tx_pin and uart_rx_pin; quad;
+  CRC32 on all three cores at once (`0xDBA5645A`, `0x4F54EE58`, `0x981ADEAB`,
+  each the zlib-checked value, as on 2026-11-10): the retimed CRC step in fabric;
+* spim_test: the 12 configurations of the fabric SPI master, on protoemu's clock
+  and the 45.93 MHz alternate one (183.6 Mbit/s quad there);
+* v2_demo: call (registers equal the model's), la (synchronous, and asynchronous
+  from the alternate clock: 240 of 240 edges, including at 48 MHz, where it needs
+  the alternate-clock ratio of that build), spi (pe_lab's SPI device; 50 MHz apps
+  only, by design), i2c (the chip's i2c_master against its own i2c_device on
+  another core, in the fabric: not a real part).
+
+What these are not: no PMOD pin was enabled, so nothing reached a real far end;
+the 12 mA build was smoke-tested, its drive was not exercised. The PC, laptop and
+parts demos above are still to run. The protocol results in the README's tables
+remain the v0.2 RTL's.
 
 ### KV260 RTL simulation at 3 cores (2026-11-17, runner1)
 
 `make -C fpga/kv260/sim KV260_CORES=3` (kv260_top, pe_spim, pe_lab and the staged
-3-core `src/`, cocotb and Icarus) at commit 0dc5765 of this branch, which includes
+3-core `src/`, cocotb and Icarus) at commit 0dc5765 of this branch (de52eda after
+the rebase), which includes
 the host changes here (`usb_demo.py`, `v2_demo.py`'s alternate-clock ratio,
 `bringup_kria.py`): TESTS=5 PASS=5 FAIL=0 (test_bringup_steps, test_spim, test_lab,
 test_usb_demo, test_usb_demo_wiring), 1488 s on a loaded runner1. The runs recorded
@@ -271,7 +313,7 @@ in fpga/kv260/README.md (5 of 5 at 6269400 and 05c58f6) predate the CRC retime.
 ### The other demos on the cycle model at 3 cores (2026-11-17, runner1)
 
 Each `--model` path unmodified through `model_cores.py 3` (ID 0x50453303), at commit
-ddc3f09 of this branch:
+ddc3f09 of this branch (ec6395a after the rebase):
 
 | Demo | Runs | Result | Wall time |
 |---|---|---|---|

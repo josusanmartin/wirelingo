@@ -7,7 +7,12 @@ accept those IDs and v0.2's `0x50450002`. Evidence: Vivado place and
 route with timing met on both, RTL simulation of the KV260 design at both
 core counts, the host tools on the cycle model, and, **RTL in FPGA fabric**,
 the 3-core bitstream on the KV260 (2026-11-10, `board_smoke.py`: ALL PASS,
-exit 0). The 2-core v0.3 bitstream has not run on the board ([v0.3 status](#v03-status)).
+exit 0, before the CRC retime) and, with the retime (RTL revision `1ea5cb7`),
+the three 3-core apps `protoemu3c`, `protoemu3c48` and `protoemu3c12ma`
+(2026-11-17, `board_smoke.py`: ALL PASS on each; smoke tests against the chip's
+own fabric, no real far end:
+[docs/kv260-3core-bench.md](../../docs/kv260-3core-bench.md#board-smoke-tests-of-the-three-apps-2026-11-17-the-orchestrator-rtl-in-fpga-fabric)).
+The 2-core v0.3 bitstream has not run on the board ([v0.3 status](#v03-status)).
 Everything below that section is v0.2 (2 cores) and was measured on the
 board as its dates say.
 
@@ -309,6 +314,11 @@ against a stand-in board: `test/model/test_kv260_3core.py` (model suite
 3088 passed, 29 skipped at `0e4e6f0`).
 
 ### Board (2026-11-10, the orchestrator; RTL in FPGA fabric)
+
+This run predates the CRC retime (2026-11-12). The current RTL's three 3-core apps
+passed the same smoke tests on 2026-11-17:
+[docs/kv260-3core-bench.md](../../docs/kv260-3core-bench.md#board-smoke-tests-of-the-three-apps-2026-11-17-the-orchestrator-rtl-in-fpga-fabric),
+logs in `reports/v03-20261117-{3c,3c48,3c12ma}/board_smoke.log`.
 
 The 3-core build above (`build.sh --cores 3` from `38cf46e`, RTL revision
 `5ff5e08`, digest `a3b41f96`, built 2026-11-10 20:14:45 UTC;
