@@ -16,30 +16,16 @@ logic. Each core executes one 32-bit instruction per tick and has:
 * 8-word FIFOs to the host, which can be joined into one 16-word TX FIFO.
 
 This chip is the **8x4 build with three cores and three SRAM banks**, ISA
-v0.3, at a **48 MHz** project clock. It is the release build: a clean
-harden of the shipping commit `2c97c15` passed the release check on
-2026-11-16, at the levels STA, gate level (functional and with SDF),
-precheck and formal equivalence ([records](../evidence/8x4-release-20261116/README.md)). Nothing has been
-fabricated. Its
-layout passes signoff (DRC, LVS and antenna clean) and, in static timing,
-meets 48 MHz at every corner: the worst non-latch setup slack at the slow
-corner is +0.4304 ns, a margin that belongs to this placement (a run with a
-moved placement missed 48 MHz), hold at least +0.105 ns. 50 MHz is met at the typical
-and fast corners and missed at the slow corner by 0.40 ns. The netlist is
-formally equivalent to the RTL under the checker's model, and passes the
-gate-level release tests, functional and with SDF delays
-([physical.md](physical.md#the-3-core-release-candidate-2026-11-15)).
-Full-speed USB needs exactly 48 MHz, which closes at every corner. The
-in-core 10BASE-T FCS receiver (`eth10_rx_fcs`) and the RMII examples require
-50 MHz, which the slow corner does not meet; 10BASE-T's other programs run at
-40 MHz (every corner, inferred from the 48 MHz STA, not timed separately) or
-50 MHz, not 48. 10BASE-T receive meets 802.3's
-±13.5 ns edge jitter at 50 MHz; at 40 MHz it tolerated ±12 ns in a one-off
-model sweep. The 2-core 8x4 build is not a live option (a 2-core harden of
-the current RTL misses 48 MHz at the slow corner), and the 6x4, 2-core fo6
-results are historical.
+v0.3, at a **48 MHz** project clock. Its layout passes signoff and Tiny
+Tapeout's precheck, and static timing meets 48 MHz at every corner. Nothing
+has been fabricated. Full-speed USB needs exactly 48 MHz; the 10BASE-T
+programs need 40 or 50 MHz, and 50 MHz is not met at the slow corner, so USB
+and 10BASE-T cannot run at the same time. Details:
+[release.md](release.md).
 
 Programs live in on-chip SRAM: each core has its own bank of 256 instructions.
+In the pin table, P*n* is logical pin *n*, the number firmware uses: P0-P7
+are `uio[0..7]`, P8-P14 are `uo[0..6]`, P16-P20 are `ui[0..4]`.
 
 The instruction set is inspired by the RP2040's PIO, with additions that make
 real protocols fit:
@@ -86,7 +72,7 @@ device or the UART-over-USB pairs, and none of the bench firmware (MDIO,
 QSFP-style, PMBus), `pps_capture`, `eth10_reply`, the blind-test firmware or
 v0.3's three programs.
 Four of those programs (UART RX, I2C master, CAN RX
-and the autonomous USB device) were changed afterwards, on `fault-fixes`, and
+and the autonomous USB device) were changed afterwards, on 2026-11-03, and
 need an FPGA rerun before those results apply to them. None of it has run on
 silicon yet.
 The release build's netlist is formally proved equivalent to the v0.3
@@ -102,28 +88,11 @@ The full specification is in `docs/isa.md` in the repository.
 The host talks to the chip over SPI mode 0:
 
 * `ui[7]` = CS_n, `ui[6]` = SCK, `ui[5]` = MOSI, `uo[7]` = MISO.
-* SCK up to the project clock: 1 bit per SCK (48 Mbit/s at 48 MHz), or in an
-  optional quad mode 4 bits per SCK (192 Mbit/s on the wire at 48 MHz) on
-  ui[5:2] / uo[7:4] (docs/isa.md §6.1). The rates were shown at a 50 MHz
-  clock in RTL simulation (a quad burst moves 193 Mbit/s of payload) and in
-  FPGA fabric (the v0.2 RTL, and the v0.3 RTL in its 2026-11-10 smoke run), where
-  the KV260's own fabric SPI master runs on the chip's 50 MHz clock: 199.9
-  Mbit/s for 4096-word quad bursts, 193.6 Mbit/s for a 64-word write, and
-  183.6 Mbit/s from a separate 45.93 MHz clock (`fpga/kv260/README.md`).
-  Through the Tiny Tapeout pads and the demo board they are unmeasured; at
-  SCK = clk the host has half a clock period, less pad and board delays, to
-  sample MISO. STA at the tile's pins (not silicon) closes at 50 MHz SCK
-  only while the delay between the host's pins and the tile's (pads, pin mux
-  and board), SCK in plus MISO back, stays within about 6.8 ns, 3.4 ns each
-  way if equal, on an earlier 3-core layout (GRT-estimated); at 48 MHz the
-  same slack gives about 3.6 ns each way (an estimate). A slower path needs a
-  slower SCK, about 21 MHz for 10 ns
-  (docs/isa.md §6.1, "Pad timing"). The default demo-board
-  driver (`tools/micropython/protoemu.py`) bit-bangs the port from MicroPython
-  and is far slower than either figure (an estimate: it has not been
-  measured). The optional PIO/DMA transport it points to (`quad_spi.py`,
-  docs/board-transport.md) defaults to SCK at half the project clock, at most
-  96 Mbit/s on the wire at 48 MHz, and has not run on a board.
+* By design SCK runs up to the project clock: 1 bit per SCK, or in an
+  optional quad mode 4 bits per SCK on ui[5:2] / uo[7:4] (docs/isa.md §6.1).
+  Through the pads, plan on SCK at half the project clock or less for reads
+  (24 MHz at 48 MHz): see "Host port speed" below. The project clock must be
+  running, at or above the SCK rate, for the port to answer.
   Reads have 8 dummy SCK (one byte) after the address.
 * Transaction: `cmd addr[15:0] data…`. The commands are 0x02 write, 0x03 read,
   0x0A write-fixed and 0x0B read-fixed. Data is 32-bit big-endian words.
@@ -131,8 +100,9 @@ The host talks to the chip over SPI mode 0:
   `0x50452203` on a 2-core build, `0x50450002` on the 6x4 v0.2 chip
   (docs/isa.md §6.2).
 
-On the demo board, copy `tools/micropython/protoemu.py`, `protoemu_fw.py` and
-`bringup.py` to the RP2350, then:
+None of the steps below has run on a demo board yet. On the demo board, copy
+`tools/micropython/protoemu.py`, `protoemu_fw.py` and `bringup.py` to the
+RP2350, then:
 
 ```
 import bringup
@@ -171,6 +141,39 @@ Clock per demo: 48 MHz for UART/I2C/SPI/USB, 40 MHz for 10BASE-T
 The optional [PIO/DMA transport](board-transport.md) keeps the same driver
 interface. It requires explicit state-machine/GPIO ownership and a compatible
 PIO GPIO window; its board throughput and sampling margin are unmeasured.
+
+### Host port speed
+
+Nothing has measured the host port through the Tiny Tapeout pads or from the
+demo board.
+
+* **In simulation and in FPGA fabric** the port runs at SCK = clk: 48 Mbit/s
+  at 48 MHz, or 192 Mbit/s on the wire in quad mode. The rates were shown at
+  a 50 MHz clock in RTL simulation (a quad burst moves 193 Mbit/s of
+  payload) and in FPGA fabric (the v0.2 RTL, and the v0.3 RTL in its
+  2026-11-10 smoke run), where the KV260's own fabric SPI master runs on the
+  chip's 50 MHz clock: 199.9 Mbit/s for 4096-word quad bursts, 193.6 Mbit/s
+  for a 64-word write, and 183.6 Mbit/s from a separate 45.93 MHz clock
+  (`fpga/kv260/README.md`).
+* **Through the pads, reads are bounded by the round trip.** The host samples
+  MISO half an SCK period after the chip launches it, less the delay of SCK
+  going in and the data coming back. Sign-off assumes a 4 ns round trip
+  outside the tile (2 ns each way: a short board trace, with no pad or pin
+  mux in it). Tiny Tapeout's estimate for this process, as the competition's
+  FAQ quotes it, is about 10 ns through the pads and mux: an estimate with no
+  silicon behind it. By the formula in docs/isa.md §6.1 ("Pad timing") a
+  10 ns round trip bounds read data at about 38 MHz SCK, so reads at
+  SCK = clk = 48 MHz are not expected to work through the pads. Reads at
+  SCK = clk/2 have margin: at 24 MHz the SCK low time leaves 17.6 ns for the
+  round trip. These are STA figures at the tile's pins, not silicon.
+* **Writes are unaffected:** SCK and the data travel the same way, so the
+  round trip does not limit them.
+* The default demo-board driver (`tools/micropython/protoemu.py`) bit-bangs
+  the port from MicroPython and is far slower than any of these figures (an
+  estimate: it has not been measured). The optional PIO/DMA transport
+  (`quad_spi.py`, docs/board-transport.md) defaults to SCK at half the
+  project clock, at most 96 Mbit/s on the wire at 48 MHz, and has not run on
+  a board.
 
 ## External hardware
 
@@ -254,4 +257,37 @@ derived from the specifications, not yet validated on silicon):
   pull-ups to 3.3 V.
 * **CAN:** a 3.3 V transceiver (for example SN65HVD230); TXD from an output
   pin, RXD to an input pin.
-* **SWD / JTAG:** direct to the target's debug header at 3.3 V.
+* **JTAG:** direct to the target's debug header at 3.3 V. (SWD exists on the
+  model only and is parked.)
+
+**The other demonstrated protocols**, protocol by protocol: what goes between
+the pins and the wire. Every row is from the specification, not validated:
+it comes from the protocol's specification or the part's usual application
+circuit, and none of these parts has been connected to the design. The pins
+are 3.3 V I/O, and nothing here establishes that they tolerate 5 V, so a 5 V
+bus needs a level shifter. Pins are assembler defines; each program's header
+in `firmware/` names the ones it uses.
+
+| Protocol (firmware) | Between the pins and the wire (from the specification, not validated) |
+|---|---|
+| DMX512 (`dmx512_tx`) | An RS-485 driver (TX to its DI, driver enabled); 120 Ω termination at the far end of the line |
+| Modbus RTU (`modbus_rtu`) | An RS-485 transceiver: TX to DI, DE to its driver enable, RX from RO; termination and bias resistors on the bus |
+| LIN (`lin_commander`, `lin_responder`) | A LIN transceiver on the 12 V bus (TXD, RXD); the commander node adds the 1 kΩ pull-up with its series diode |
+| NEC and RC-5 infrared (`nec_*`, `rc5_*`) | Transmit: an infrared LED with a transistor driver and a series resistor. Receive: a demodulating receiver module at 3.3 V, 38 kHz for NEC and 36 kHz for RC-5 |
+| I2S (`i2s_tx`) | None to a 3.3 V DAC that needs only BCLK, WS and SD; the program makes no master clock |
+| Wiegand (`wiegand_tx`, `wiegand_rx`) | Open-drain D0 and D1 with pull-ups; readers and panels are commonly 5 V, so a level shifter |
+| DShot600 (`dshot600`, `dshot_bidir`) | Direct to the ESC's signal input; the bidirectional form uses one `uio` pin with a pull-up |
+| DALI (`dali_ctrl`) | A DALI bus interface (the bus idles near 16 V and is shorted to signal; interfaces are usually opto-isolated) and a DALI bus power supply |
+| MIDI (`midi_rx`, `midi_tx`) | In: an opto-isolator, as the MIDI specification requires. Out: the current-loop resistors to a 5-pin DIN socket |
+| Quadrature encoder (`quad_enc`) | None for a 3.3 V encoder; pull-ups for open-collector outputs; a level shifter for a 5 V encoder |
+| HDMI-CEC (`cec`) | One open-drain `uio` pin on the CEC line, with the bus's pull-up to 3.3 V (27 kΩ in the specification) |
+| ISO 7816-3 (`iso7816`, `iso7816_clk`) | A card socket: I/O on an open-drain `uio` pin with a pull-up, CLK, RST and a 3 V card supply (class B); a 5 V card needs level shifting |
+| SMBus, PMBus, the QSFP-style map (`smbus_host`, `i2c_device`) | Pull-ups to 3.3 V on SDA and SCL, open drain |
+| WS2812 (`ws2812`) | A level shifter to the data input of LEDs powered at 5 V |
+| PS/2 (`ps2_device`) | Open-drain CLK and DAT with pull-ups; the bus is 5 V, so a level shifter |
+| 1-Wire (`onewire`) | A pull-up on DQ (open drain), 4.7 kΩ typical |
+| MDIO (`mdio_master`, `mdio_phy`) | A pull-up on MDIO; MDC is driven directly |
+| RMII (`rmii_*`, a study) | An external 10/100 PHY with an RMII interface and its 50 MHz reference clock |
+| HD44780 (`hd44780_4bit`) | A 3.3 V LCD module, directly; a 5 V module needs level shifting on the lines the LCD drives |
+| ATA PIO subset (`ata_pio`) | A 40-pin ATA connector; a device may drive 5 V TTL levels, so level shifting on the lines it drives |
+| UART, SPI, pulse timestamps (`uart_*`, `spi_master*`, `pps_capture`) | None at 3.3 V; RS-232 levels need a transceiver |
