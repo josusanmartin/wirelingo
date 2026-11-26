@@ -109,6 +109,38 @@ the package that was wrong or unsupported, as the first commit's message
 says, and the twelve Claude commits that follow, up to `2432c4e`, correct
 it, among them the I2C presets' timing margins.
 
+On 2026-11-25 and 26 the author gave two models the same instruction at the
+same time, a full audit and then improvements, without showing either the
+other's work: a Claude Fable 5.2 session in Claude Code, and a Codex session
+(its status line named the model `GPT-6.2-Astra`). Nothing in `src/` changed.
+
+* **The Claude session** started seven read-only audit agents (RTL,
+  write-up, toolchain, physical flow and CI, the unpushed code, evidence,
+  and the competition's rules), then builder agents, each in its own
+  worktree with one slice of the findings: the write-up; the host tools and
+  the demo-board driver; 10BASE-T in firmware at 48 MHz
+  ([eth10-48.md](eth10-48.md)); 32 more RTL mutants; the FPGA bench scripts;
+  the OCaml tools' parity with the changed Python ones; two sweeps of
+  sentences the day's changes had made stale. The session itself ran the
+  shuttle's precheck and two trial hardens on the build host
+  ([release-evidence.md](release-evidence.md#what-differs-from-the-templates-workflow-and-why)),
+  the gate-level runs of the post-freeze and blind-test modules, and the
+  integration: every builder's commits were read, cherry-picked and tested
+  together.
+* **Four fresh Claude agents** ran the second blind test, four protocols
+  each, under the conditions in [blind-test-2.md](blind-test-2.md). Their
+  71 new files went in as they wrote them; the session added the index
+  page and the gate-level run.
+* **The Codex session's audit** found, among other things, that three UART
+  receivers accepted a glitch as a start bit. A Claude agent reproduced each
+  finding before porting the changes by content; those commits' messages say
+  where they came from, and their trailers name Claude because Claude wrote
+  the ported text. One change of the audit's, to a frozen flow script, was
+  not ported.
+* **Not yet done for this batch:** the independent verifier has not reviewed
+  it. Until it has, the commits of these two days rest on the tests named in
+  their messages and on the builders' and the session's own checks.
+
 ## Who did what
 
 | Role | Who | What it did here |
@@ -119,16 +151,17 @@ it, among them the I2C presets' timing margins.
 | Parallel work | Claude sub-agents | self-contained tasks in their own git worktrees (FPGA bring-up, the reverse-engineering demo), reporting measured results back |
 | Independent verification | a separate Claude Code session, from 2026-11-02 | took each builder's item cold in its own checkout, reran the tests, attacked the claims and wrote a PASS or FAIL report; items and reports 000 to 078b are in [evidence/verifier/](../evidence/verifier/README.md) ([verification-story.md](verification-story.md#how-an-agents-claim-gets-checked)) |
 
-**The commit trailers, counted.** At `9d19fd4` (the commit before this page's
-last revision; `git log --format=%B | grep -i co-authored`), 708 of the 786
-commits carry a `Co-Authored-By` line, and two of them carry two (the
-package of 2026-11-19, above):
+**The commit trailers, counted.** At `06f98a8` (the commit before this page's
+last revision; `git log --format=%B | grep -i co-authored`), 848 of the 926
+commits carry a `Co-Authored-By` line, and three of them carry two (the
+package of 2026-11-19, above, and one documentation commit of 2026-11-25
+that a Fable 5.2 agent rebuilt from an Opus 5.5 one):
 
 | Trailer | Commits |
 |---|---|
-| `Claude Opus 5.5` | 575 |
+| `Claude Opus 5.5` | 595 |
 | `Claude Opus 5.5 (1M context)` (the same model with a longer context window) | 106 |
-| `Claude Fable 5.2` | 16 (8 of the release preparation of 2026-11-15 and 16, and 8 from 2026-11-25, above) |
+| `Claude Fable 5.2` | 137 (8 of the release preparation of 2026-11-15 and 16, and 129 of 2026-11-25 and 26, above) |
 | `GPT-6-Astra (Codex)` | 13 (11 of the review of 2026-11-12 and 13, and the 2 of 2026-11-19, above) |
 | none | 78 |
 
