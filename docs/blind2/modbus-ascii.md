@@ -90,8 +90,8 @@ Read for this: `docs/isa.md`, `docs/asm.md`, `docs/first-program.md`,
   of WAITs, 4 words more than a single WAIT.
 * **No read of the ISR's bit count.** The count of nibbles waiting is kept by
   hand in the status word (5 words).
-* `jmp !t` (v0.3) is used; on a v0.2 chip the program would need `jmp t`
-  around a jump at each of 2 places.
+* `jmp !t` (v0.3) is used once; a v0.2 chip would need `jmp t` around a
+  jump there.
 
 ## Reproduce
 

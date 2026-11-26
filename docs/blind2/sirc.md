@@ -35,7 +35,7 @@ Sources, all secondary: SB-Projects, *Sony SIRC Protocol*
 | Space | 0.6 ms | 600.0 us (from the end of a burst's last period to the next burst) | model, RTL |
 | Frame period | 45 ms start to start (SB) | 45.000 ms between copies (7200 ticks); 45.031 ms to the next word's frame | model at the real divider; RTL in ticks |
 | Receiver windows | none published | start 1.8 to 3.0 ms; 0: 0.3 to 0.9 ms; 1: 0.9 to 1.5 ms; space up to 1.0 ms; all to 30 us (`test_rx_window_edges`) | model |
-| Remote and module tolerance | module: burst +-4 carrier periods, delay 7 to 13 (Vishay Fig. 1) | reads remotes 10 % fast and slow through a module at +-100 us; reads its own transmitter through the module model at its corners | model; RTL one corner |
+| Remote and module tolerance | module: burst +-4 carrier periods, delay 7 to 13 (Vishay Fig. 1) | reads remotes 10 % fast and slow through a module at +-100 us; reads its own transmitter through the module model at its corners | model; RTL one setting |
 | End of frame | "wait at least 10 ms" after 12 or 15 bits (SB) | **5 ms**, for all lengths: a 20-bit frame of ones leaves only 6.6 ms before its repeat | model `test_rx_20_bits_of_ones_repeated` |
 
 ## What is not covered
