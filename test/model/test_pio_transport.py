@@ -185,6 +185,27 @@ def transport():
     return quad.QuadSPI([2, 3, 4, 5], [8, 9, 10, 11], 6, 7, 48000000, 5)
 
 
+def test_default_sck_is_conservative_and_more_is_explicit(board_api):
+    """No sck_hz: at most clk/8 (the board's pad and mux delays are unmeasured);
+    clk/2 only when asked for. A failed ID check says to lower sck_hz."""
+    bus = transport()
+    assert bus.sck_hz == 6000000 and bus.sck_hz <= bus.project_hz // 8
+    with pytest.raises(RuntimeError, match="read 55555555 at SCK 6000000 Hz.: retry with a lower sck_hz"):
+        bus.enable_quad()                                   # the fake's reads are 0x55555555, not an ID
+    bus.close()
+    board_api.dmas.clear()
+    fast = quad.QuadSPI([2, 3, 4, 5], [8, 9, 10, 11], 6, 7, 48000000, 5, sck_hz=24000000)
+    assert 6000000 < fast.sck_hz <= 24000000
+    fast.close()
+    board_api.dmas.clear()
+    pins = types.SimpleNamespace(**{'ui_in%d' % i: types.SimpleNamespace(gpio_num=i) for i in range(2, 8)},
+                                 **{'uo_out%d' % i: types.SimpleNamespace(gpio_num=4 + i) for i in range(4, 8)})
+    board_api.clock = 96000000                              # the SDK's system clock for a 48 MHz project
+    tt = types.SimpleNamespace(pins=pins, auto_clocking_freq=48000000)
+    assert quad.QuadSPI.from_tt(tt, 5).sck_hz == 6000000
+    assert quad.QuadSPI.from_tt(tt, 6, sck_hz=12000000).sck_hz == 12000000
+
+
 def test_dma_order_lifetime_close_and_driver_return_shape(board_api):
     bus = transport()
     assert bus.read(0x800) == 0x55555555

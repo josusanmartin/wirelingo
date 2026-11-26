@@ -101,6 +101,11 @@ def clock_config(system_hz, project_hz, sck_hz):
 class QuadSPI:
     def __init__(self, out_gpio, in_gpio, sck_gpio, cs_gpio, project_hz,
                  sm_id, sck_hz=None, timeout_us=100000):
+        """sck_hz: an upper bound for SCK. None (the default) is a conservative
+        project_hz // 8 (6 MHz at 48 MHz): the demo board's pad and mux delays
+        are unmeasured, and a read needs SCK's low time to cover the round
+        trip (docs/isa.md §6.1, "Pad timing"). Ask for more explicitly, up to
+        project_hz // 2, once a board has shown the margin."""
         import machine
         import rp2
         import time
@@ -131,7 +136,7 @@ class QuadSPI:
         check_gpio_window(out_gpio + in_gpio + (sck_gpio,), self.gpio_base)
         self.system_hz = machine.freq()
         self.pio_hz, self.divider, self.sck_hz = clock_config(
-            self.system_hz, project_hz, project_hz // 2 if sck_hz is None else sck_hz)
+            self.system_hz, project_hz, project_hz // 8 if sck_hz is None else sck_hz)
         self.project_hz, self.sm_id = project_hz, sm_id
         self.out_gpio, self.in_gpio = out_gpio, in_gpio
         self.sck_gpio, self.cs_gpio = sck_gpio, cs_gpio
@@ -265,7 +270,8 @@ class QuadSPI:
         self.xfer(b'\x02\x08\x0b\x00\x00\x00\x01')
         v = self.read(0x800)             # v0.2's ID, or a v0.3 build's 0x5045BC03
         if v != 0x50450002 and not (v >> 16 == 0x5045 and v & 0xFF == 3):
-            raise RuntimeError("quad ID check failed; check pins, clock and chip reset")
+            raise RuntimeError("quad ID check failed (read %08x at SCK %d Hz): retry with a lower sck_hz, "
+                               "then check pins, clock and chip reset" % (v, self.sck_hz))
 
     def write(self, addr, words, fixed=False):
         self._transfer(*write_frame(addr, words, fixed))
