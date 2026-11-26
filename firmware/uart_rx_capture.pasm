@@ -6,18 +6,20 @@
 ; Bad STOP sets sticky F0, retaining suspect data. F0 belongs to this workload.
 ; Earlier full words may appear before STOP validation; wait for HALT/status/F0.
 ; Known length/start required: no idle packet inference or timeout/flush promise.
+; START is read again at D4, its middle, as uart_rx does: a low pulse that is
+; over by then is not counted as a frame (docs/fault-testing.md, finding 1).
 .program uart_rx_capture
 .shift_in right autopush 32
     wait 1 pin RX
 .wrap_target
 start:
-    wait 0 pin RX
-    ldi r0, 7                  [10]
+    wait 0 pin RX              [3]  ; D, D1..3
+    jmp pin RX, start               ; D4, mid START: high again is a glitch, no frame, R1 kept
+    ldi r0, 7                  [6]  ; D5..11
 bitloop:
-    in pins, 1
+    in pins, 1                      ; D12+8k
     jmp !r0, last
-    sub r0, 1
-    jmp bitloop                [4]
+    jmp r0--, bitloop          [5]  ; r0 is not 0 here: always taken, next sample 8 ticks on
 last:
     sub r1, 1                       ; D70, counts offered frames, bad bytes retained
     jmp !r1, final_stop              ; D71

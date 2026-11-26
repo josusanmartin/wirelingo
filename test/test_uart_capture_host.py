@@ -286,5 +286,52 @@ async def test_capture_rearm(dut):
         save()
 
 
+@cocotb.test()
+async def test_uart_capture_false_starts(dut):
+    """A short low pulse on the idle line is no frame for uart_rx_packed,
+    uart_rx_capture and uart_rx_capture_peer: they read the start bit again at
+    D+4 (docs/fault-testing.md, finding 1). 12 80 00 a5 with a 1-tick pulse
+    before the first byte and a 3-tick pulse before the third must give the
+    word a5008012, HALT for the declared captures, no fault and no flag.
+    Before the check each pulse was a frame of 0xFF: ff8012ff, no flag.
+    Any geometry with two cores; the host port carries only setup and readout."""
+    from cocotb.triggers import ClockCycles
+    from test import PROFILE, UI, load_fw, setup
+
+    spi = await setup(dut)
+    spi.set_low_inputs(1)
+    div = 4                         # clocks per tick; eight ticks per serial bit
+    payload = bytes((0x12, 0x80, 0x00, 0xa5))
+    results = {}
+    for name, core in (('uart_rx_packed', 0), ('uart_rx_capture', 0), ('uart_rx_capture_peer', 1)):
+        reg = lambda offset: sim.core_reg(core, offset)
+        await spi.write(sim.A_CTRL, [1 << (16 + core)])     # every core disabled, this one's FIFOs emptied
+        await spi.write(sim.A_FCLR, [0xff])
+        await spi.apply(host.load_program(core, load_fw(name, RX=UI(0)), profile=PROFILE,
+                                          in_pins=UI(0), clkdiv=div << 8))
+        if name != 'uart_rx_packed':                        # the declared length: R1 = N, R2 = N mod 4
+            await spi.write(reg(sim.C_R0 + 1), [len(payload), len(payload) % 4])
+        await spi.apply(host.start_writes(1 << core))
+        await ClockCycles(dut.clk, 20 * div)
+        for index, byte in enumerate(payload):
+            if index in (0, 2):
+                spi.set_low_inputs(0)
+                await ClockCycles(dut.clk, (1 if index == 0 else 3) * div)
+                spi.set_low_inputs(1)
+                await ClockCycles(dut.clk, 90 * div)
+            for bit in [0] + [(byte >> i) & 1 for i in range(8)] + [1]:
+                spi.set_low_inputs(bit)
+                await ClockCycles(dut.clk, 8 * div)
+        await ClockCycles(dut.clk, 16 * div)
+        status, = await spi.read(reg(sim.C_STATUS))
+        count = (status >> 4) & 15
+        words = await spi.read(reg(sim.C_FIFO), count, fixed=True) if count else []
+        flags, = await spi.read(sim.A_FSET)
+        results[name] = (words, bool(status & (1 << 13)), bool(status & (1 << 14)), flags)
+
+    word = int.from_bytes(payload, 'little')
+    assert results == {name: ([word], name != 'uart_rx_packed', False, 0) for name in results}, results
+
+
 if __name__ == '__main__':
     run_native(module='test_uart_capture_host',testcase='test_capture_rearm',limit=230000)
