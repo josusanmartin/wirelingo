@@ -100,3 +100,12 @@ requires it of the controller), and whatever isolation the installation needs.
   program of similar size on another core.
 * The 8-bit delay field (BREAK in two instructions) and 13-bit immediates
   (`ldi` + `or` for the end marker) cost a word each.
+
+## Evidence
+
+At commit `e9dd310` (the commit after it touches these report pages alone), on
+the build host: `test/model/test_blind2_rdm.py`, 21 tests, passed on the
+cycle model (with the group's other three files: 90 passed); the RTL module
+`test/test_blind2_c.py` through the SPI port: 10 of 10 passed, 3 of them
+this protocol's (`rdm_get`, `rdm_bad_checksum`, `rdm_discovery`). No mutants were run against these tests, and no
+sigrok decoder was tried.

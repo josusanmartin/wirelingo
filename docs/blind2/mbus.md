@@ -98,3 +98,12 @@ RX is not read while sending (`test_converter_echo_and_slave_pauses`).
   bit the program has 8 ticks for its bookkeeping. The dispatch on the reply's
   opening character had to be reordered to fit; one path remains at the limit.
 * 13-bit ALU immediates: the end word's marker bit needs an `ldi` and an `or`.
+
+## Evidence
+
+At commit `e9dd310` (the commit after it touches these report pages alone), on
+the build host: `test/model/test_blind2_mbus.py`, 21 tests, passed on the
+cycle model (with the group's other three files: 90 passed); the RTL module
+`test/test_blind2_c.py` through the SPI port: 10 of 10 passed, 3 of them
+this protocol's (`mbus_snd_nke`, `mbus_req_ud2`, `mbus_req_ud2_bad_checksum`). No mutants were run against these tests, and no
+sigrok decoder was tried.

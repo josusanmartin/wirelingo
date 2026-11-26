@@ -5,8 +5,9 @@ a sync trigger every 500 us, Manchester frames at 125 kbit/s decoded with
 re-synchronisation on every bit, parity or the 3-bit CRC checked, each frame
 time-stamped against the sync pulse. Not covered: ECU-to-sensor
 communication, 189 kbit/s, and above all the analog half of PSI5, which is
-where its difficulty lives. **The PSI5 base standard was not read**: psi5.org
-hands it out through a form that asks for personal details. Every figure
+where its difficulty lives. **The PSI5 base standard was not read**:
+<https://psi5.org/specification> hands it out through a form that asks for
+personal details. Every figure
 below rests on secondary sources or on memory, as marked, so "as specified"
 cannot be claimed for any of it.
 
@@ -38,7 +39,7 @@ in `isa.md` §4.7 a sender 5 % off its rate would leave its window after about
 | Gap between frames | same excerpt | >= 8.4 us | 8.4 us after a last bit of either value read |
 | Sync period, P10P-500/3L | search excerpt of a transceiver application note | 495 to 505 us | 500.000 us |
 | Slot 1 start | same excerpt | 44 us | time stamp within 0.26 us of the sensor model's 44, 181.3 and 328.9 us |
-| CRC | a transceiver manual quoted on its maker's forum: g(x) = 1 + x + x^3, initial value 111 | - | - |
+| CRC | a transceiver manual quoted on its maker's forum, <https://community.st.com/interface-and-connectivity-ics-52/l9663-1-psi5-transceiver-not-communicating-through-spi-67030>: g(x) = 1 + x + x^3, initial value 111 | - | - |
 | Bit order, CRC augmentation, C2 sent before C1, C0 | **memory, unchecked** | - | the tap's preset 2 matches the far end's augmented CRC for every length tried |
 
 The sync pulse's shape and voltage, and the 31 us trigger width, are not from
@@ -101,3 +102,12 @@ comparator front end, which is the easy half.
   111 needs preset 2 there; found by trying the 8 presets against the far
   end's computation, 0 words of cost.
 * `ticks` is 16 bits: a period longer than 32.7 ms needs another scheme.
+
+## Evidence
+
+At commit `e9dd310` (the commit after it touches these report pages alone), on
+the build host: `test/model/test_blind2_psi5.py`, 34 tests, passed on the
+cycle model (with the group's other three files: 90 passed); the RTL module
+`test/test_blind2_c.py` through the SPI port: 10 of 10 passed, 2 of them
+this protocol's (`psi5_three_slots_parity`, `psi5_crc_frames`). No mutants were run against these tests, and no
+sigrok decoder was tried.
