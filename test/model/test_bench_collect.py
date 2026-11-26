@@ -545,7 +545,7 @@ def test_an_ethernet_session_with_a_laptop(tmp_path):
 def test_a_file_the_demo_does_not_list_stops_everything(tmp_path, model_steps):
     p = made_up()
     lines, rec = model_steps["flash"]
-    for i, (name, make) in enumerate([("notes.txt", lambda f: f.write_text("x")), (".bash_history", lambda f: f.write_text("x")),
+    for i, (name, make) in enumerate([("todo.txt", lambda f: f.write_text("x")), (".bash_history", lambda f: f.write_text("x")),
                                       ("raw", lambda f: f.mkdir()), ("pmod-after.txt.bak", lambda f: f.write_text("x")),
                                       ("link.txt", lambda f: f.symlink_to("kria.log"))]):
         d = session(tmp_path, p, lines, rec, f"s{i}")

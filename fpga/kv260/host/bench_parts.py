@@ -47,8 +47,8 @@ from pe import asm, host, i2c_controller, sim  # noqa: E402
 from pe.parts import crc8_maxim  # noqa: E402
 
 FW = bench_run.ROOT / "firmware"
-FIFO0, STATUS0 = sim.core_reg(0, sim.C_FIFO), sim.core_reg(0, sim.C_STATUS)
-HALTED, FAULT = 1 << 13, 1 << 14
+FIFO0, STATUS0, PC0 = sim.core_reg(0, sim.C_FIFO), sim.core_reg(0, sim.C_STATUS), sim.core_reg(0, sim.C_PC)
+STALLED, HALTED, FAULT = 1 << 12, 1 << 13, 1 << 14
 DEPTH = 8
 
 # chip pins (TT uio numbers) and the PMOD pads they go to (docs/bench-parts.md's wiring table)
@@ -324,7 +324,17 @@ class I2c:
         return got[:len(wdata) + 2], bytes(w & 0xFF for w in got[len(wdata) + 2:])
 
     def close(self):
-        stop_core0(self.rig)
+        """Stop the core once the bus is idle. A STOP has no reply, so the last
+        transfer's replies arrive while its STOP is still queued: wait (at most
+        50 ms) until the controller is back at its first PULL with nothing queued,
+        or the part would be left without its STOP."""
+        rig, t_end = self.rig, self.rig.now() + 0.05
+        while rig.now() < t_end:
+            st = rig.read(STATUS0)
+            if st & (HALTED | FAULT) or (st & STALLED and not st & 15 and rig.read(PC0) == 0):
+                break
+            rig.idle()
+        stop_core0(rig)
 
 
 def eeprom_pages(params):

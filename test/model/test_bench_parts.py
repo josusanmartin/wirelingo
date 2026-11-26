@@ -138,7 +138,8 @@ def test_the_eeprom_steps_recorded_scl_rate_is_the_one_on_the_pads(tmp_path, mhz
                          lock=str(tmp_path / "lock"))
     assert status == br.EXIT_OK, "\n".join(out)
     r = json.loads(save.read_text())["result"]
-    timings = tp.TIMING.pin_timings(pad_bus(probe))
+    timings = tp.TIMING.pin_timings(pad_bus(probe))       # it also asserts that the capture ends on an idle bus:
+    assert len(timings["tSU;STO"]) >= 8                    # every transfer got its STOP, the last one too
     period = min(timings["period"])
     assert period == i2c_controller.ticks_per_bit(rate) * div                     # the firmware's bit, on the pads
     assert r["scl_hz"] == pytest.approx(f_clk / period, rel=1e-12)               # what the record says
