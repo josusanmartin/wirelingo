@@ -22,7 +22,13 @@ and holds both gate-level records, functional and with slow-corner delays.
    transactions from the FIFO words. It learns bytes observed at a known
    register pointer. Acknowledged pointer writes establish the pointer.
    Other writes can invalidate it. A capture gap or an unresolved pulse
-   prevents image generation.
+   prevents image generation. So does a capture that does not end with a
+   STOP, and a read at a known pointer that does not end with the
+   controller's NACK on its last byte. If a register returns two different
+   values with no accepted write to that target in between, the generator
+   stops and names the register: a register that changes by itself needs a
+   device model, not a snapshot. After an accepted write the later value is
+   kept. (`test/model/test_i2c_snapshot_image.py`)
 3. The loader assembles and writes [the target](i2c-autonomous/target.pasm)
    and a 64-word table into core 1's instruction bank. The program uses
    76 instructions, for 140 words total. Each table word

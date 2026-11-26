@@ -18,26 +18,40 @@ def observed_registers(words):
     capture = la.decode_records(words, BUS)
     if not capture.exact or capture.pulses:
         raise ValueError("capture contains a gap or an unresolved pulse")
-    transfers = la.i2c_transactions(la.i2c_events(capture, SDA, SCL))
-    if not transfers or transfers[-1]["end"] != "P":
+    events = la.i2c_events(capture, SDA, SCL)
+    transfers = la.i2c_transactions(events)
+    # A START with no address byte after it forms no transfer, so the last
+    # event is checked too: the capture has to end on a STOP.
+    if not transfers or transfers[-1]["end"] != "P" or events[-1][0] != "P":
         raise ValueError("capture must end with a complete transfer")
-    data, pointers = {}, {}
+    data, pointers, seen = {}, {}, {}
     for transfer in transfers:
         if not transfer["addr_ack"]:
             continue
         address = transfer["addr"]
         values = transfer["data"]
+        acks = transfer["acks"]
         if transfer["rw"] == "W":
-            if len(values) == 1 and transfer["acks"] == [True]:
+            if len(values) == 1 and acks == [True]:
                 pointers[address] = values[0]
             elif values:
                 # The pointer's post-write behavior depends on the device.
                 pointers.pop(address, None)
+                if len(values) > 1 and acks[0] and acks[1]:
+                    # The target accepted data: later reads may differ from earlier ones.
+                    seen.pop(address, None)
         elif address in pointers:
+            # After the controller's NACK the target is off the bus, and a
+            # read that never gets one was cut short: learn from neither.
+            if not acks or acks[-1] or not all(acks[:-1]):
+                raise ValueError("a read at a known pointer must end with the controller's NACK on its last byte")
             pointer = pointers[address]
             registers = data.setdefault(address, {})
+            unchanged = seen.setdefault(address, {})    # read since the target last accepted a write
             for value in values:
-                registers[pointer] = value
+                if unchanged.get(pointer, value) != value:
+                    raise ValueError(f"conflicting reads at target {address:#04x}, register {pointer:#04x}")
+                unchanged[pointer] = registers[pointer] = value
                 pointer = (pointer + 1) & 0xFF
             pointers[address] = pointer
     targets = [(address, registers) for address, registers in data.items() if registers]
