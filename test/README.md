@@ -7,6 +7,12 @@
   through the SPI port (docs/post-freeze-protocols.md, docs/bench-firmware.md).
 * `test_lockstep.py`: RTL vs the golden model (`tools/pe/sim.py`) on random
   programs, pins and host traffic, compared every cycle (`TB=chip`).
+* `test_line_lockstep.py`: the same harness on the line unit's core-0 side
+  (every END mode under every code, an entry queued as the queue empties,
+  IN LINE takes of NRZ/NRZI frames): `make TB=chip COCOTB_TEST_MODULES=test_line_lockstep`.
+* `test_hostport_edges.py`: host-port corners through the pins (a read across a
+  FIFO address, a read cut one SCK short, `uo[6:4]` in each read phase):
+  `make COCOTB_TEST_MODULES=test_hostport_edges`.
 * `model/`: firmware on the cycle-accurate model, assembler and driver tests (pytest).
 * USB full-speed study (docs/usb-full-speed.md): `model/test_usb_fs.py` and
   `test.py::test_usb_fs_device`.
