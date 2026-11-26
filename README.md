@@ -4,7 +4,7 @@ Wirelingo is an entry for the [Jane Street protocol emulator ASIC competition](h
 a chip with **three small processor cores built for bit-banging**, on IHP SG13CMOS5L through Tiny
 Tapeout (8x4 tiles, 48 MHz). No protocol is fixed in the silicon. UART, SPI, I2C, CAN, USB and
 10BASE-T are programs in [`firmware/`](firmware/), assembled on a PC ([docs/asm.md](docs/asm.md))
-and loaded over SPI into each core's 256-instruction SRAM.
+and loaded over SPI into each core's 256-instruction SRAM ([docs/isa.md](docs/isa.md) is the spec).
 
 **Can it run protocols it was not designed for?** With the RTL frozen each time, 24 programs for 17
 such protocols were written in firmware alone: 14 protocols on the earlier 2-core chip, two drawn by
@@ -116,12 +116,11 @@ and checks the 32-bit FCS in the engine (receive at 50 MHz).
 
 ## Verification and release
 
-[docs/isa.md](docs/isa.md) is the normative spec. A Python cycle model and the RTL run random
-programs side by side, compared every cycle. Formal proofs cover the FIFOs, host port, core
-invariants and line unit. To check the tests themselves, 371 bugs are planted one at a time (37 in
-the RTL, 54 in firmware, the rest in the model, tools and scripts), and each must make a named test
-fail. GitHub's CI killed 367 of 367 at the shipping commit; 4 have been added since
-([docs/verification-story.md](docs/verification-story.md)).
+A Python cycle model and the RTL, two implementations of one spec, run random programs side by
+side, compared every cycle. Formal proofs cover the FIFOs, host port, core invariants and line unit.
+To check the tests themselves, 371 bugs are planted one at a time (37 in the RTL, 54 in firmware,
+the rest in the model, tools and scripts), and each must make a named test fail. GitHub's CI killed
+367 of 367 at the shipping commit; 4 have been added since ([docs/verification-story.md](docs/verification-story.md)).
 
 A clean harden (layout build) of the shipping commit `2c97c15` passed the release check on
 2026-11-16: signoff, STA at every corner, gate level with and without SDF delays, Tiny Tapeout's
@@ -131,12 +130,14 @@ hashes (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of
 
 ![The 3-core 8x4 release layout, the three SRAM banks along the bottom edge](docs/8x4-layout.png)
 
-**Verilog, with an equivalent Hardcaml description.** A **Hardcaml** description of the whole chip
-([`ocaml/rtl/`](ocaml/rtl/)) is proven equivalent to the hand-written Verilog in [`src/`](src/) that
-the chip is built from: `EQUIVALENT` on 10763 of 10763 compared points, with 10 of 10 planted bugs
-caught (formal, 2026-11-17, at the shipping commit). The Verilog came first (2026-09-30) and the
-port follows it (2026-11-02). The port synthesizes to a different netlist (395 more cells, +1.3 %),
-so it is a second, checked description and not what is hardened ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
+## Verilog, with an equivalent Hardcaml description
+
+A **Hardcaml** description of the whole chip ([`ocaml/rtl/`](ocaml/rtl/)) is proven equivalent to
+the hand-written Verilog in [`src/`](src/) that the chip is built from: `EQUIVALENT` on 10763 of
+10763 compared points, with 10 of 10 planted bugs caught (formal, 2026-11-17, at the shipping
+commit). The Verilog came first (2026-09-30) and the port follows it (2026-11-02). The port
+synthesizes to a different netlist (395 more cells, +1.3 %), so it is a second, checked description
+and not what is hardened ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
 
 ## Built with AI agents
 
