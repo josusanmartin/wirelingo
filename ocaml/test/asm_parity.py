@@ -613,7 +613,9 @@ def run_corpus(p, files):
 
 
 # A drop below these means coverage was lost, even with nothing disagreeing.
-FLOORS = {"firmware": {"ok": 360}, "directed": {"ok": 175, "error": 145, "crash": 8}, "corpus": {"ok": 330, "error": 20}}
+# (asm.py now gives the short directives a message, so only three directed cases
+# still end in an exception it does not catch: `[3]`, `jmp , 1`, `.clkdiv inf`.)
+FLOORS = {"firmware": {"ok": 360}, "directed": {"ok": 225, "error": 230, "crash": 3}, "corpus": {"ok": 330, "error": 20}}
 
 
 def main():
