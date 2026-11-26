@@ -45,7 +45,7 @@ def test_generated_module_is_current_and_the_main_bundle_did_not_grow(monkeypatc
     assert len(images["USB_ENUM_EP1_LOW"]["writes"][0][1]) == 256      # the whole first bank
     assert images["SPI_LOOP_C2"]["core"] == 2 and images["SPI_LOOP_C2"]["base"] == 512
     assert not hasattr(protoemu_fw, "USB_ENUM_EP1_LOW")
-    assert (MPY / "protoemu_fw.py").stat().st_size == 29770 and (MPY / "protoemu_fw3.py").stat().st_size < 6000
+    assert (MPY / "protoemu_fw.py").stat().st_size == 29762 and (MPY / "protoemu_fw3.py").stat().st_size < 6000
 
 
 def test_three_cores_run_two_protocols_at_once(sdk):  # noqa: F811
