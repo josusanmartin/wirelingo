@@ -276,13 +276,15 @@ PARAMS = {"flash": {"sectors": 1}, "eeprom": {"pages": 1, "rate": 400}, "onewire
 
 @pytest.fixture(scope="module")
 def model_steps(tmp_path_factory):
-    """Each parts step run once on the cycle model: (the lines it printed, its --save record)."""
-    out = {}
-    for name, params in PARAMS.items():
-        status, _, lines, rec = model_run(tmp_path_factory.mktemp(name), name, 50, params)
-        assert status == 0 and rec["pass"] and rec["model"], "\n".join(lines)
-        out[name] = (lines, rec)
-    return out
+    """A parts step on the cycle model, run when first asked for and once per worker:
+    model_steps[name] is (the lines it printed, its --save record)."""
+    class Steps(dict):
+        def __missing__(self, name):
+            status, _, lines, rec = model_run(tmp_path_factory.mktemp(name), name, 50, PARAMS[name])
+            assert status == 0 and rec["pass"] and rec["model"], "\n".join(lines)
+            self[name] = (lines, rec)
+            return self[name]
+    return Steps()
 
 
 def session(tmp_path, p, lines, rec, name="s"):
