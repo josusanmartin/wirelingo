@@ -1,6 +1,6 @@
 # A guide for reviewers
 
-protoemu is a protocol emulator built as **firmware on small bit-banging
+Wirelingo (`protoemu` in the code) is a protocol emulator built as **firmware on small bit-banging
 cores**, not as fixed peripherals. This page maps each claim to its evidence
 and the command that reproduces it. Setup is in the README and in
 [verification.md](verification.md#verification-in-one-paragraph) (Python venv, OSS
@@ -207,7 +207,10 @@ GNU Make and cocotb on PATH. [CI configuration](../.github/workflows/test.yaml).
   tile's pins (not silicon) closes that SCK only while pads, pin mux and board
   add at most about 6.8 ns for SCK in plus data back, 3.4 ns each way if
   equal (3-core, GRT-estimated); nothing has
-  measured them ([isa.md](isa.md) §6.1, "Pad timing"). DDR was evaluated
+  measured them ([isa.md](isa.md) §6.1, "Pad timing"). Tiny Tapeout's
+  estimate for this process is about 10 ns round trip through the pads and
+  mux, with no silicon behind it; by that page's formula it bounds reads at
+  about 38 MHz SCK, so plan on SCK = clk/2 for reads (writes are unaffected). DDR was evaluated
   and left out: words would arrive every 4 SCK,
   but the clock side needs about 6 cycles to commit a sent word and fetch the
   next, and it reads 2 words ahead, so full-rate DDR reads need a third read

@@ -5,7 +5,7 @@ This document is normative: the RTL (`src/`), the golden model
 what is written here. When they disagree, this document wins and the other
 two get fixed.
 
-v0.3 is the 8x4 build's ISA (backlog item AO; the choice is in
+v0.3 is the 8x4 build's ISA (the choice is in
 [8x4-study.md](8x4-study.md)): a 32-bit CRC of any width (§4.5), a tick
 counter (§4.1), a table read, a 16-bit compare, `jmp !t`, `flag tog` and
 bank-relative PC writes (§5.2), and a new ID (§6.2). Every addition uses
@@ -344,6 +344,11 @@ USB and 10BASE-T settings idle low and are not affected.
   available and a frame end is pending, it takes the `k < n` that are there
   (possibly none), shifting by `k`, sets T = 1 and clears the pending end.
   Otherwise it stalls.
+* The RX queue has no frame boundaries: a frame end is one pending flag, not
+  a position. Bits of a following frame that arrive before core 0 has taken
+  the end are queued behind the earlier frame's bits and are returned with
+  T = 0; the end is then reported once for both. Core 0 must take the end
+  before the next frame's first bit.
 
 **Transmitter** (each enabled cycle; outputs change on the following cycle):
 
@@ -377,6 +382,12 @@ While the transmitter is active it drives TXP (and TXN) as outputs,
 overriding pin ownership. When it releases them, the pins show the PIN_OUT and
 PIN_OE registers again. Those (or open drain and a pull-up) must hold the line
 at the IDLE level between frames, or the receiver misses the first edge.
+Write those idle levels into PIN_OUT (TXP = IDLE and, with DIFF, TXN = !IDLE;
+PIN_OE = 0 where a pull-up holds the line) before enabling the unit. With
+PIN_OUT at 0, TXN's output value falls in the same clock in which its enable
+turns off, by separate paths; if the enable is the slower one, the pad drives
+a short low pulse on a line the pull-up holds high. Zero-delay simulation
+does not show it and nothing has measured it.
 
 **Receiver** (each enabled cycle with RX_EN; P = RX clocks per bit, `rx` =
 RXP from `pins_in`):
@@ -415,7 +426,13 @@ as USB should not use the bypass).
 **Manchester timing.** The RX pin is sampled at both clock edges: a pad pin
 (P0–P7, P16–P20) also at the falling edge, half a clock before the
 synchronized sample it is read as (the first flop's with `SYNC_BYPASS`, §2) (internal pins change only at rising edges), so each
-transition is placed in one half of a clock. The phase `q`, in 1/64
+transition is placed in one half of a clock. That placement assumes a project
+clock with a 50 % duty cycle: the falling-edge sample is counted as exactly
+half a clock before the rising one. With the falling edge at 1/3 or 2/3 of
+the period, the two sampling intervals at 50 MHz are 6.7 and 13.3 ns instead
+of 10 and 10, so the worst placement error grows from 5 to 6.7 ns, and the
+difference comes off the jitter the receiver tolerates (arithmetic, not
+simulated; the demo board's clock duty is not measured). The phase `q`, in 1/64
 half-cycles, counts from the predicted next mid-bit transition (P ≤ 4095;
 higher bits of the RX period are ignored for Manchester):
 
@@ -867,10 +884,22 @@ GRT-estimated)**: 3.6 and 3.4 ns each way if the two are equal. That delay
 includes the pads, the pin mux and the board, and nothing has measured them
 on IHP. A larger one-way delay D needs a longer SCK low time:
 t_low ≥ 1.96 + 0.25 + 2D + 1 ns on the 3-core layout, so at 50 % duty
-T_sck ≥ 2 (1.96 + 0.25 + 2D + 1) ns. For D = 10 ns that is about 21 MHz. That D is an analogy taken
-from TT's published 20 ns SKY130 GPIO round trip, not an IHP figure. Until a
-board measurement exists, SCK = clk is shown in RTL simulation and in FPGA
-fabric (not silicon) only.
+T_sck ≥ 2 (1.96 + 0.25 + 2D + 1) ns.
+
+**What that means on this process.** Signoff assumes a 4 ns round trip
+outside the tile (2D = 4 ns, the 2 ns each way above). Tiny Tapeout's
+estimate for this process, as the competition's FAQ quotes it, is about
+10 ns round trip through the pads and mux. It is an estimate with no silicon
+behind it. With 2D = 10 ns and no board delay,
+t_low ≥ 1.96 + 0.25 + 10 + 1 = 13.2 ns, so read data closes up to about
+38 MHz SCK at 50 % duty and not at SCK = clk = 48 MHz (10.4 ns low, which
+leaves 7.2 ns for the round trip). Reads at SCK = clk/2 have margin: at
+24 MHz the low time is 20.8 ns and leaves 17.6 ns. Writes are not limited by
+the round trip, because SCK and the data travel the same way.
+`quad_spi.py` defaults to SCK = clk/2. The 1.96 ns is the earlier 3-core
+layout's (GRT-estimated); the release layout's own figure is not recorded.
+Until a board measurement exists, SCK = clk is shown in RTL simulation and
+in FPGA fabric (not silicon) only.
 
 ### 6.2 Register map (32-bit word addresses)
 
