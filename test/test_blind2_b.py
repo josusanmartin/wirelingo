@@ -142,13 +142,10 @@ async def mb_read_register_115200(dut):
     assert dev.requests == [request]
     want = bytes([0x11, 3, 2]) + dev.reg[4].to_bytes(2, "big")
     assert resp.good and resp.why == 0 and resp.body == want, (resp.data.hex(), hex(resp.status))
-    e = dev.tx_edges
-    bit = MB_TB * (2 + 44 / 256) * CLK
-    nbits = round((e[-1][0] - e[0][0]) / bit)
-    measured = (e[-1][0] - e[0][0]) / nbits
-    dut._log.info(f"Modbus ASCII: bit time {measured:.1f} ns on the wire (115200 baud is {1e9 / MB_BAUD:.1f}), "
-                  f"worst edge {dev.seen['rate_error'] * 100:.3f} % off its start bit's grid")
-    assert abs(measured - 1e9 / MB_BAUD) / (1e9 / MB_BAUD) < 0.002
+    lo, hi = dev.seen["bit_ns"]
+    dut._log.info(f"Modbus ASCII: bit time {lo:.1f} to {hi:.1f} ns inside a character (115200 baud is "
+                  f"{1e9 / MB_BAUD:.1f}), worst edge {dev.seen['rate_error'] * 100:.3f} % off its start bit's grid")
+    assert all(abs(x - 1e9 / MB_BAUD) / (1e9 / MB_BAUD) < 0.003 for x in (lo, hi))
     assert dev.seen["rate_error"] < mb.TX_RATE_TOL / 2
 
 

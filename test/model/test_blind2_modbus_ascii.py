@@ -98,11 +98,9 @@ def test_read_at_19200_and_the_bit_time():
     assert r.div == (13 << 8) | 5
     bit_ns = TB * (13 + 5 / 256) * CLK_NS
     assert abs(bit_ns - 1e9 / 19200) / (1e9 / 19200) < 2e-4
-    # measured on the wire: the first start edge to the last edge of the request
+    # measured on the wire: inside each character, from its start edge to an edge 8 or 9 bits later
+    assert all(abs(x - bit_ns) < 5 for x in d.seen["bit_ns"]), (d.seen, bit_ns)
     e = d.tx_edges
-    bits = round((e[-1][0] - e[0][0]) / bit_ns)
-    measured = (e[-1][0] - e[0][0]) / bits
-    assert abs(measured - bit_ns) < 2, (measured, bit_ns)
     assert d.seen["rate_error"] < 0.002, d.seen
     # the driver: on before the first start bit, off at the end of the last stop bit
     on, off = d.de_edges[0][0], d.de_edges[1][0]

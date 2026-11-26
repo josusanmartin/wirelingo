@@ -169,6 +169,10 @@ class Server:
         worst = max((abs(d) / (k * self.bit) for k, d in u.grid if k), default=0.0)
         slack = max((abs(d) - self.clock for k, d in u.grid if k), default=0.0)
         self.seen["rate_error"] = max(self.seen.get("rate_error", 0.0), worst)
+        spans = [(k * self.bit + d) / k for k, d in u.grid if k >= 8]      # a bit time, over 8 or 9 bits of one character
+        if spans:
+            lo, hi = self.seen.get("bit_ns", (spans[0], spans[0]))
+            self.seen["bit_ns"] = (min(lo, *spans), max(hi, *spans))
         self.seen["grid_ns"] = max(self.seen.get("grid_ns", 0.0), max((abs(d) for _, d in u.grid), default=0.0))
         if any(abs(d) > TX_RATE_TOL * k * self.bit + self.clock for k, d in u.grid if k):
             self.errors.append(f"{t:.0f}: an edge more than 1 % off the bit grid (slack {slack:.0f} ns)")

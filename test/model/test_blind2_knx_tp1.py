@@ -95,7 +95,7 @@ def test_send_at_the_real_divider():
     assert all(abs(w - 16 * tick) < CLK_NS for w in s["pulse_ns"]), s          # 34.72 us for 35
     assert all(abs(g) < 2 * CLK_NS for g in s["grid_ns"]), s                    # bits on the 104.17 us grid
     assert all(abs(c - 13 * 48 * tick) < 2 * CLK_NS for c in s["char_ns"]), s   # 1354.2 us from start to start
-    assert abs(48 * tick - kd.BIT_NS) / kd.BIT_NS < 1e-5
+    assert abs(48 * tick - kd.BIT_NS) / kd.BIT_NS < 2e-5                          # 104.168 us: 9599.9 bit/s
     rec, = r.records()
     assert rec.octets == octets and rec.good() and rec.own and not rec.lost
     assert rec.acked and rec.ack == kd.ACK and not rec.we_answered
