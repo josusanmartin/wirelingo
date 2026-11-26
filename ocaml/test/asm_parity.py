@@ -471,6 +471,34 @@ flag tog -1
 flag toggle 2
 mov pc, r0
 out pc, 8
+nop r0
+nop nop
+nop ,
+nop 0
+nop [3] x
+NOP R0
+ret 5
+ret lr
+ret , [2]
+Ret pc, lr
+halt 3
+halt ,
+halt halt
+HALT now
+.set_pins
+.set_pins 3
+.in_pins
+L: .out_pins 8
+L:   .in_pins   ; no base
+a: b: .side_set
+.side_set opt
+.clkdiv ; 54.25
+.out_pins nosuch
+.set_pins 1+
+.shift_in
+.wrap_target 1
+.fifo
+.origin
 """
 
 
@@ -486,12 +514,38 @@ def run_directed(p):
         ".define RX 16\n.in_pins RX\nRX: wait fall RX",
         "RX: wait fall RX\n.define RX 16\n.in_pins RX",
         ".program transmit\np1: jmp p1\n.program receive\n.define p1 16\nwait fall p1",
+        # nop, ret and halt take no operands, with or without side-set and delay
+        ".side_set 1 opt\nnop\nNOP [3]\nret side 1\nhalt side 0 [2]\nnop side 1 [7]",
+        ".side_set 1 opt\nnop side 1\nret 5 [2]", ".side_set 1 opt\nhalt 3 side 0 [2]", ".side_set 1\nhalt side 2\nnop r0",
+        "nop\nhalt\nret lr",
+        # a directive with too few arguments names its line
+        *("nop\n\n" + d + "\nnop" for d in (".side_set", ".clkdiv", ".out_pins", ".out_pins 8", ".set_pins", ".set_pins 3",
+                                              ".side_pins", ".in_pins")),
+        ".program a\n.in_pins 3\nnop\n.program b\nL: .set_pins 3 ; one short\nnop",
     ):
         p.case("directed", text)
     # defines given by the caller, as text
     for text, d in [("ldi r0, X", {"X": 7}), ("ldi r0, X", {"X": -1}), ("ldi r0, p3", {"p3": 9}), ("L: ldi r0, L", {"L": 9}),
                     ("ldi r0, X", {"X": 1.5}), ("ldi r0, X", {"X": "1+1"}),
                     (".in_pins RX\nRX: wait fall RX", {"RX": 16})]:
+        p.case("directed", text, d)
+    # a caller's define wins over the file's .define of that name: the file's value
+    # is a default, and a later .define computed from it follows the caller's value
+    src = ".define HIT 8\n.define MASK 1 << HIT\nldi r0, MASK\npin HIT, hi\n"
+    two = ".program a\n.define K 1\nldi r0, K\n.program b\n.define K 2\n.define J K + 1\nldi r0, J\n"
+    for text, d in [(src, {}), (src, {"HIT": 9}), (src, {"HIT": 9, "UNUSED": 1}), (src, {"HIT": 8}), (src, {"MASK": 3}),
+                    (src, {"HIT": 9, "MASK": 3}), (src, {"HIT": 32}), (src, {"HIT": "4+1"}), (src, {"MASK": 65536}),
+                    (".define N 1\n.define N N + 1\nldi r0, N", {}), (".define N 1\n.define N N + 1\nldi r0, N", {"N": 5}),
+                    (".define A 2\n.define B A*A\n.define A 3\nldi r0, A+B", {}),
+                    (".define A 2\n.define B A*A\n.define A 3\nldi r0, A+B", {"A": 7}),
+                    (".define A 2\n.define B A*A\n.define A 3\nldi r0, A+B", {"B": 100}),
+                    (two, {}), (two, {"K": 7}), (two, {"J": 9}),
+                    ("HIT: nop", {"HIT": 9}), (".define HIT 8\nHIT: nop", {"HIT": 9}), ("HIT: nop\n.define HIT 8", {"HIT": 9}),
+                    # the file's own value is still evaluated, and its errors still reported
+                    (".define X 1 +\nldi r0, X", {"X": 2}), (".define X nosuch\nldi r0, X", {"X": 2}),
+                    (".define X\nldi r0, X", {"X": 2}), (".define X Y\nldi r0, X", {"X": 2, "Y": 3}),
+                    (".define RX 3\n.in_pins RX\nwait fall RX", {"RX": 16}), (".define RX 3\n.in_pins RX", {"RX": 32}),
+                    (".define D 54\n.out_pins TX 1\n.define TX 8", {"TX": 9}), ("nop r0", {"r0": 1}), ("halt X", {"X": 0})]:
         p.case("directed", text, d)
     # line endings and empty input
     for text in ["", "\n", "nop\r\nhalt\r\n", "nop\rhalt", "nop\x0chalt", "nop\x0bhalt", "nop\x1chalt", "nop\u2028halt",

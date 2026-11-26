@@ -1,8 +1,12 @@
 (* Assembler for protoemu programs (.pasm): port of tools/pe/asm.py, syntax in
    docs/asm.md. The patterns are asm.py's, run by Pyre. [Crash] stands for an
-   exception asm.py does not catch (an IndexError on a directive with too few
-   arguments, for example): the Python assembler has no defined message there,
-   and the parity test compares the exception type. *)
+   exception asm.py does not catch (an IndexError on a line that is only a
+   delay, `[3]`, for example): the Python assembler has no defined message
+   there, and the parity test compares the exception type.
+
+   [defines] are the caller's constants. A caller's constant wins over a
+   `.define` of the same name in the file: the file's value is then a default,
+   and later `.define`s computed from it follow the caller's value. *)
 
 exception Asm_error of string
 exception Crash of string
@@ -171,6 +175,8 @@ let assemble_block name lines defs =
     ; source_lines = []
     }
   in
+  (* the caller's constants: a .define of one of these is only a default *)
+  let given = Hashtbl.copy defs in
   let items = ref [] in
   let pc = ref 0 in
   let ev s ln = eval_expr s defs ln in
@@ -202,13 +208,23 @@ let assemble_block name lines defs =
            let d = List.hd parts in
            let args = List.tl parts in
            let tail l = match l with [] -> [] | _ :: r -> r in
+           (* fewer arguments is an error with a line number, not an IndexError *)
+           let min_args =
+             match d with
+             | ".out_pins" | ".set_pins" -> 2
+             | ".side_set" | ".clkdiv" | ".side_pins" | ".in_pins" -> 1
+             | _ -> 0
+           in
+           if List.length args < min_args
+           then err "line %d: %s needs %d argument(s): '%s'" lineno d min_args line;
            match d with
            | ".define" ->
              let v = ev (String.concat " " (tail args)) lineno in
              let name = nth args 0 in
              if Hashtbl.mem prog.labels name
              then err "line %d: constant '%s' conflicts with a label" lineno name;
-             Hashtbl.replace defs name (Z.to_string v)
+             (* the caller's value wins *)
+             if not (Hashtbl.mem given name) then Hashtbl.replace defs name (Z.to_string v)
            | ".origin" -> prog.origin <- Some (ev (String.concat " " args) lineno)
            | ".side_set" ->
              prog.side_count <- ev (nth args 0) lineno;
@@ -658,12 +674,18 @@ let flag l =
   | _ -> ln_err l "flag set|clr k"
 ;;
 
+(* a mnemonic that takes no operands: anything after it is an error *)
+let bare l r =
+  if l.rest <> "" then ln_err l (l.mn ^ " takes no operands");
+  r
+;;
+
 let encoder mn =
   match mn with
-  | "nop" -> Some (fun _ -> Isa.op_mov, (Isa.null lsl 15) lor (Isa.null lsl 9))
+  | "nop" -> Some (fun l -> bare l (Isa.op_mov, (Isa.null lsl 15) lor (Isa.null lsl 9)))
   | "jmp" | "call" -> Some jmp
   | "wait" -> Some wait_
-  | "ret" -> Some (fun _ -> Isa.op_mov, (Isa.pc lsl 15) lor (Isa.lr lsl 9))
+  | "ret" -> Some (fun l -> bare l (Isa.op_mov, (Isa.pc lsl 15) lor (Isa.lr lsl 9)))
   | "in" | "out" -> Some in_out
   | "push" | "pull" -> Some push_pull
   | "mov" -> Some mov
@@ -671,7 +693,7 @@ let encoder mn =
   | "ldi" -> Some ldi
   | "pin" -> Some pin
   | "flag" -> Some flag
-  | "halt" -> Some (fun _ -> Isa.op_halt, 0)
+  | "halt" -> Some (fun l -> bare l (Isa.op_halt, 0))
   | "add" | "sub" | "and" | "or" | "xor" | "shl" | "shr" | "cmp" | "cmpw" -> Some alu
   | _ -> None
 ;;
