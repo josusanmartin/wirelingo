@@ -21,6 +21,42 @@ these protocols appears in the RTL, the ISA spec or any earlier firmware;
 nothing in them needed a feature the chip lacks, though several needed
 workarounds (section [ISA limitations](#isa-limitations-found)).
 
+## What v0.3 did about the limits
+
+This page is one turn of a loop. The RTL was frozen. Protocols it was not
+designed for were written in firmware. The 25 limits they ran into were
+recorded ([below](#isa-limitations-found)). The next version of the chip,
+v0.3, was then chosen against that list: [8x4-study.md](8x4-study.md) reads
+each candidate addition against it and cites the items by number.
+
+| v0.3 addition | Limits it answers, as the study cites them |
+|---|---|
+| A third core with its own bank | 16 (a full-duplex pair took the whole chip) and 17 (a clock output costs a core: with three, one is left over) |
+| A tick counter readable with MOV | 11 and 23 (the WAIT timeout was the only stopwatch) |
+| A table read from the core's own bank | 4 (no table lookup; item 15 records the same limit a second time) |
+| `jmp !t` | 1 |
+| A 16-bit compare (CMPW) | the compares of 2 and 25 (ALU immediates are 13 bits) |
+
+v0.3's CRC tap of up to 32 bits came from the competition's FAQ (CRC done in
+the chip), not from this list. What remains open:
+
+* the most-repeated limit, four general registers (3, 14, 22): the study
+  weighed data RAM and shadow registers and left them out as "the
+  most-repeated limit, but not the cheapest win";
+* parity (13, 21), a core-side TX FIFO clear (19) and shift counts from a
+  register (5): "Small and useful", and left out because "each is one more
+  instruction or register window to specify, verify and port";
+* more line-unit modes (18): not prototyped;
+* the others, which v0.3 does not change: 6 to 10, 12, 20, 24, and the
+  immediates of 2 and 25 outside a compare
+
+([8x4-study.md](8x4-study.md#left-out-and-why)). The loop then ran once more
+on the frozen v0.3 chip, with `src/` unchanged since the shipping commit: a
+SENT receiver times its pulses with the tick counter
+([live-reload.md](live-reload.md)), and an I2C snapshot target serves its
+bytes with the table read ([i2c-autonomous.md](i2c-autonomous.md)), both in
+gate-level simulation of the release netlist, also with slow-corner delays.
+
 ## Results
 
 | Protocol | Firmware (words) | sigrok decoder | Timing, measured | Spec |
