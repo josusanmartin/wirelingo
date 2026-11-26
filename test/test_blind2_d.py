@@ -29,6 +29,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "model"))
 import max6675_device as mx
 import nrf24_device as nrf
+import profibus_device as pb
 
 _spec = importlib.util.spec_from_file_location("pe_top_tests_b2d", HERE / "test.py")
 T = importlib.util.module_from_spec(_spec)
@@ -318,3 +319,117 @@ async def nrf_irq_timeout_and_no_device(dut):
     fe.act(now())
     assert await nrf_cmd(dut, spi, nrf.NOP) == (0xFF | nrf.NO_DEVICE, b"")
     fe.stop()
+
+
+# ------------------------------------------------------------------ PROFIBUS FDL
+
+PB_TX, PB_DE, PB_RX = 8, 9, 16        # uo0, uo1, ui0
+PB_ADDR, PB_MASTER = 5, 2
+
+
+def pb_echo(p):
+    if p["kind"] == "SD1":
+        return pb.sd1(p["sa"], p["da"], 0x00)
+    if p["kind"] == "SD3":
+        return pb.sd3(p["sa"], p["da"], 0x08, bytes((b + 1) & 255 for b in p["du"]))
+    return pb.sd2(p["sa"], p["da"], 0x08, p["du"][::-1])
+
+
+async def pb_start(dut, st, clkdiv=1 << 8, tsl_bits=300):
+    spi = await T.setup(dut, clock_ns=CLK)
+    ins = Inputs(spi, 1)
+    await spi.write(sim.A_POUT, [1 << PB_TX])             # TX idles high
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [pb.CRCCTRL])
+
+    def look(t, uo, uio_out, uio_oe):
+        st.feed(t, uo & 1, (uo >> 1) & 1)
+
+    def act(t):
+        ins.set(0, st.bus(t))
+
+    fe = FarEnd(dut, look, act, st.next_change)
+    prog = asm.assemble((FW / "profibus_fdl.pasm").read_text(), pb.defines(tsl_bits=tsl_bits))
+    await T.run_program(spi, 0, prog, clkdiv=clkdiv)
+    return spi, fe
+
+
+async def pb_cycle(dut, spi, frame, expect=True):
+    """One message cycle over SPI: the request in one burst, wait for the DONE
+    flag, read the RX FIFO to its end. (status word, the answer's characters)."""
+    words = pb.request_words(frame, expect)
+    assert len(words) <= 8
+    await spi.write(sim.core_reg(0, sim.C_FIFO), words, fixed=True)
+    got = []
+    for _ in range(4000):
+        got += await drain(spi)
+        if (await spi.read(sim.A_FSET))[0] & 1:
+            got += await drain(spi)
+            await spi.write(sim.A_FCLR, [1])
+            return pb.response(got)
+        await ClockCycles(dut.clk, 60)
+    raise AssertionError("the message cycle did not end")
+
+
+async def drain(spi, core=0):
+    st = (await spi.read(sim.core_reg(core, sim.C_STATUS)))[0]
+    n = (st >> 4) & 15
+    return await spi.read(sim.core_reg(core, sim.C_FIFO), n, fixed=True) if n else []
+
+
+@cocotb.test()
+async def pb_cycles_and_timing_1m5(dut):
+    """1.5 Mbit/s (CLKDIV 1, 32 clocks per bit): SD1, SD2 and SD3 message
+    cycles. The station decodes the requests by its own bit clock and measures
+    the idle before each, the spacing of the characters, the edges against its
+    bit grid and the driver enable."""
+    st = pb.Station(PB_ADDR, pb_echo)
+    spi, fe = await pb_start(dut, st)
+    assert await pb_cycle(dut, spi, pb.sd1(PB_ADDR, PB_MASTER, 0x49)) == (6, pb.sd1(PB_MASTER, PB_ADDR, 0x00))
+    du = bytes([0x00, 0xFF, 0x5A, 0xA5, 0x81])
+    want = pb.sd2(PB_MASTER, PB_ADDR, 0x08, du[::-1])
+    assert await pb_cycle(dut, spi, pb.sd2(PB_ADDR, PB_MASTER, 0x5D, du)) == (len(want), want)
+    want = pb.sd3(PB_MASTER, PB_ADDR, 0x08, bytes(range(1, 9)))
+    assert await pb_cycle(dut, spi, pb.sd3(PB_ADDR, PB_MASTER, 0x5D, bytes(range(8)))) == (14, want)
+    fe.stop()
+    assert [q[1] for q in st.requests] == [pb.sd1(PB_ADDR, PB_MASTER, 0x49), pb.sd2(PB_ADDR, PB_MASTER, 0x5D, du),
+                                           pb.sd3(PB_ADDR, PB_MASTER, 0x5D, bytes(range(8)))]
+    assert not st.errors, st.errors
+    dut._log.info(f"PROFIBUS 1.5 Mbit/s: idle before a request {min(st.tsyn):.2f} bits (>= 33); start-to-start less "
+                  f"11 bits at most {max(map(abs, st.gaps)):.3f} ns; edges off the bit grid at most {st.skew:.3f} ns; "
+                  f"DE on {st.de_lead[0]:.0f} ns before the start bit, off {max(map(abs, st.de_lag)):.3f} ns after "
+                  f"the last stop bit")
+    # the chip's bit is 32 clocks of 20.834 ns, the station's 666.667 ns: 0.02 ns per bit apart
+    assert min(st.tsyn) >= pb.TSYN and max(map(abs, st.gaps)) < 1.0 and st.skew < 1.0
+    assert max(map(abs, st.de_lag)) < 1.0 and st.contention == 0
+
+
+@cocotb.test()
+async def pb_faults_reported(dut):
+    """A wrong FCS, a parity error, an idle of two bits inside the answer and
+    no answer at all (slot time 300 bits): each sets its own status bit, and
+    the cycle after is clean."""
+    st = pb.Station(PB_ADDR, pb_echo)
+    spi, fe = await pb_start(dut, st)
+    du = b"\x11\x22\x33"
+    req, want = pb.sd2(PB_ADDR, PB_MASTER, 0x5D, du), pb.sd2(PB_MASTER, PB_ADDR, 0x08, du[::-1])
+    for fault, flag, n in (("fcs", pb.ST_FCS, 12), (("parity", 5), pb.ST_PARITY, 12),
+                           (("gap", 7, 2.0), pb.ST_SHORT, 7), ("silent", pb.ST_NO_RESPONSE, 0)):
+        st.fault = fault
+        status, _ = await pb_cycle(dut, spi, req)
+        assert status == flag | n, (fault, hex(status))
+        assert await pb_cycle(dut, spi, req) == (12, want)
+    fe.stop()
+    assert not st.errors, st.errors
+
+
+@cocotb.test()
+async def pb_500k(dut):
+    """The same program at 500 kbit/s: CLKDIV 3."""
+    st = pb.Station(PB_ADDR, pb_echo, bit_rate=500_000)
+    spi, fe = await pb_start(dut, st, clkdiv=3 << 8, tsl_bits=pb.TSL[500_000])
+    du = b"\xc3\x3c"
+    want = pb.sd2(PB_MASTER, PB_ADDR, 0x08, du[::-1])
+    assert await pb_cycle(dut, spi, pb.sd2(PB_ADDR, PB_MASTER, 0x5D, du)) == (len(want), want)
+    fe.stop()
+    assert not st.errors and st.contention == 0 and min(st.tsyn) >= pb.TSYN
+    assert max(map(abs, st.gaps)) < 2.0 and st.skew < 2.0
