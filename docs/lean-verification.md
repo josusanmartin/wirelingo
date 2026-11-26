@@ -199,17 +199,18 @@ words and the labels `bitloop` at word 3 and `finish` at word 16. On
 again at mid-bit, see
 [uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
 It is still 19 words with `finish` at 16, but its source hash is
-`dc82ed5a…9b3d` and `bitloop` is word 4. What the commands then do, read
-from the checker's code, with its Python run once against stand-in tool
-paths (no Lean, Icarus or `vvp` run was made):
+`dc82ed5a…9b3d` and `bitloop` is word 4. What the commands then do (no
+Lean, Icarus or `vvp` run was made to find this out):
 
 * `--phase prepare` creates its output directory and stops with a Python
   traceback ending `ValueError: pinned unchanged UART capture firmware
   mismatch`, exit status 1, before any tool is called. The directory is left
-  empty and must be removed before another attempt.
+  empty and must be removed before another attempt. Read from the checker's
+  code and seen once by running its Python with stand-in tool paths.
 * `--phase native` is refused at argument validation, exit status 2: a
   receipt prepared from the earlier tree no longer matches the checkout's
-  source hashes (`stale prepared source`).
+  source hashes (`stale prepared source`). Read from the code only; no
+  earlier receipt was at hand to try it with.
 
 To repeat the recorded result, run the commands in a checkout whose
 `firmware/uart_rx_capture.pasm` has the pinned hash: the file did not change
