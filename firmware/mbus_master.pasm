@@ -41,7 +41,9 @@
 ;           (meaningless with [26], and 0 with [21] or [28])
 ;   [21]    the line was not idle (stuck at space or never quiet): nothing sent
 ;   [22]    the RX FIFO was full: a character word was dropped
-;   [23]    the frame was cut short (ICT) (also set after a format error)
+;   [23]    the frame was cut short (ICT); also set when a wrong first
+;           character, length or second 68 made the program take the rest
+;           of the line as it came
 ;   [24]    a start or stop bit was wrong
 ;   [25]    parity error
 ;   [26]    format error: first character, L != L, second 68 or final 16
