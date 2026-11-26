@@ -1,66 +1,81 @@
 # Wirelingo: a programmable protocol emulator ASIC
 
 Wirelingo is an entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/):
-a chip with **three small cores built for bit-banging**, on IHP SG13CMOS5L
-through Tiny Tapeout (8x4 tiles). Each core has its own 256-instruction SRAM
-bank, FIFOs to the host, a fractional clock divider, registers with an ALU and
-a CRC tap. Beside core 0 sits a configurable line coder, the line unit. A host,
-such as the Tiny Tapeout demo board's RP2350, loads firmware over SPI (1-bit
-or quad) and exchanges data through the FIFOs. It has not been fabricated.
-Every result below names its evidence level: model, RTL simulation, formal,
+a chip with **three small processor cores built for bit-banging**, on IHP SG13CMOS5L through Tiny
+Tapeout (8x4 tiles, 48 MHz). No protocol is fixed in the silicon. UART, SPI, I2C, CAN, USB and
+10BASE-T are programs in [`firmware/`](firmware/), assembled on a PC ([docs/asm.md](docs/asm.md))
+and loaded over SPI into each core's 256-instruction SRAM.
+
+**Can it run protocols it was not designed for?** With the RTL frozen each time, 24 programs for 17
+such protocols were written in firmware alone: 14 protocols on the earlier 2-core chip, two drawn by
+a rule for a fresh agent (one does not fit as specified), and a SENT receiver written after the
+3-core release and run in gate-level simulation of the release netlist ([below](#tested-after-the-freeze)).
+
+It has not been fabricated. Every result names its evidence level: model, RTL simulation, formal,
 gate level, or RTL in FPGA fabric. FPGA is not silicon.
 
 ![Wirelingo's architecture: a host assembles firmware and loads it over SPI into three cores, each with its own 256-word instruction SRAM and FIFOs; core 0 also runs the line unit; pin routing connects the cores to the digital pads](docs/figures/architecture-8x4.svg)
 
-## Protocols are programs
+## What is new here
 
-No protocol is fixed in the silicon. UART, SPI, I2C, CAN, USB, 10BASE-T and
-the rest are files in [`firmware/`](firmware/), assembled on a PC
-([docs/asm.md](docs/asm.md)) and loaded over SPI. A fixed-function chip has
-the protocols it was built with. A PIO-style block leaves much of a protocol
-to a CPU (in Raspberry Pi's pico-examples, I2C's START and STOP; in the
-third-party Pico-PIO-USB library, USB's CRCs and handshake timing). Here a core has 256 instructions, WAITs that time
-out and catch edges at full clock resolution, an ALU and a CRC tap of up to 32
-bits, so a whole protocol, handshakes included, runs in the engine
-([docs/pio-comparison.md](docs/pio-comparison.md), with where PIO is better).
-The line unit is a fixed menu that software picks from: NRZ, NRZI or
-Manchester, bit stuffing, frame ends, clock recovery
-([docs/line-unit-settings.md](docs/line-unit-settings.md)).
+* **WAITs that cannot hang or miss an edge.** Any WAIT can time out, edges are tracked every clock,
+  and a second pin can qualify one: `wait fall SDA if pin SCL == 1` is an I2C START detector.
+* **A line unit that software configures:** NRZ, NRZI or Manchester, bit stuffing, end of packet and
+  receive clock recovery, so one core runs full-speed USB or 10BASE-T receive ([settings](docs/line-unit-settings.md)).
+* **A timing checker for firmware.** Deadlines written beside the code (USB's ACK, 8 to 26 clocks
+  after the host's packet) are checked over every path of the program ([docs/timing-check.md](docs/timing-check.md)).
+* **A verifier whose failures are published.** A separate agent reruns and attacks each item sent
+  to it: 52 PASS and 31 FAIL reports ([evidence/verifier](evidence/verifier/README.md)).
+* **A release identity.** GitHub's build must reproduce the release netlist and GDS hashes, or the
+  workflow fails ([docs/release.md](docs/release.md#github-rebuilds-the-gds-to-the-same-hash)).
 
-**Tested after the freeze.** With the earlier v0.2 chip's Verilog frozen (tag
-`rc-01ce16d-t48ba`), three rounds of protocols it was not designed for were
-written in firmware only, with no RTL change: DMX512, LIN, NEC and RC-5
-infrared, I2S, Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI,
-a quadrature encoder, HDMI-CEC, ISO 7816-3 T=0 and SMBus with PEC: 21
-programs, checked by sigrok's decoders where one exists. Their 16 tests pass in
-RTL simulation and on that chip's signed-off gate-level netlist, all three
-rounds ran on the v0.2 RTL in FPGA fabric, and CI still runs the 16 tests on
-today's 3-core RTL
-([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md)). A fresh agent
-later added HD44780 and an ATA PIO subset the same way
-([docs/blind-test.md](docs/blind-test.md)).
+| | RP2040 PIO engine | Wirelingo |
+|---|---|---|
+| Program space | 32 instructions shared by 4 state machines | 256 per core, private |
+| WAIT | one pin or IRQ level, no timeout | level or edge, second-pin qualifier, timeout |
+| Arithmetic | X and Y counters, 5-bit immediates | four 16-bit registers, ALU, 16-bit immediates, CALL/RET |
+| Protocol help | shift registers | CRC tap of 1 to 32 bits; line unit on core 0 |
+| Where PIO is better | 133 MHz, 16-bit instructions, on-chip bus and DMA | 48 MHz, 32-bit instructions, external SPI host |
+
+Wirelingo is not faster than PIO and its programs are not smaller. What changes is how much of a
+protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/pio-comparison.md), on the cycle model).
+
+## Tested after the freeze
+
+* **14 protocols on the earlier 2-core chip (v0.2):** DMX512, LIN, NEC and RC-5 infrared, I2S,
+  Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI, a quadrature encoder, HDMI-CEC,
+  ISO 7816-3 T=0 and SMBus with PEC: 21 programs, checked by sigrok's decoders where one exists.
+  Their 16 tests pass in RTL simulation and on that chip's gate-level netlist (also with SDF delays),
+  all three rounds ran on that RTL in FPGA fabric, and on today's 3-core RTL the 16 pass in GitHub's
+  CI (RTL simulation). The rounds recorded 25 limits of the instruction set; v0.3 answers the ones
+  that fit its area and verification budget (a third core, a tick counter, a table read, `jmp !t`,
+  a 16-bit compare) and the rest stand ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md#what-v03-did-about-the-limits)).
+* **Two protocols drawn by a rule, given to a fresh agent:** HD44780 fits. ATA PIO does not fit as
+  specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model and RTL
+  simulation ([docs/blind-test.md](docs/blind-test.md)).
+* **SENT, after the 3-core release:** a 77-word SENT (SAE J2716) receiver, written with `src/`
+  unchanged, runs in gate-level simulation of the release netlist, also with slow-corner delays
+  ([docs/live-reload.md](docs/live-reload.md)). A timing shortfall in the release's I2C controller
+  was fixed in firmware alone (model and RTL simulation; [docs/release.md](docs/release.md#firmware-changes-after-the-release)).
 
 ## Two demonstrations
 
-**Reprogram one core while the others run.** In gate-level simulation of the
-release netlist at 48 MHz, the host rewrites core 2 from a UART receiver to a
-77-word SENT receiver and back. Core 0 keeps sending UART and core 1 finishes
-I2C reads during both writes. Pin captures, a viewer and the RTL reproduction:
-[docs/live-reload.md](docs/live-reload.md).
+**Reprogram one core while the others run.** In gate-level simulation of the release netlist at
+48 MHz, the host rewrites core 2 from a UART receiver to the SENT receiver and back. Core 0 keeps
+sending UART and core 1 finishes I2C reads during both writes: three protocols at once.
 
-**Capture an I2C device, then stand in for it.** Core 0 records the traffic
-of an EEPROM. The host turns the capture into a program for core 1, which
-then answers for the EEPROM at 400 kHz with SPI idle (RTL and gate-level
-simulation). An inspector follows each returned byte back to its SRAM word
-and to the capture: [docs/i2c-autonomous.md](docs/i2c-autonomous.md).
+![UART and I2C pin activity during both writes to core 2](docs/figures/live-reload.svg)
+
+**Capture an I2C device, then stand in for it.** Core 0 records an EEPROM's traffic. The host turns
+the capture into a program for core 1, which then answers for the EEPROM at 400 kHz with SPI idle
+(RTL and gate-level simulation; [docs/i2c-autonomous.md](docs/i2c-autonomous.md)). I2C runs as
+controller, target and sniffer; USB is a device only.
 
 ## What runs on it
 
-The levels each row reached. "Gate level" is the 3-core release netlist
-unless it says fo6 (the earlier 6x4 chip). FPGA runs used the v0.2 two-core
-RTL. † marks a run of an earlier version of that firmware. **Any** means the bit
-rate is a divider setting, so the program can run at the 48 MHz release clock;
-most of the RTL results were simulated at 50 MHz, `test/test.py`'s default.
+**Gate level** is the 3-core release netlist unless it says fo6, the earlier 6x4 chip. **FPGA** runs
+used the earlier two-core RTL. † marks a run of an earlier version of that firmware. **Any**: the
+bit rate is a divider setting; most RTL results were simulated at 50 MHz, the suite's default.
 
 | Protocol | Firmware | Clock | Evidence |
 |---|---|---|---|
@@ -68,96 +83,83 @@ most of the RTL results were simulated at 50 MHz, `test/test.py`'s default.
 | SPI master, modes 0-3, 4 clocks per SCK | `spi_master*` | any | model; RTL and gate level (mode 0); FPGA (all modes) |
 | I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL (master, target); gate level (master†, target); FPGA (all three; master†) |
 | Logic analyzer, then a clone of the captured I2C device | `la_capture` + `i2c_device` | any | model, RTL, gate level, FPGA |
-| USB low speed device on two cores, no line unit | `usb_ls_rx` + `usb_ls_tx` | 48 MHz exactly | model, RTL, gate level |
-| USB low and full speed device, one core and the line unit | `usb_ls_dev`, `usb_fs_dev` | 48 MHz exactly | model, RTL, gate level (full speed also with SDF), FPGA† (full speed also against Linux) |
-| USB device that enumerates with no host software | `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model; RTL (both speeds); gate level (`usb_enum` both speeds, also with SDF; `usb_enum_ep1`† full speed only); FPGA† (`usb_enum`, also against Linux) |
-| 10BASE-T transmit and receive; FCS in the engine | `eth10_tx`, `eth10_rx`, `eth10_*_fcs` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model, RTL, gate level; FPGA (not the FCS pair) |
-| 10BASE-T with carrier sense: ARP, ping and UDP echo | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz | model, RTL, gate level (fo6), FPGA against Linux, one frame at a time |
-| 10BASE-T match, and match and reply with no host | `eth10_match`, `eth10_reply` | 40 or 50 MHz | model; RTL (`eth10_reply`); FPGA (`eth10_match`) |
-| RMII, 100 Mbit/s through an external PHY (a study) | `rmii_*` | 50 MHz | model, RTL |
+| USB device, low and full speed; one that enumerates with no host software | `usb_ls_rx` + `usb_ls_tx`, `usb_ls_dev`, `usb_fs_dev`, `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model, RTL, gate level (`usb_fs_dev`, `usb_enum` also with SDF; `usb_enum_ep1`† full speed only); FPGA† (`usb_ls_dev`, `usb_fs_dev`, `usb_enum`; the last two also against Linux) |
+| 10BASE-T: transmit, receive, FCS in the engine, carrier sense, match and reply | `eth10_tx`, `eth10_rx`, `eth10_*_fcs`, `eth10_tx_cs`, `eth10_match`, `eth10_reply` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model; RTL (not `eth10_match`); gate level (transmit, receive, FCS; carrier sense on fo6); FPGA (transmit, receive, `eth10_match`; ARP, ping and UDP echo against Linux, one frame at a time) |
 | CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (all five; `can_rx`†) |
 | The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (fo6, with SDF), FPGA |
 | MDIO, a QSFP-style module map, PMBus; pulse timestamps | `mdio_*`, `smbus_host`, `pps_capture` | any | model, RTL |
 | UART to a PC over USB | `usb_uart_*` | 48 MHz exactly | model; RTL and gate level (fo6) for three of four |
 
-STA closes 48 MHz at every corner (40 MHz by inference, not timed), 50 MHz at
-the typical and fast corners only. Full table:
-[docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven);
-each program's limits: [docs/verification.md](docs/verification.md#what-runs-on-it).
+Static timing (STA) closes 48 MHz at every corner, 50 MHz at the typical and fast corners only. Full
+table, with RMII and the blind-test programs: [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven).
 
-**Controller firmware.** The I2C master's presets, at 87.43 and 355.56 kHz,
-meet UM10204's Standard- and Fast-mode minima at 48 MHz. After a stretched
-clock they still beat each minimum by more than the rise time the mode
-allows (model and RTL simulation;
-[presets](docs/guide.md#i2c-controller-presets-at-48-mhz)). The release's
-100 kHz image fell short of Standard-mode; the fix is firmware only
-([docs/release.md](docs/release.md#firmware-changes-after-the-release)).
-`usb_enum_ep1` resends an unacknowledged report unchanged until the host ACKs
-it ([docs/usb-enumeration.md](docs/usb-enumeration.md#interrupt-in-retry-behavior)).
+**For USB and Ethernet, what the chip does itself.** USB: the line unit does NRZI, bit stuffing, the
+end of packet and receive clock recovery; the core checks CRC16 through its CRC tap as the bits
+arrive and answers ACK or NAK with no host involved; `usb_enum` answers a PC's whole enumeration by
+itself. 10BASE-T: the line unit decodes Manchester and tracks the sender's phase; firmware appends
+and checks the 32-bit FCS in the engine (receive at 50 MHz).
 
-## How the design is described
+## Limits
 
-The chip is described in **Hardcaml** ([`ocaml/rtl/`](ocaml/rtl/)), a port
-of the hand-written Verilog in [`src/`](src/), proven equivalent to it: the
-generated Verilog and `src/` are `EQUIVALENT` on 10763 of 10763 compared
-points, and the check caught 10 of 10 planted bugs (formal; rerun on
-2026-11-17 at the shipping commit). The chip is hardened from `src/`, the
-hand-written Verilog the design began in (2026-09-30) and the port was made
-from (2026-11-02), which carries the release receipts. The Hardcaml Verilog
-synthesizes to a different netlist (395 more cells, +1.3 %), so building from
-it would be a new chip ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
+* Not fabricated: nothing has been measured through the real pads. Every far end is a model, a
+  decoder or a replayed waveform, except Linux's USB host and network stack in FPGA runs of the
+  earlier 2-core RTL.
+* USB needs a 48 MHz clock and 10BASE-T 40 or 50 MHz, so the two cannot run at the same time. 50 MHz
+  closes timing at the typical and fast corners only, and 802.3's full receive jitter needs 50 MHz.
+* 10BASE-T receive needs an external comparator circuit that is designed and not built; USB and
+  10BASE-T transmit need the resistors and magnetics in [docs/info.md](docs/info.md#external-hardware).
+* The line unit serves core 0 only, and its menu of codings is fixed. USB is device only. CAN has
+  no error counters or bus-off.
+* Host-port reads at SCK = clk need pads faster than Tiny Tapeout's estimate for this process; at
+  half the clock they have margin ([docs/isa.md §6.1](docs/isa.md#61-host-port-spi-1-bit-or-quad)).
+  The 48 MHz margin (+0.43 ns at the slow corner) belongs to this placement.
 
-[docs/isa.md](docs/isa.md) is the normative spec. A Python cycle model and the
-RTL run random programs side by side, compared every cycle. Formal proofs
-cover the FIFOs, host port, core invariants and line unit, and the release
-netlist is proven equivalent to the RTL. To check the tests,
-`test/mutants.py` now defines 371 mutants (25 of them judged by 3-core tests:
-the 22 3-core lockstep entries and the 3 top-level entries; the others by
-model, flow or 2-core RTL tests); CI killed all 367 it defined at the shipping
-commit ([docs/verification.md](docs/verification.md)).
+## Verification and release
 
-## Release status
+[docs/isa.md](docs/isa.md) is the normative spec. A Python cycle model and the RTL run random
+programs side by side, compared every cycle. Formal proofs cover the FIFOs, host port, core
+invariants and line unit. To check the tests themselves, 371 bugs are planted one at a time (37 in
+the RTL, 54 in firmware, the rest in the model, tools and scripts), and each must make a named test
+fail. GitHub's CI killed 367 of 367 at the shipping commit; 4 have been added since
+([docs/verification-story.md](docs/verification-story.md)).
 
-The release build is three cores, ISA v0.3, at a 48 MHz project clock. A
-clean harden of the shipping commit `2c97c15` passed the release check on
-2026-11-16: signoff, STA at every corner, gate level with and without SDF
-delays, Tiny Tapeout's precheck, and netlist equivalence. The repository's
-GDS workflow rebuilds it on GitHub and checks the result against the release hashes
-(netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of this
-is silicon: nothing through the real pads has been measured
+A clean harden (layout build) of the shipping commit `2c97c15` passed the release check on
+2026-11-16: signoff, STA at every corner, gate level with and without SDF delays, Tiny Tapeout's
+precheck, and equivalence of the netlist to the RTL. GitHub rebuilds it and checks the release
+hashes (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of this is silicon
 ([docs/release.md](docs/release.md), [records](evidence/8x4-release-20261116/README.md)).
 
-![The 8x4 layout](docs/8x4-layout.png)
+![The 3-core 8x4 release layout, the three SRAM banks along the bottom edge](docs/8x4-layout.png)
 
-*The 3-core release layout, from the `gds_render` image of GitHub's GDS build
-on `main` (run 44034950929), scaled down to 1600 pixels wide. The three SRAM
-banks are along the bottom edge ([docs/release.md](docs/release.md)).*
+**Verilog, with an equivalent Hardcaml description.** A **Hardcaml** description of the whole chip
+([`ocaml/rtl/`](ocaml/rtl/)) is proven equivalent to the hand-written Verilog in [`src/`](src/) that
+the chip is built from: `EQUIVALENT` on 10763 of 10763 compared points, with 10 of 10 planted bugs
+caught (formal, 2026-11-17, at the shipping commit). The Verilog came first (2026-09-30) and the
+port follows it (2026-11-02). The port synthesizes to a different netlist (395 more cells, +1.3 %),
+so it is a second, checked description and not what is hardened ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
 
 ## Built with AI agents
 
-One person with no prior chip-design experience directed AI agents (Claude in
-Claude Code, and Codex models) that wrote the spec, RTL, firmware, tests and
-these pages. Claims are checked against evidence an agent can't talk its way
-past. Which model did what, and the commit counts:
-[docs/methodology.md](docs/methodology.md).
+One person with no prior chip-design experience directed AI agents (Claude in Claude Code, and Codex
+models) that wrote the spec, RTL, firmware, tests and these pages. Claims are checked against
+evidence an agent can't talk its way past, and a separate verifier agent takes each item sent to it
+cold and files a PASS or a FAIL. Which model did what: [docs/methodology.md](docs/methodology.md).
 
-## Read more
+## Try it
 
-[docs/summary.md](docs/summary.md) (two pages) ·
-[docs/guide.md](docs/guide.md) (each claim, its evidence and the command that
-reproduces it; the repository's layout) ·
-[docs/explain-wirelingo.md](docs/explain-wirelingo.md) (for readers new to
-hardware) · [docs/status.md](docs/status.md) (what is proven, what is open) ·
-[docs/release-evidence.md](docs/release-evidence.md) (the receipts) ·
-[docs/info.md](docs/info.md) (datasheet; testing on the demo board).
+```sh
+pip install -r test/requirements.txt
+PYTHONPATH=tools python -m pytest test/model/test_line.py test/model/test_usb_fs.py  # firmware on the model
+cd test && make    # RTL simulation through the SPI port; needs Icarus Verilog
+```
 
-To try it: `pip install -r test/requirements.txt`, then
-`PYTHONPATH=tools python -m pytest test/model/test_line.py test/model/test_usb_fs.py`
-(firmware on the model) and, with Icarus Verilog, `cd test && make` (RTL
-simulation through the SPI port); more in
-[docs/verification.md](docs/verification.md#verification-in-one-paragraph).
+The second ends with cocotb's table of 33 tests and `FAIL=0` ([more commands](docs/verification.md#verification-in-one-paragraph)).
 
-The SRAM power and PDN plumbing comes from PRISM
-([kdp1965/ihp-um-janestreet-prism](https://github.com/kdp1965/ihp-um-janestreet-prism),
+**Read more:** [docs/README.md](docs/README.md) (an index of every page) · [docs/summary.md](docs/summary.md)
+(the short version) · [docs/guide.md](docs/guide.md) (each claim, its evidence, its command) ·
+[docs/explain-wirelingo.md](docs/explain-wirelingo.md) (for readers new to hardware) ·
+[docs/info.md](docs/info.md) (datasheet, demo board, external parts).
+
+The SRAM power and PDN plumbing comes from PRISM ([kdp1965/ihp-um-janestreet-prism](https://github.com/kdp1965/ihp-um-janestreet-prism),
 Apache-2.0), as each file taken from it says. Code identifiers such as
 `tt_um_josusanmartin_protoemu` keep the project's earlier name, protoemu.

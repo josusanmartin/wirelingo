@@ -176,9 +176,13 @@ def test_mutation_infrastructure_is_not_a_kill(tmp_path):
 
 def test_the_docs_give_the_mutant_counts_of_the_list():
     """README.md, docs/summary.md and docs/verification-story.md state how many
-    mutants test/mutants.py defines and how many a 3-core test judges. Counted by
-    each entry's test command: the lockstep runs at PE_NCORES=3, and the top-level
-    runs (`make` without TB=chip), which test/Makefile builds at its 3-core default."""
+    mutants test/mutants.py defines; the README also says how many of them are
+    planted in the RTL (src/) and in firmware/, and verification-story.md how
+    many a 3-core test judges. Those are counted by each entry's test command:
+    the lockstep runs at PE_NCORES=3, and the top-level runs (`make` without
+    TB=chip), which test/Makefile builds at its 3-core default. 367 is the count
+    GitHub's `mutants` job killed at the shipping commit
+    (evidence/8x4-release-20261116/github/2c97c15-mutants.txt)."""
     spec = importlib.util.spec_from_file_location("mutants", ROOT / "test/mutants.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -190,11 +194,16 @@ def test_the_docs_give_the_mutant_counts_of_the_list():
     assert all(("PE_NCORES=2 " in c) != ("python -m pytest" in c) for c in rest)     # 2-core lockstep or pytest
     total, three = len(commands), len(lockstep3) + len(top)
     how = f"the {len(lockstep3)} 3-core lockstep entries and the {len(top)} top-level entries"
+    files = [entry[0] for entry in module.MUTANTS.values()]                # the file each bug is planted in
+    rtl, firmware = (sum(f.startswith(d) for f in files) for d in ("src/", "firmware/"))
+    killed = 367
+    assert f"{killed} of {killed} mutants killed" in (ROOT / "evidence/8x4-release-20261116/github/2c97c15-mutants.txt").read_text()
     flat = lambda name: " ".join((ROOT / name).read_text().split())
-    assert (f"now defines {total} mutants ({three} of them judged by 3-core tests: {how}; the others by model, "
-            "flow or 2-core RTL tests)") in flat("README.md")
-    assert f"now defines {total}, run by CI" in flat("docs/summary.md")
-    assert f"; {three} of them are judged by 3-core tests: {how})" in flat("docs/summary.md")
+    assert (f"{total} bugs are planted one at a time ({rtl} in the RTL, {firmware} in firmware, the rest in "
+            "the model, tools and scripts)") in flat("README.md")
+    assert f"killed {killed} of {killed} at the shipping commit; {total - killed} have been added since" in flat("README.md")
+    assert f"{total} bugs are planted one at a time" in flat("docs/summary.md")
+    assert f"before the {total - killed} I2C timing mutants were added" in flat("docs/summary.md")
     assert f"now defines {total} mutants ({three} judged by 3-core tests: {how})" in flat("docs/verification-story.md")
 
 

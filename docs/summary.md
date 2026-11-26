@@ -12,13 +12,9 @@ clock. A clean harden of the shipping commit `2c97c15` passed the release
 check on 2026-11-16, at the levels STA, gate level, precheck and formal
 equivalence; not silicon
 ([below](#physical-status-the-3-core-8x4-release-build),
-[records](../evidence/8x4-release-20261116/README.md)). The 2-core 8x4
-build is not a live option: its receipted build predates the CRC retime now
-in the RTL, a 2-core harden of the current RTL misses 48 MHz at the slow
-corner by 0.433 ns (STA), and that work stopped on 2026-11-13
-([records](../evidence/8x4-search-20261111/README.md)). The 6x4, 2-core run
-fo6 further down is historical v0.2 evidence; its physical results do not
-certify the 8x4 design.
+[records](../evidence/8x4-release-20261116/README.md)). Earlier builds (a
+2-core 8x4 search and the 6x4 chip called fo6) are in
+[release.md](release.md); where a result below comes from one, it says so.
 
 ## What it is
 
@@ -79,16 +75,27 @@ drawn by a rule, with chip and tools frozen: HD44780 4-bit fits; ATA PIO
 does not fit as specified, and an 8-bit subset does (model and RTL
 simulation, [blind-test.md](blind-test.md)).
 
+**Then the limits went back into the design, and the test was repeated.**
+v0.3 answers the limits that fit its area and verification budget: a third
+core, a tick counter, a table read, `jmp !t` and a 16-bit compare
+([which limit led to which addition](post-freeze-protocols.md#what-v03-did-about-the-limits)).
+The 16 post-freeze tests pass on the 3-core v0.3 RTL in GitHub's CI (RTL
+simulation). After the 3-core release, with `src/` unchanged, a 77-word SENT
+receiver was written and run in gate-level simulation of the release
+netlist, also with slow-corner delays ([live-reload.md](live-reload.md)),
+and a timing shortfall in the release's I2C controller was fixed in firmware
+alone ([release.md](release.md#firmware-changes-after-the-release)).
+
 ## Results that show what the chip can do
 
 | Result | Level | Where |
 |---|---|---|
-| A full-speed USB device on one core at 48 MHz, handshake 10.5 clocks after the host's packet (spec 8-26) | RTL simulation; gate level on fo6's signed-off netlist (141-word firmware, before the got_in guard) and, with SDF at 20.834 ns at each corner, on the 3-core rehearsal netlist | [usb-full-speed.md](usb-full-speed.md), [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate) |
+| A full-speed USB device on one core at 48 MHz, handshake 10.5 clocks after the host's packet (spec 8-26) | RTL simulation; gate level on the release netlist with SDF delays at each corner (and on the earlier 6x4 netlist with an earlier version of the firmware) | [usb-full-speed.md](usb-full-speed.md), [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate) |
 | USB enumeration with no host software after loading: Linux enumerated and configured it at low and full speed, 32 of 32 attaches, 66,000 of 66,000 descriptor reads, 188 of 188 bus resets | v0.2 RTL in FPGA fabric, with the 246-word `usb_enum` from before `fault-fixes` (the current 254-word one has not run there) | [fpga/kv260](../fpga/kv260/README.md#result-against-linux-low-speed-2026-10-30) |
 | 10BASE-T receive with 802.3's ±13.5 ns edge jitter at 50 MHz (which the release build meets in STA at the typical and fast corners, not the slow one; at 40 MHz, met at every corner by inference from the 48 MHz STA, not timed separately, ±12 ns in a one-off model sweep) | Model, RTL simulation | [isa.md §4.7](isa.md#47-line-unit-core-0) |
 | 10BASE-T cut-through match: a pin rises 200-220 ns after a frame field's last mid-bit edge at 50 MHz (250-275 ns at 40 MHz), before the frame ends | Model; v0.2 RTL in FPGA fabric on generator frames, at 50 MHz | [eth10-cut-through.md](eth10-cut-through.md) |
 | Logic analyzer, then an I2C target that clones what it captured | RTL simulation; v0.2 RTL in FPGA fabric | [reverse-engineering.md](reverse-engineering.md) |
-| Quad host port: 193 Mbit/s of payload at a 50 MHz clock (SCK = clk) | RTL simulation; 193.6 Mbit/s in FPGA fabric against its own SPI master at 50 MHz, on the v0.2 RTL and again in the v0.3 smoke run | [fpga/kv260](../fpga/kv260/README.md) |
+| Quad host port: 193 Mbit/s of payload at a 50 MHz clock (SCK = clk); through the pads, reads are expected to need SCK = clk/2 ([Limits](#limits)) | RTL simulation; 193.6 Mbit/s in FPGA fabric against its own SPI master at 50 MHz, on the v0.2 RTL and again in the v0.3 smoke run | [fpga/kv260](../fpga/kv260/README.md) |
 
 ## How it is verified
 
@@ -106,13 +113,14 @@ rest on an agent's word:
   its full parity gates ran on v0.3 before the retime
   ([hardcaml-port.md](hardcaml-port.md)).
 * **Formal proofs** of the FIFOs, the host port against a pin-level
-  reference, core invariants and line-unit bounds; **mutation testing**
-  (34 of 34 mutants killed in the run recorded 2026-10-05, the v2 code at
-  2 cores; `test/mutants.py` now defines 371, run by CI's `mutants` job,
-  which on GitHub killed 367 of 367 at `2c97c15`, `bc8882b` and `00cd1c6`, before the four I2C timing mutants were added
-  ([records](../evidence/8x4-release-20261116/README.md)); 25 of them are
-  judged by 3-core tests: the 22 3-core lockstep entries and the 3 top-level
-  entries).
+  reference, core invariants and line-unit bounds.
+* **Mutation testing**, to check the tests themselves: 371 bugs are planted
+  one at a time in the RTL, the firmware, the model, the tools and the
+  scripts, and each must make a named test fail. GitHub's CI killed 367 of
+  367 at the shipping commit, before the 4 I2C timing mutants were added
+  ([records](../evidence/8x4-release-20261116/README.md);
+  [verification-story.md](verification-story.md) says how many a 3-core test
+  judges).
 * **The release build's netlist is formally equivalent to the v0.3 RTL**
   under the checker's model (10754 of 10754 points, 9 of 9 planted netlist
   bugs caught), and passes the gate-level release tests, functional and with
@@ -138,37 +146,26 @@ is at least +0.105 ns; the FIFO latches borrow time, within limits. At 50 MHz
 the slow corner misses by 0.4016 ns, so 50 MHz is not claimed. Four hardens
 of the same inputs give the same netlist bit for bit, one of them confined
 to 4 CPUs and 16 GB; a run with a moved placement misses 48 MHz at the slow
-corner by 0.815 ns, so the margin belongs to this placement. A release
-rehearsal on a clean harden of the same netlist passes every receipt:
-functional and SDF gate level, fresh slow STA, clock and reset checks,
-precheck and equivalence. The release run, a clean harden of the shipping
-commit `2c97c15` (2026-11-15 23:20 to 2026-11-16 01:42 UTC), gave the same
-netlist and the same GDS once its dates are zeroed, and passed the same
-receipts on 2026-11-16: `RELEASE PASSED (SDF profile v2, slow target 48 MHz)` and
-equivalence `EQUIVALENT` ([records](../evidence/8x4-release-20261116/README.md)). It is the release build, not a
-fabricated chip. Evidence levels: STA,
-gate level, precheck, formal equivalence; not silicon, and FPGA is not
-silicon ([physical.md](physical.md#the-3-core-release-candidate-2026-11-15),
+corner by 0.815 ns, so the margin belongs to this placement. The release
+run, a clean harden of the shipping commit `2c97c15` (2026-11-15 23:20 to
+2026-11-16 01:42 UTC), gave the same netlist and the same GDS once its dates
+are zeroed, and passed the release check on 2026-11-16: functional and SDF
+gate level, a fresh slow-corner STA, clock and reset checks, precheck and
+equivalence ([records](../evidence/8x4-release-20261116/README.md)). It is
+the release build, not a fabricated chip. Evidence levels: STA, gate level,
+precheck, formal equivalence; not silicon
+([physical.md](physical.md#the-3-core-release-candidate-2026-11-15),
 [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate)).
-
-## Historical physical status (6x4 run fo6)
-
-Signoff passes with no waiver: 0 routing violations, KLayout DRC clean, LVS
-clean, no antenna violation, and no slew, capacitance or fanout violation at
-any corner; the Tiny Tapeout precheck passes. **Clock: the demos run at
-48 MHz, with margin; 50 MHz is met at signoff** at all three corners (worst
-flop or SRAM setup slack at the slow corner +0.010 ns at 20 ns; hold
-+0.19 / +0.36 / +0.095 ns typ / slow / fast; [physical.md](physical.md)).
-The 48 MHz margin is derived, not measured on fo6: the period is 0.833 ns
-longer, and in every run of physical.md's settings table with STA at both
-clocks the 48 MHz slack is the 50 MHz slack plus 0.833 ns. 10BASE-T receive
-meets 802.3's ±13.5 ns jitter at 50 MHz; at the demo board's 40 MHz it
-tolerates ±12 ns in a one-off model sweep ([guide.md](guide.md#known-limits)).
 
 ## Limits
 
 Nothing has been fabricated. Pad timing, the host port's speed through the
-pads and every analogue interface are unmeasured. FPGA runs used 3.3 V FPGA
+pads and every analogue interface are unmeasured. USB needs a 48 MHz clock
+and 10BASE-T needs 40 or 50 MHz, so the two cannot run at the same time; the
+line unit serves core 0 only, and software cannot add a coding to it. USB is
+a device only. Host-port reads at SCK = clk assume a faster path through the
+pads than Tiny Tapeout's estimate for this process; reads at half the clock
+have margin ([isa.md §6.1](isa.md#61-host-port-spi-1-bit-or-quad)). FPGA runs used 3.3 V FPGA
 pins and, apart from the Linux USB host, far ends that are our own models or
 replayed waveforms; they ran the v0.2 two-core RTL, apart from one smoke run of
 the 3-core v0.3 RTL on 2026-11-10, made before the CRC retime. Seven programs
