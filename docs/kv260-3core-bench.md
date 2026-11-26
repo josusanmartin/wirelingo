@@ -230,6 +230,11 @@ needs a 50 MHz app, `usb_replay_demo.py` a 48 MHz one.
 
     python3 fpga/kv260/host/model_cores.py 3 postfreeze_demo.py --model
 
+The wrapper accepts the reviewed entries in the model results table below.
+Each requires one model selector. The Ethernet entry is limited to
+`--backend fpga-model --probe`, which uses an in-memory wire and opens no TAP.
+The wrapper refuses hardware options such as Ethernet measurement.
+
 ## Results
 
 ### The three bitstreams (2026-11-17, Vivado 2026.1 on runner1, `nice -n 19`)

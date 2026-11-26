@@ -1,40 +1,89 @@
-"""fpga/kv260/host/model_cores.py: a board demo's --model path with the cycle model
-at the KV260 builds' core count. Each run is a subprocess, so the
-patched defaults never leak into other tests."""
+"""Model wrapper geometry, allowed dispatch and hardware refusals."""
+import os
 import pathlib
-import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-HOST = ROOT / "fpga/kv260/host"
+import pytest
 
 
-def run(*argv, timeout=600):
-    return subprocess.run([sys.executable, str(HOST / "model_cores.py"), *argv], capture_output=True, text=True,
-                          timeout=timeout, cwd=ROOT)
+HOST = pathlib.Path(__file__).resolve().parents[2] / "fpga/kv260/host"
 
 
-def test_the_model_has_the_asked_core_count(tmp_path):
-    probe = tmp_path / "probe_demo.py"
-    probe.write_text("import sys\nfrom pe.modelhost import ModelHost\nfrom pe import sim\n"
-                     "mh = ModelHost(); c = sim.Chip()\n"
-                     "print(hex(mh.read(0x800)), mh.chip.ncores, mh.chip.nbanks, c.ncores, sys.argv[1:])\n")
-    link = HOST / probe.name
-    link.write_text(probe.read_text())
-    try:
-        for n, ident in (("3", "0x50453303"), ("2", "0x50452203")):
-            r = run(n, probe.name, "--model", "x")
-            assert r.returncode == 0, r.stderr
-            assert f"ID {ident.upper().replace('0X', '0x')}" in r.stdout
-            assert f"{ident} {n} {n} {n} ['--model', 'x']" in r.stdout, r.stdout
-    finally:
-        link.unlink()
+@pytest.fixture
+def wrapper(monkeypatch):
+    monkeypatch.syspath_prepend(str(HOST))
+    import model_cores
+    from pe import modelhost, sim
+
+    # These changes belong to the wrapper process. Restore them in pytest.
+    for cls in (modelhost.ModelHost, sim.Chip):
+        monkeypatch.setattr(cls.__init__, "__defaults__", cls.__init__.__defaults__)
+    monkeypatch.setattr(sys, "argv", sys.argv)
+    return model_cores
 
 
-def test_refuses_without_model_and_unknown_demos():
-    assert run("3", "postfreeze_demo.py").returncode != 0
-    assert run("3", "eth_tap.py", "--backend", "fpga", "--probe").returncode != 0
-    assert run("5", "postfreeze_demo.py", "--model").returncode != 0
-    r = run("3", "no_such_demo.py", "--model")
-    assert r.returncode != 0 and "no no_such_demo.py" in r.stderr
+@pytest.mark.parametrize("n, ident", [("3", 0x50453303), ("2", 0x50452203)])
+def test_model_defaults_for_allowed_demo(wrapper, monkeypatch, n, ident):
+    from pe import modelhost, sim
 
+    calls = []
+
+    def dispatch(path, *, run_name):
+        mh, chip = modelhost.ModelHost(), sim.Chip()
+        assert mh.read(0x800) == ident
+        assert mh.chip.ncores == mh.chip.nbanks == chip.ncores == chip.nbanks == int(n)
+        assert run_name == "__main__"
+        calls.append((pathlib.Path(path).name, sys.argv[1:]))
+
+    monkeypatch.setattr(wrapper.runpy, "run_path", dispatch)
+    wrapper.main([n, "postfreeze_demo.py", "--model", "uart"])
+    assert calls == [("postfreeze_demo.py", ["--model", "uart"])]
+
+
+@pytest.mark.parametrize("args", [
+    ["3", "postfreeze_demo.py"],
+    ["3", "postfreeze_demo.py", "--model", "--model"],
+    ["3", "postfreeze_demo.py", "--save=--model"],
+    ["3", "usb_replay_demo.py", "--model", "--expect", "revision"],
+    ["3", "eth_tap.py", "--backend", "fpga", "--probe"],
+    ["3", "eth_tap.py", "--model", "--backend", "fpga", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga", "--model", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga-model", "--backend=fpga", "--probe"],
+    ["3", "eth_tap.py", "--backend=fpga", "--backend", "fpga-model", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga-model", "--backend", "fpga-model", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga-model", "--measure-spim", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga-model", "--measure", "--probe"],
+    ["3", "eth_tap.py", "--backend", "fpga-model"],
+    ["3", "pmod_state.py", "--model"],
+    ["3", "no_such_demo.py", "--model"],
+    ["5", "postfreeze_demo.py", "--model"],
+])
+def test_refuses_before_dispatch(wrapper, monkeypatch, args):
+    def deny_dispatch(*args, **kwargs):
+        pytest.fail("refused invocation reached demo dispatch")
+
+    monkeypatch.setattr(wrapper.runpy, "run_path", deny_dispatch)
+    with pytest.raises(SystemExit) as exc:
+        wrapper.main(args)
+    assert exc.value.code != 0
+
+
+def test_ethernet_probe_runs_without_hardware(wrapper, monkeypatch, capsys):
+    import fabric_guard
+
+    original_open = os.open
+
+    def guarded_open(path, *args, **kwargs):
+        if os.fsdecode(path) == "/dev/mem":
+            pytest.fail("model probe tried to open hardware memory")
+        return original_open(path, *args, **kwargs)
+
+    def deny_board(*args, **kwargs):
+        pytest.fail("model probe consulted the hardware guard")
+
+    monkeypatch.setattr(os, "open", guarded_open)
+    monkeypatch.setattr(fabric_guard, "require_app", deny_board)
+    with pytest.raises(SystemExit) as exc:
+        wrapper.main(["3", "eth_tap.py", "--backend", "fpga-model", "--probe"])
+    assert exc.value.code == 0
+    assert "probe PASS" in capsys.readouterr().out
