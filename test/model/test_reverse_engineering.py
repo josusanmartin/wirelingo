@@ -128,6 +128,31 @@ def test_capture_understand_impersonate():
     assert decode(words3)[2][1] == "read 8 bytes from 0x50: " + " ".join(f"{b:02X}" for b in want)
 
 
+def test_register_image_follows_the_ack_on_each_byte():
+    """A byte the device NACKed is not learned as written, and a read ends at
+    the byte the controller NACKs. The transcript still shows every byte."""
+    events = []
+
+    def transfer(address_byte, data):
+        events.append(("S", len(events)))
+        for byte, ack in [(address_byte, True), *data]:
+            events.append(("B", len(events), byte, ack))
+        events.append(("P", len(events)))
+
+    # pointer 0xfe, one accepted byte, one refused, and one more after the NACK
+    transfer(0xa0, [(0xfe, True), (0x10, True), (0x99, False), (0x88, True)])
+    transfer(0xa0, [(0x27, False)])            # refused pointer: it stays at 0xff
+    transfer(0xa1, [(0x20, True), (0x30, False), (0x77, True)])   # 0x77 follows the read's NACK
+    transfer(0xa1, [(0x40, False)])            # the NACKed last byte of a read counts
+    assert la.i2c_register_image(events) == {0x50: {0xfe: 0x10, 0xff: 0x20, 0: 0x30, 1: 0x40}}
+    assert la.i2c_transactions(events)[0]["data"] == [0xfe, 0x10, 0x99, 0x88]
+    # a write whose only data byte is refused teaches nothing, and neither does the read after it
+    events.clear()
+    transfer(0xa0, [(0x10, False), (0xba, True)])
+    transfer(0xa1, [(0x55, False)])
+    assert la.i2c_register_image(events) == {0x50: {}}
+
+
 def test_la_command_line(tmp_path, capsys):
     """python -m pe.la on a logged capture: transcript and a VCD."""
     mh = chip()

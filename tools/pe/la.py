@@ -187,26 +187,34 @@ def i2c_summary(events):
 
 def i2c_register_image(events):
     """What a register-pointer device (EEPROM-style) exposed: {addr7: {reg: byte}}
-    from "write pointer [data...]" and following reads. Writes are recorded too
-    (a device that stores them would read them back)."""
+    from "write pointer [data...]" and following reads. A written byte is
+    recorded only if the device ACKed it and every byte before it (a device
+    that stores them would read them back): a NACKed pointer leaves the
+    pointer where it was, a NACKed data byte ends the write there. A read
+    includes the byte the controller NACKs to end it, and nothing after it:
+    the device has let go of the bus by then."""
     image, ptr = {}, {}
     for x in i2c_transactions(events):
         if not x["addr_ack"]:
             continue
         mem = image.setdefault(x["addr"], {})
         if x["rw"] == "W":
-            if x["data"]:
+            if x["data"] and x["acks"][0]:
                 p = x["data"][0]
-                for b in x["data"][1:]:
+                for b, ack in zip(x["data"][1:], x["acks"][1:]):
+                    if not ack:
+                        break
                     mem[p] = b
                     p = (p + 1) & 0xFF
                 ptr[x["addr"]] = p
         else:
             p = ptr.get(x["addr"])
-            for b in x["data"]:
+            for b, ack in zip(x["data"], x["acks"]):
                 if p is not None:
                     mem[p] = b
                     p = (p + 1) & 0xFF
+                if not ack:
+                    break
             ptr[x["addr"]] = p
     return image
 
