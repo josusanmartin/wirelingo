@@ -80,7 +80,11 @@ tools) have not been rerun on the retimed RTL.
   `evidence.sh`; their output is
   [ocaml/test/parity-20261126.txt](../ocaml/test/parity-20261126.txt). `ocaml/rtl/` and
   `ocaml/sim/` are unchanged, and the proofs, the cocotb suites and the model gate were
-  not rerun.
+  not rerun. The same day the build, `dune test` and the three scripts were run once more
+  at `71b7e26`, after 23 firmware files were added (93 without `swd_probe`) and both
+  exporters began to print a program's `.data` indices: again 0 disagreements, in
+  [ocaml/test/parity-20261126-tip.txt](../ocaml/test/parity-20261126-tip.txt). That run
+  recorded no new corpus, so the corpus row below is still the one of `1875885`.
 
 The generated Verilog is the same at all of them: it has sha256 `26af0b599ca74cd2…`
 (tapeout) and `3c95ce7b28834149…` (fallback). Those are of the port before the CRC
@@ -107,7 +111,7 @@ Two gates of the run at 0f98335 did not pass. Both are resolved, as follows.
 | 1 | formal equivalence with `src/`, 3-core 8x4 build (`tapeout` config) | proved: 10,412 of 10,412 points by `equiv_simple`, ABC `&cec` equivalent, 10 of 10 planted bugs caught |
 | 1 | the same, 2-core fallback build | proved: 7,744 of 7,744 points, ABC equivalent, 10 of 10 planted bugs caught |
 | 1 | CI's cocotb suites on the generated Verilog | all pass (the two above at 567bff6): `test` 30/30 at 3 cores and 30/30 at 2, `test_post_freeze` 16/16, `test_bench_fw` 5/5, `test_pps` 4/4, `test_pio` 2/2, `test_eth_service` 2/2, `test_spi_preloaded_host` 1/1, `test_usb_uart_rtl` 3/3, `test_spi_packed_host` 1/1, `test_uart_capture_host` 1/1, lockstep 7/7 at 3, 2 and 4 cores |
-| 2 | assembler, every firmware but `swd_probe`, and the v0.3 syntax | 70 files byte-identical, no disagreement in 8313 cases (rerun 2026-11-26) |
+| 2 | assembler, every firmware but `swd_probe`, and the v0.3 syntax | 93 files byte-identical, no disagreement in 6534 cases at `71b7e26` (rerun 2026-11-26), nor in the 2068 corpus cases at `1875885` |
 | 3 | cycle model against `sim.py` and RTL | no difference in 113,825 + 238,671 cycles three-way at 3 cores, 113,551 at 2, nor in about 162 million cycles of the model suite and 8.1 million more at stride 1 on the chips its tests write into |
 | 4 | host tools | `host`, `profile`, `export`, `disasm`, `listing`, `modelhost` ported, parity holds, two v0.3 programs included |
 
@@ -307,15 +311,19 @@ exactly, except the tail that Python's own parser writes after `bad expression '
 whose wording is not reproduced. An exception `asm.py` does not catch compares by type.
 `firmware/swd_probe.pasm` is filtered out by name before anything opens it.
 
-| case set (2026-11-26, at `1875885`) | assembled, equal | error, equal | uncaught exception, equal | disagree |
+| case set (2026-11-26, at `71b7e26`) | assembled, equal | error, equal | uncaught exception, equal | disagree |
 |---|---|---|---|---|
-| firmware: 70 files, several define sets each | 361 | 412 | 0 | 0 |
+| firmware: 93 files, several define sets each | 483 | 579 | 0 | 0 |
 | directed error and edge cases | 232 | 237 | 3 | 0 |
-| fuzz: 5000 seeded edits of firmware | 974 | 4022 | 4 | 0 |
-| corpus: `assemble_all()` calls of the model suite, 2068 distinct of 12256 | 800 | 1268 | 0 | 0 |
+| fuzz: 5000 seeded edits of firmware | 930 | 4070 | 0 | 0 |
+| corpus: `assemble_all()` calls of the model suite, 2068 distinct of 12256, at `1875885` (70 firmware files; not recorded again) | 800 | 1268 | 0 | 0 |
 
-Every one of the 70 files assembled under at least one define set, and 593,804 relocated
-bytes were compared. The directed set holds the three behaviours above case by case: the
+Every one of the 93 files assembled under at least one define set, and 343,584 relocated
+bytes were compared in the first three sets (593,804 at `1875885`, with the corpus and 70
+files). The 23 files added since `1875885` are five `eth10_48_*` programs and eighteen
+further protocol programs; they needed no change to `ocaml/asm/`. The fuzz stream draws
+from the firmware files, so it is another stream than at `1875885` (974, 4022 and 4
+there). The directed set holds the three behaviours above case by case: the
 caller's define against the file's `.define` (the same source with no define, the same
 value, another value, a later `.define` computed from it, a `.define` the file itself
 redefines, two `.program` blocks, a label of that name, a file value that does not
@@ -498,18 +506,19 @@ order with the same messages, and takes the `shift_out` and `shift_in` overrides
 `python -m pe.export` defaults to the release chip's profile, `pkg3` (3 cores, so `--core 2`
 loads), and ends a source, option or geometry error in one line and exit status 2;
 `wl_export` has the same default, `--profile pkg3`, `-D`, and the same line after its own
-name.
+name. Both also print `data=[...]`, the indices of a program's `.data` words, when it has
+any (the board's loader must not check a table word as a jump).
 
-| check (2026-11-26, at `1875885`) | compared | disagree |
+| check (2026-11-26, at `71b7e26`) | compared | disagree |
 |---|---|---|
-| `wl_export` against `python -m pe.export`, success | 985 runs | 0 |
-| the same, both fail with the same message and exit status 2 | 423 runs | 0 |
+| `wl_export` against `python -m pe.export`, success | 1393 runs | 0 |
+| the same, both fail with the same message and exit status 2 | 567 runs | 0 |
 | directed command lines: equal output | 17 | 0 |
 | the same, both fail with the same message and exit status 2 | 55 | 0 |
 | `load_program` keyword overrides in range: equal writes | 34 | 0 |
 | the same out of range: the same message | 72 | 0 |
-| `load_program` writes | 175 programs (the `.word` program is refused, as by `host.py`) | 0 |
-| `Program.listing` | 176 programs | 0 |
+| `load_program` writes | 244 programs (the `.word` program is refused, as by `host.py`) | 0 |
+| `Program.listing` | 245 programs | 0 |
 | `isa.disasm` | 200,000 words | 0 |
 | `wl_run` against the same run through `pe.modelhost` | 8 firmware, 3714 lines of pin changes | 0 |
 
@@ -525,7 +534,9 @@ a float for a number, a tuple that is not a pair) has no value in `Host.override
 fields are typed, and is not in that set; a pair that is not one can still be typed on the
 command line (`--out-pins 8`), and is among the command lines.
 
-`host_parity.py` covers all 70 firmware files, among them the two that use v0.3 syntax
+`host_parity.py` covers all 93 firmware files, among them four with `.data` tables
+(`usb_enum_ep1`, `eth10_48_rx`, `eth10_48_echo_rx`, `eth10_48_echo_tx`), whose exports
+carry the `data=[...]` list, and the two that used v0.3 syntax at the 2026-11-11 run
 (`usb_enum_ep1`: `!t`, table reads, `flag tog`, `.data` descriptors; `eth10_rx_fcs`: CMPW),
 and two v0.3 programs it writes itself: one with table reads, CMPW, `!t`, `flag tog`, ticks
 and a `.data` word that reads as a jump out of every bank (which `load_program` must accept),

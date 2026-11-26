@@ -1,0 +1,44 @@
+OCaml tools against the Python tools: parity rerun of 2026-11-26 at the integrated tip, on runner1
+commit 71b7e2683edaa919aea240b22d9903e2e818cf17
+ocaml 5.3.0, dune 3.24.2, Python 3.12.3
+working directory: ocaml/ of a clone of that commit; DUNE_CACHE=disabled, _build removed first; every command at nice -n 19
+
+$ dune build -j 4
+[exit status 0, 4 s]
+
+$ dune test -j 4 --force
+line_cyclesim: 200000 cycles agree (seed 1), pushes=1485, takes=5832, frame_ends_seen=3395
+[exit status 0, 2 s]
+
+$ python3 test/host_parity.py
+disasm words 200000 agree
+{'files': 93, 'v03_files': 2, 'export': 1393, 'export_err': 567, 'writes': 244, 'listing': 245, 'cli': 17, 'cli_err': 55, 'overrides': 34, 'overrides_err': 72, 'bad': 0}
+[exit status 0, 115 s]
+
+$ python3 test/run_parity.py
+uart_tx          24 lines agree
+ws2812           97 lines agree
+spi_master       35 lines agree
+dmx512_tx         8 lines agree
+eth10_tx          4 lines agree
+i2s_tx         2000 lines agree
+dshot600        353 lines agree
+nec_tx         1193 lines agree
+8 firmware runs, 3714 lines compared, 0 disagree
+[exit status 0, 1 s]
+
+$ python3 test/asm_parity.py --fuzz 5000
+firmware files: 93 (swd_probe excluded)
+firmware   agree ok=483 error=579 crash=0 DISAGREE=0
+directed   agree ok=232 error=237 crash=3 DISAGREE=0
+fuzz       agree ok=930 error=4070 crash=0 DISAGREE=0
+bytes compared via --bin: 343584
+PARITY
+[exit status 0, 182 s]
+
+No corpus this time: recording one is a run of the whole model suite under the capture plugin, which was
+not made at this commit. The corpus set of parity-20261126.txt (2068 distinct calls, at 1875885) is the
+last one compared. Since 1875885 the tree gained 23 firmware files (93 without swd_probe), and
+python -m pe.export and wl_export print `data=[...]` for a program's `.data` indices; ocaml/asm is unchanged.
+One more check by hand at this commit: a seven-word program with `.data` at indices 3, 4 and 6, exported
+with --core 1 by both tools, gave identical bytes (cmp), ending in "wrap=0x1060100, data=[3, 4, 6])".

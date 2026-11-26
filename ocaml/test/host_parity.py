@@ -35,7 +35,7 @@ ENV = {"PYTHONPATH": str(REPO / "tools"), "PYTHONDONTWRITEBYTECODE": "1", "PATH"
 
 
 # A drop below these means coverage was lost, even with nothing disagreeing.
-FLOORS = {"files": 70, "v03_files": 2, "export": 950, "export_err": 400, "writes": 170, "listing": 170,
+FLOORS = {"files": 93, "v03_files": 2, "export": 1350, "export_err": 540, "writes": 235, "listing": 235,
           "cli": 15, "cli_err": 50, "overrides": 30, "overrides_err": 65}
 
 # Command lines for python -m pe.export and wl_export, after the file name.
