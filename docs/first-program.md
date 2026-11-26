@@ -1,20 +1,16 @@
 # Write your first program
 
 A program for one of the chip's three cores is a short text file. This page
-writes one from scratch, runs it on a PC, checks its timing and loads it on
-the Tiny Tapeout demo board.
-
-Evidence level: **model**. Every command below and every line of its output
-is run by [test_first_program.py](../test/model/test_first_program.py) on the
-cycle model (`tools/pe/sim.py`), and the board step runs there against a
-stand-in for the board's SDK. Nothing on this page has run on the fabricated
-chip or on a demo board.
+writes one, runs it on a PC, checks its timing and loads it on the demo board.
+Evidence level: **model**. [test_first_program.py](../test/model/test_first_program.py)
+runs every command below on the cycle model and compares every output line,
+and runs the board step against a stand-in for the board's SDK. Nothing here
+has run on the fabricated chip or on a demo board.
 
 ## 1. Write it
 
-Save this as `hello.pasm` in the repository root. It sends the two bytes
-"Hi" as serial data (115200 baud, 8N1) on output pin `uo0`, forever, with no
-host involved:
+Save this as `hello.pasm` in the repository root. It sends "Hi" as serial
+data (115200 baud, 8N1) on output pin `uo0`, forever, with no host involved:
 
 ```
 ; hello.pasm: send "Hi" on uo0 as 8N1 serial, 115200 baud at the chip's 48 MHz.
@@ -54,18 +50,15 @@ core 0: running at address 4 (`out pins, 1`)
 wrote hello.vcd: uo0
 ```
 
-`pe.run` assembles the file, loads it on one core of the model and runs 48000
-clocks (`--cycles`). It prints each output pin that changed, the bytes a UART
-receiver reads on the `--uart` pin, the words the program pushed for the host
-and where the core is. `hello.vcd` opens in GTKWave or PulseView. A program
-that takes data from the host gets it with `--tx WORD`, one that reads
-`ui[4:0]` with `--ui VALUE`; `--core 1` or `--core 2` runs it on another core.
+`pe.run` loads the program on one core of the model and runs 48000 clocks
+(`--cycles`). `hello.vcd` opens in GTKWave or PulseView. `--tx WORD` gives
+the program data from the host, `--ui VALUE` sets `ui[4:0]`, and `--core 1`
+or `--core 2` uses another core.
 
 ## 3. Check a deadline
 
-The `@deadline` comment in the file says that one data bit must last exactly
-8 ticks. The [timing checker](timing-check.md) computes the bounds from the
-assembled words, over every path, without running the program:
+The `@deadline` comment says one data bit must last exactly 8 ticks. The
+[timing checker](timing-check.md) bounds it over every path, from the words:
 
 ```
 $ PYTHONPATH=tools python -m pe.timing hello.pasm
@@ -79,8 +72,7 @@ deadline bit_time (line 2): bit.done -> bit.done  -- one data bit
     line 16 `out pins, 1`                            +0  (end)
 ```
 
-Change `[6]` to `[5]` and the same command reports `FAIL` and exits with
-status 1.
+Change `[6]` to `[5]` and the same command reports `FAIL`, with exit status 1.
 
 ## 4. Load it on the demo board
 
