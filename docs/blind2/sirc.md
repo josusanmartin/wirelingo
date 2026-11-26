@@ -38,6 +38,12 @@ Sources, all secondary: SB-Projects, *Sony SIRC Protocol*
 | Remote and module tolerance | module: burst +-4 carrier periods, delay 7 to 13 (Vishay Fig. 1) | reads remotes 10 % fast and slow through a module at +-100 us; reads its own transmitter through the module model at its corners | model; RTL one setting |
 | End of frame | "wait at least 10 ms" after 12 or 15 bits (SB) | **5 ms**, for all lengths: a 20-bit frame of ones leaves only 6.6 ms before its repeat | model `test_rx_20_bits_of_ones_repeated` |
 
+## Evidence
+
+Model: 39 tests in `test/model/test_blind2_sirc.py`. RTL through the SPI port: 3 tests in
+`test/test_blind2_b.py` (`sirc_`), up to 5.9 ms of simulated time. The far ends are in
+`test/model/sirc_device.py`.
+
 ## What is not covered
 
 * **Anything Sony specifies and the secondary sources do not.** SB-Projects

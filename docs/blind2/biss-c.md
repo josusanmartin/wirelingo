@@ -56,6 +56,12 @@ a slave that never releases SLO each end the cycle with their own code after
 a tick budget (`test_a_silent_encoder_is_reported`,
 `test_slo_never_released_is_reported`).
 
+## Evidence
+
+Model: 32 tests in `test/model/test_blind2_biss_c.py`. RTL through the SPI port: 3 tests in
+`test/test_blind2_b.py` (`biss_`), under 1 ms of simulated time each. The encoder is
+`test/model/biss_c_device.py`.
+
 ## What is not covered
 
 * **Register communication.** The frame of CDM bits a register access needs

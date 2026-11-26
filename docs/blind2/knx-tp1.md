@@ -63,6 +63,12 @@ Every other test, and every RTL test, runs the divider 13 times faster with
 the bus model's times scaled the same: an exchange is 20 ms, a million
 clocks, and the program counts ticks either way.
 
+## Evidence
+
+Model: 28 tests in `test/model/test_blind2_knx_tp1.py`. RTL through the SPI port: 3 tests in
+`test/test_blind2_b.py` (`knx_`), up to 4.3 ms of simulated time. The bus and the peer are
+`test/model/knx_tp1_device.py`.
+
 ## What is not covered
 
 * **Tolerances.** No source read gives the allowed pulse width or bit

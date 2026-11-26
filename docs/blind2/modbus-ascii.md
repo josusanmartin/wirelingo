@@ -38,6 +38,12 @@ the PDF.
 | Silence between characters | up to 1 s; longer is an error (2.5.2.1) | default constants: 61 loops of 61 440 ticks = 1.0167 s at 19200 baud, **by count, an estimate**: no test runs a second. With 4 loops of 1004 ticks, a gap one bit short of the limit passes and one bit over ends the frame with "silence" | model |
 | Driver enable | not in the specification | on 3 ticks before the start bit, off within 2 ticks of the last stop bit's end | model |
 
+## Evidence
+
+Model: 27 tests in `test/model/test_blind2_modbus_ascii.py` (two at 19200 baud, the rest at 115200 with
+short timeouts). RTL through the SPI port: 3 tests in `test/test_blind2_b.py` (`mb_`), 115200 baud, up to
+5.2 ms of simulated time. The far end is `test/model/modbus_ascii_device.py`.
+
 ## What is not covered
 
 * The server (slave) role, and anything above framing (function codes are the
