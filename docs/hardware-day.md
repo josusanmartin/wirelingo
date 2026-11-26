@@ -1,11 +1,17 @@
 # Hardware day runbook
 
-An ordered list of what to do at the KV260 in a few hours, safest and cheapest
-first. Each step has one command, the wiring by pin and breadboard hole, what must
-stay disconnected, what success looks like, and what to try when it isn't that.
+Two things are on this page. First, [a checklist](#the-3-core-bench-session-a-checklist)
+for the bench session with the 3-core release RTL in the KV260's fabric: five
+demos against a separate PC, a laptop and three parts, one command each, and
+one evidence folder each. Then the older runbook for the 2-core apps and a
+Raspberry Pi ([its steps](#the-steps)), which the checklist borrows its rules
+and pin tables from.
 
-`fpga/kv260/host/hw_day.py` is the launcher. Every step's wiring table below is
-checked against it by `test/model/test_hw_day.py`.
+The older runbook is an ordered list of what to do at the KV260 in a few hours,
+safest and cheapest first. Each step has one command, the wiring by pin and
+breadboard hole, what must stay disconnected, what success looks like, and what
+to try when it isn't that. `fpga/kv260/host/hw_day.py` is its launcher. Every
+step's wiring table below is checked against it by `test/model/test_hw_day.py`.
 
 Commands that reach the Kria from another machine use `"$WL_KRIA"`, the board's
 ssh address: `ubuntu@` and a LAN IP or a tailnet name (`<kria-host>` in the
@@ -15,13 +21,463 @@ line below). Set it once in each terminal you open on that machine:
 export WL_KRIA=ubuntu@<kria-host>
 ```
 
-**Nothing here has been run on hardware.** The launcher has run against fakes and the
-cycle model only, and nobody has built these circuits. Results from this day are
-RTL in FPGA fabric, not silicon. What a step proves is limited to that level.
+**Almost nothing here has been run on hardware.** The older runbook's launcher has
+run against fakes and the cycle model only, and nobody has built its circuits. Of
+the checklist, only the app load and the board smoke tests have run on the board
+(2026-11-17); every step says which it is. Results from this day are RTL in FPGA
+fabric, not silicon. What a step proves is limited to that level.
 
 No SWD work of any kind is part of this day.
 
-**The Kria is down as of 2026-11-03, after a failed load. Start at step 0.**
+**The Kria froze on 2026-11-03 after a failed load.** It has answered since: board
+smoke tests ran on it on 2026-11-10 and 2026-11-17. Step 0 is for a board that
+doesn't answer, or a load that fails.
+
+## The 3-core bench session: a checklist
+
+Five demos of the 3-core v0.3 RTL (`src/`, the release configuration) running in
+the KV260's FPGA fabric, each against something that is not the Kria: a separate
+Linux PC as USB host, three parts on a breadboard, a laptop's Ethernet port.
+Everything a demo proves is **RTL in FPGA fabric** (3.3 V LVCMOS33 pins on J2):
+not silicon, not the IHP pads. The scripts, their rules and the reasons are in
+[kv260-3core-bench.md](kv260-3core-bench.md) and [bench-parts.md](bench-parts.md);
+this is the same session as boxes to tick.
+
+Every step carries one of two marks:
+
+* **[never run]**: never run on hardware. It has run on the cycle model or
+  against fakes only (`test/model/test_bench_parts.py`, `test_bench_eth.py`,
+  `test_usb_external.py`, `test_bench_collect.py`).
+* **[ran 2026-11-17]**: ran on the board that day, on the three 3-core apps
+  (`fpga/kv260/reports/v03-20261117-*/board_smoke.log`), with the host scripts
+  as they were then.
+
+The order is USB first (its firmware has never met a real host), then the
+parts, then Ethernet transmit, with Ethernet receive last: it is the one
+expected to fail. Each demo stands alone, so the session can stop after any of
+them. [The rules below](#rules) hold throughout; where they name the Pi or the
+switch, read the PC or the laptop (rule 1: the chip's Ethernet cable goes to the
+laptop's port and nothing else). The demos share pins: USB, the flash and
+Ethernet all use J2 silkscreen 1 and 3, so each one's wiring comes off, with
+every PMOD pin off, before the next goes on (rule 9).
+
+### Parts for the whole session
+
+| For | Parts |
+|---|---|
+| Every demo | a multimeter, a breadboard, male-to-male jumper wires (J2 is a socket) |
+| USB | a USB cable with an A plug, cut (or an A-plug breakout); 2 x 30-33 ohm; 1 x 1.5 kohm |
+| Flash | W25Q32JV or W25Q64JV on a DIP adapter (2.7-3.6 V; never a W25Q..FW, 1.8 V); 10 kohm; 100 nF |
+| EEPROM | 24LC256 or 24AA256, DIP-8, a scratch part (the step overwrites 192 bytes); 2 x 4.7 kohm; 100 nF |
+| DS18B20 | DS18B20, TO-92, with VDD wired (not parasitic); 4.7 kohm; 100 nF |
+| Ethernet | an RJ45 breakout with integrated 10/100 magnetics and its datasheet; 4 x 220 ohm; 2 x 100 nF; 3 x 1 kohm; one short patch cable; a Linux laptop with an Ethernet port or a USB adapter |
+| Optional | a logic analyzer on D+/D- (24 MS/s shows low speed; full speed needs 100 MS/s or more) |
+
+### Before the session (no board)
+
+- [ ] **Rehearse on the cycle model**, on any computer, from the checkout. Each
+  prints the wiring it will ask for, then PASS:
+
+      python3 fpga/kv260/host/bench_parts.py run flash --model --sectors 1
+      python3 fpga/kv260/host/bench_parts.py run eeprom --model --pages 1
+      python3 fpga/kv260/host/bench_parts.py run onewire --model --conversions 1
+      python3 fpga/kv260/host/bench_collect.py list
+
+- [ ] **Session directories**, outside the repository, on the computer that has
+  the checkout. Raw logs go here and stay private; only the collector's cleaned
+  copies go into `evidence/`:
+
+      mkdir -p ~/wl-bench/usb ~/wl-bench/flash ~/wl-bench/eeprom ~/wl-bench/onewire ~/wl-bench/eth
+      export WL_KRIA=ubuntu@<kria-host>
+
+- [ ] **The three bitstreams of 2026-11-17 at hand**, each in its build output
+  directory with its `build_info.json`
+  ([where they are kept](kv260-3core-bench.md#the-three-bitstreams-2026-11-17-vivado-20261-on-runner1-nice--n-19)).
+  `sha256sum DIR/protoemu.bit.bin` must print the hash in
+  `fpga/kv260/reports/v03-20261117-{3c48,3c,3c12ma}/protoemu.bit.bin.sha256`.
+  No rebuild is needed: the RTL has not changed since.
+- [ ] **A meter on J2, with nothing wired** **[never run]**: which of silkscreen
+  9/10 is GND and which of 11/12 is 3.3 V. Silkscreen 11 pulled up USB on this
+  board on 2026-10-30, so it is 3.3 V; 9 as GND comes from a community table
+  only. Write the result in `~/wl-bench/usb/notes.txt` (any demo's folder takes
+  a `notes.txt`). A wrong GND pin would tie the PC's ground to a supply rail.
+
+### Loading an app (before each demo that needs another one)
+
+- [ ] **[ran 2026-11-17]** One command installs the bitstream and this
+  checkout's host scripts, loads the app the three-command way, reading each
+  answer, and runs the smoke tests with every PMOD pin off. `X` is
+  `protoemu3c48` (USB), `protoemu3c` (the parts) or `protoemu3c12ma` (Ethernet):
+
+      python3 fpga/kv260/board_smoke.py --app X --out-dir DIR --log ~/wl-bench/smoke-X.log
+
+  Pass: `ALL PASS`, exit 0, and `PMOD0 00000000 PMOD1 00000000` before and
+  after. Anything else, or any load error: stop, run nothing (rule 13, step 0).
+
+### Demo 1: USB device, a separate Linux PC as the host (`usb`)
+
+Status: **Never run on hardware.** The same breadboard ran against the Kria's
+own USB port with the 2-core v0.2 RTL on 2026-10-30
+([results](../fpga/kv260/README.md#result-against-linux-low-speed-2026-10-30));
+the 3-core RTL, `usb_enum_ep1`, a PC as host and every command below have not.
+
+App: `protoemu3c48` (48 MHz). Time: 60 min (estimate).
+
+Parts: the cut USB cable, 2 x 30-33 ohm, 1 x 1.5 kohm.
+
+Wiring (silkscreen numbers; every PMOD pin off while wiring):
+
+| From | To |
+|---|---|
+| J2 GND (the pin the meter showed) | the cable's black wire (GND). First wire in, last out |
+| J2 silkscreen 1 | 30-33 ohm, then the cable's D+ (green, A-plug contact 3) |
+| J2 silkscreen 3 | 30-33 ohm, then the cable's D- (white, contact 2) |
+| J2 silkscreen 11 (3.3 V) | 1.5 kohm to the cable side of D- for low speed; to the cable side of D+ for full speed |
+| the cable's red wire (VBUS, 5 V) | nothing: taped off, always |
+| the A plug | a port of the PC, last |
+
+Must stay disconnected: J2 silkscreen 5, 7 and the bottom row; the Kria's own
+USB port; VBUS.
+
+The PC's commands run from a clone of the repository on the PC (or with
+`usb_pc.py` and `usb_stress.py` copied to it: standard library only).
+
+- [ ] **[never run]** On the PC, three terminals, before the Kria attaches
+  anything. `0u` is every bus; the collector keeps only our device's lines:
+
+      uname -r > ~/wl-bench/usb/pc-uname.txt
+      sudo dmesg -w | tee ~/wl-bench/usb/pc-dmesg.txt
+      sudo modprobe usbmon
+      sudo cat /sys/kernel/debug/usb/usbmon/0u > ~/wl-bench/usb/pc-usbmon.txt
+
+- [ ] **[ran 2026-11-17]** Pins off:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/usb/pmod-before.txt
+
+- [ ] **[never run]** The dry run of the endpoint-1 firmware (no PMOD pin is enabled):
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_demo.py --dry-run --firmware ep1 --speed low | tee ~/wl-bench/usb/kria-1-dry-run.log
+
+- [ ] **[never run]** Low speed, endpoint 1 (pull-up on D-). The PC's reader
+  first: it waits up to 60 s for the device. Then the Kria, which attaches and
+  steps ui[4:0] through ten values, 3 s each, and leaves the device attached.
+  Then the PC's other checks:
+
+      sudo python3 fpga/kv260/host/usb_pc.py ep1 --wait 60 --seconds 40 --expect 00,01,02,04,08,10,1f,15,0a,00 | tee ~/wl-bench/usb/pc-ep1-low.txt
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_demo.py --firmware ep1 --speed low --external-host --ep1-walk 3 --timeout 45 | tee ~/wl-bench/usb/kria-2-ep1-low.log
+      sudo python3 fpga/kv260/host/usb_pc.py check --wait 30 | tee ~/wl-bench/usb/pc-check-low.txt
+      sudo lsusb -v -d 1209:5634 | tee ~/wl-bench/usb/pc-lsusb-low.txt
+      sudo python3 fpga/kv260/host/usb_stress.py 10000 50 | tee ~/wl-bench/usb/pc-stress-low.txt
+
+- [ ] **[never run]** Detach, then every pin off before the pull-up moves
+  (`--detach` leaves the pulled-up line's pin enabled and driven low):
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_demo.py --detach | tee ~/wl-bench/usb/kria-3-detach.log
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/bench_parts.py off
+
+- [ ] Move the 1.5 kohm from D- to D+.
+- [ ] **[never run]** Full speed, endpoint 1, in the same order: the PC's
+  reader, the Kria, the PC's checks, then the detach:
+
+      sudo python3 fpga/kv260/host/usb_pc.py ep1 --wait 60 --seconds 40 --expect 00,01,02,04,08,10,1f,15,0a,00 | tee ~/wl-bench/usb/pc-ep1-full.txt
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_demo.py --firmware ep1 --speed full --external-host --ep1-walk 3 --timeout 45 | tee ~/wl-bench/usb/kria-4-ep1-full.log
+      sudo python3 fpga/kv260/host/usb_pc.py check --wait 30 | tee ~/wl-bench/usb/pc-check-full.txt
+      sudo python3 fpga/kv260/host/usb_stress.py 10000 50 | tee ~/wl-bench/usb/pc-stress-full.txt
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_demo.py --detach | tee ~/wl-bench/usb/kria-5-detach.log
+
+- [ ] **[never run]** Full speed, data round trips: the Kria serves for 600 s
+  once configured, the PC's client runs meanwhile:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/usb_fs_data_demo.py --serve 600 --timeout 20 | tee ~/wl-bench/usb/kria-6-data.log
+      sudo python3 fpga/kv260/host/usb_pc.py data --sizes 8,64,256,1024,4096 --rounds 20 | tee ~/wl-bench/usb/pc-data-full.txt
+
+- [ ] Optional, **[never run]**: a logic analyzer on D+/D- during either
+  attach, decoded as [kv260-3core-bench.md](kv260-3core-bench.md#usb-with-a-separate-linux-pc-as-the-host)
+  shows, into `~/wl-bench/usb/pc-la-low.txt`.
+- [ ] **[never run]** Every pin off, checked; then the A plug out, then the J2
+  wires, GND last:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/bench_parts.py off
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c48/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/usb/pmod-after.txt
+
+- [ ] Stop the PC's `dmesg -w` and `cat` (Ctrl-C). If the PC is not the
+  computer with the checkout, copy its `~/wl-bench/usb/pc-*.txt` there.
+- [ ] **[never run]** Collect:
+
+      python3 fpga/kv260/host/bench_collect.py usb ~/wl-bench/usb --app protoemu3c48
+
+Pass: each `usb_pc.py check` ends `PASS: configured` at the speed wired (1.5 or
+12 Mbit/s); each `ep1` ends `PASS` with the ten values seen in order; `data`
+ends `PASS` with every round trip equal; `usb_stress.py` exits 0; the kernel
+log shows `New USB device found, idVendor=1209, idProduct=5634` and no
+`error -71` after the attach. The Kria's own `PASS (chip view: configured)` is
+the chip's side only: the verdict is the PC's. Some `error -71` lines while the
+pull-up is on and the core is not started are expected.
+
+Evidence: `evidence/kv260-3core-usb-<date>/`: the Kria's logs, the PC's kernel
+log and usbmon text cut to the device, the PC's check, endpoint and data logs,
+its kernel release.
+
+### Demo 2: SPI NOR flash (`flash`)
+
+Status: **Never run on hardware.** Cycle model only, with a flash model written
+from the datasheet.
+
+App: `protoemu3c` (50 MHz; `protoemu3c48` works too). Time: 20 min (estimate).
+
+Parts: W25Q32JV or W25Q64JV, 10 kohm, 100 nF.
+
+Wiring ([all three parts can sit on one breadboard](bench-parts.md#wiring-all-three-at-once-silkscreen-numbers)):
+
+| J2 silkscreen | Chip pin | To |
+|---|---|---|
+| 1 | uio2 SCK | flash pin 6 CLK |
+| 3 | uio3 MOSI | flash pin 5 DI |
+| 5 | uio4 MISO (input) | flash pin 2 DO |
+| 7 | uio5 /CS | flash pin 1 /CS, and 10 kohm from it to 3.3 V |
+| 11 or 12 (3.3 V) | - | flash pins 8 VCC, 3 /WP, 7 /HOLD; 100 nF from pin 8 to pin 4 |
+| GND (measured) | - | flash pin 4 |
+
+Must stay disconnected: J2 silkscreen 8; any 5 V; the USB wiring (it used
+silkscreen 1 and 3: out of J2 before the flash goes in).
+
+- [ ] **[ran 2026-11-17]** Pins off:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/flash/pmod-before.txt
+
+- [ ] **[never run]** Read the wiring the step prints against the bench:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py show flash
+
+- [ ] **[never run]** The step. The phrase after `--confirm` is your word that
+  the bench matches what `show` printed:
+
+      ssh "$WL_KRIA" 'sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py run flash --confirm "wired flash" --save flash.json' | tee ~/wl-bench/flash/kria.log
+      scp "$WL_KRIA":flash.json ~/wl-bench/flash/result.json
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/flash/pmod-after.txt
+
+- [ ] Type the part's top marking into `~/wl-bench/flash/markings.txt`.
+- [ ] **[never run]** Collect:
+
+      python3 fpga/kv260/host/bench_collect.py flash ~/wl-bench/flash
+
+Pass: JEDEC ID `EF 40 16` or `EF 40 17`; the SFDP header `53 46 44 50`; for
+each of three sectors, 512 of 512 bytes 0xFF after the erase, 256 of 256
+programmed bytes read back equal, the next page still 0xFF; `PASS`; `every
+PMOD pin is off`. `FF FF FF`: MISO, /CS or power. `00 00 00`: MISO held low.
+
+Evidence: `evidence/kv260-3core-flash-<date>/`: the step's log, its record with
+the JEDEC ID, the SFDP bytes and each page as read back, pin state before and
+after, the marking.
+
+### Demo 3: I2C EEPROM (`eeprom`)
+
+Status: **Never run on hardware.** Cycle model only. The `i2c_master` preset it
+loads has run in the fabric only against the chip's own `i2c_device` on another
+core, never against a part.
+
+App: `protoemu3c` (50 MHz: CLKDIV 63, SCL 88.18 kHz) or `protoemu3c48` (CLKDIV
+61, 87.43 kHz, the release's preset). Time: 20 min (estimate).
+
+Parts: 24LC256 (a scratch part), 2 x 4.7 kohm, 100 nF.
+
+Wiring:
+
+| J2 silkscreen | Chip pin | To |
+|---|---|---|
+| 2 | uio0 SDA (open drain) | 24LC256 pin 5 SDA, and 4.7 kohm from it to 3.3 V |
+| 4 | uio1 SCL (open drain) | 24LC256 pin 6 SCL, and 4.7 kohm from it to 3.3 V |
+| 11 or 12 (3.3 V) | - | 24LC256 pin 8 VCC; 100 nF from pin 8 to pin 4 |
+| GND (measured) | - | 24LC256 pins 1, 2, 3 (A0-A2), 4 (VSS) and 7 (WP) |
+
+Must stay disconnected: J2 silkscreen 8; a module's pull-ups to 5 V.
+
+- [ ] **[ran 2026-11-17]** Pins off:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/eeprom/pmod-before.txt
+
+- [ ] **[never run]** Read the wiring the step prints against the bench:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py show eeprom
+
+- [ ] **[never run]** The step. Its phrase names the bytes it overwrites,
+  0x0100 to 0x01bf for the default three pages:
+
+      ssh "$WL_KRIA" 'sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py run eeprom --confirm "wired eeprom overwrite 0x0100-0x01bf" --save eeprom.json' | tee ~/wl-bench/eeprom/kria.log
+      scp "$WL_KRIA":eeprom.json ~/wl-bench/eeprom/result.json
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/eeprom/pmod-after.txt
+
+- [ ] Type the part's top marking into `~/wl-bench/eeprom/markings.txt`.
+- [ ] **[never run]** Collect:
+
+      python3 fpga/kv260/host/bench_collect.py eeprom ~/wl-bench/eeprom
+
+Pass: the line `I2C, Standard-mode preset (9 ticks per bit), CLKDIV 63: SCL
+88.18 kHz` (61 and 87.43 on the 48 MHz app); ACK at 0x50, NACK at 0x51; for
+each of three pages, 67 of 67 bytes ACKed, 64 of 64 read back equal, 3 of 3
+single reads equal; no reply flagged; `PASS`. No ACK at 0x50: A0-A2, SDA and
+SCL swapped, or a missing pull-up.
+
+Evidence: `evidence/kv260-3core-eeprom-<date>/`: the step's log, its record
+with the preset, divider and SCL rate and each page as read back, pin state
+before and after, the marking.
+
+### Demo 4: DS18B20 thermometer (`onewire`)
+
+Status: **Never run on hardware.** Cycle model only.
+
+App: `protoemu3c` or `protoemu3c48`. Time: 15 min (estimate).
+
+Parts: DS18B20, 4.7 kohm, 100 nF.
+
+Wiring (flat face toward you, legs down: GND, DQ, VDD from the left):
+
+| J2 silkscreen | Chip pin | To |
+|---|---|---|
+| 6 | uio6 DQ (open drain) | DS18B20 middle pin DQ, and 4.7 kohm from it to 3.3 V |
+| 11 or 12 (3.3 V) | - | DS18B20 right pin VDD; 100 nF from VDD to GND |
+| GND (measured) | - | DS18B20 left pin |
+
+Must stay disconnected: J2 silkscreen 8.
+
+- [ ] **[ran 2026-11-17]** Pins off:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/onewire/pmod-before.txt
+
+- [ ] **[never run]** Read the wiring the step prints against the bench:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py show onewire
+
+- [ ] **[never run]** The step: ten conversions, one a second. Hold the sensor
+  between two fingers from about the fourth on:
+
+      ssh "$WL_KRIA" 'sudo python3 -u protoemu3c/fpga/kv260/host/bench_parts.py run onewire --confirm "wired onewire" --save onewire.json' | tee ~/wl-bench/onewire/kria.log
+      scp "$WL_KRIA":onewire.json ~/wl-bench/onewire/result.json
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/onewire/pmod-after.txt
+
+- [ ] **[never run]** Collect (the sensor's 48-bit serial is masked; `--keep-rom` keeps it):
+
+      python3 fpga/kv260/host/bench_collect.py onewire ~/wl-bench/onewire
+
+Pass: a presence pulse; ROM family 0x28 with a good CRC-8; ten conversions,
+each scratchpad with a good CRC-8, room temperature, rising while held; `PASS`.
+No presence: DQ, the pull-up or VDD. 85.0 C: the conversion didn't run (power).
+
+Evidence: `evidence/kv260-3core-onewire-<date>/`: the step's log, its record
+with every scratchpad and temperature, pin state before and after.
+
+### Demo 5: 10BASE-T with a laptop (`eth`)
+
+Status: **Never run on hardware.** Cycle model and RTL simulation only; the
+breakout, the drive levels through 220 ohm and the resistor-only receive divider
+are estimates ([drive levels](#drive-levels),
+[the divider](#receive-what-the-resistor-only-attempt-is)). Transmit is
+expected to work; receive may fail, and transmit's evidence then stands alone.
+
+App: `protoemu3c12ma` (50 MHz, 12 mA pins). Time: 60 min (estimate).
+
+Parts: the RJ45 breakout with magnetics, 4 x 220 ohm, 2 x 100 nF, 3 x 1 kohm,
+one patch cable, the laptop.
+
+**The chip's cable goes to the laptop's port and nowhere else**: never a
+switch, a router, a wall socket or a PoE injector (rule 1).
+
+Wiring, transmit:
+
+| From | To |
+|---|---|
+| J2 silkscreen 1 (uo0, TD+) | 220 ohm, then 100 nF, to the + pin of the breakout's channel to cable pins 3/6 |
+| J2 silkscreen 3 (uo1, TD-) | 220 ohm, then 100 nF, to the - pin of that channel |
+| that channel's centre tap | nothing |
+| the patch cable, last | breakout to the laptop |
+
+Wiring, receive, added only for the receive step:
+
+| From | To |
+|---|---|
+| RX- of the channel to cable pins 1/2 | J2 GND (measured) |
+| RX+ of that channel | 1 kohm to the pad node |
+| the pad node | 1 kohm to J2 silkscreen 11 (3.3 V), 1 kohm to J2 GND, and J2 silkscreen 7 (ui0) |
+| across RX+ and RX- | 110 ohm (2 x 220 ohm in parallel) |
+
+Must stay disconnected: J2 silkscreen 5 and the bottom row; the flash (it used
+silkscreen 1, 3 and 7: off the breadboard's J2 wires first); the laptop's other
+networks from this interface (NetworkManager off on it).
+
+The laptop's commands use one file, `fpga/kv260/host/eth_laptop.py` (standard
+library only): `E` below is its path on the laptop, in a clone or copied.
+
+- [ ] **[never run]** On the laptop, from `~/wl-bench/eth` (the recipe's file
+  names are relative): print the commands for its interface, then run them in
+  order, `tcpdump` last (it stays running):
+
+      cd ~/wl-bench/eth
+      python3 $E recipe --iface IF
+
+  They write `~/wl-bench/eth/eth-ethtool.txt`, `~/wl-bench/eth/eth-stats-before.txt`,
+  `~/wl-bench/eth/eth-capture.pcap` and, afterwards, `~/wl-bench/eth/eth-stats-after.txt`.
+- [ ] **[ran 2026-11-17]** Pins off:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c12ma/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/eth/pmod-before.txt
+
+- [ ] **[never run]** Transmit: read `show`, then 600 frames over 120 s:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c12ma/fpga/kv260/host/bench_eth.py show eth-tx
+      ssh "$WL_KRIA" 'sudo python3 -u protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-tx --frames 600 --seconds 120 --confirm "not poe wired eth-tx" --save tx.json' | tee ~/wl-bench/eth/kria-1-tx.log
+      scp "$WL_KRIA":tx.json ~/wl-bench/eth/tx.json
+
+- [ ] **[never run]** On the laptop: stop `tcpdump`, take the counters again, check:
+
+      ethtool -S IF > ~/wl-bench/eth/eth-stats-after.txt
+      python3 $E check ~/wl-bench/eth/eth-capture.pcap --expect 600 | tee ~/wl-bench/eth/eth-check.txt
+
+- [ ] **[never run]** Receive, only if transmit passed and you accept the pin
+  risk the step states. Add the receive wiring with the pins off, start a
+  second capture (the recipe's `tcpdump` line, writing
+  `~/wl-bench/eth/eth-rx-capture.pcap`), then the Kria, then the laptop's
+  sender within 30 s:
+
+      ssh "$WL_KRIA" 'sudo python3 -u protoemu3c12ma/fpga/kv260/host/bench_eth.py run eth-rx --rounds 30 --start-wait 30 --confirm "not poe pin risk accepted wired eth-rx" --save rx.json' | tee ~/wl-bench/eth/kria-2-rx.log
+      sudo python3 $E send --iface IF --seconds 120 --gap-us 1000 | tee ~/wl-bench/eth/eth-send.txt
+      scp "$WL_KRIA":rx.json ~/wl-bench/eth/rx.json
+      python3 $E compare ~/wl-bench/eth/rx.json ~/wl-bench/eth/eth-rx-capture.pcap | tee ~/wl-bench/eth/eth-compare.txt
+
+- [ ] **[never run]** The patch cable out first, then pins off, checked:
+
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c12ma/fpga/kv260/host/bench_eth.py off
+      ssh "$WL_KRIA" sudo python3 -u protoemu3c12ma/fpga/kv260/host/pmod_state.py | tee ~/wl-bench/eth/pmod-after.txt
+
+- [ ] If the laptop is not the computer with the checkout, copy its
+  `~/wl-bench/eth/eth-*` files there.
+- [ ] **[never run]** Collect (the capture is cut to the demo's own frames):
+
+      python3 fpga/kv260/host/bench_collect.py eth ~/wl-bench/eth
+
+Pass: transmit: `ethtool` shows 10Mb/s, half duplex, link detected; `check`
+finds at least 99 % of the 600 frames with the right payload and no wrong FCS;
+the NIC's error counters did not rise; `PASS` on both sides. Receive: at least
+10 frames with a good FCS, equal byte for byte to frames in the laptop's
+capture. No link on transmit: a second 220 ohm in parallel on each line.
+
+Evidence: `evidence/kv260-3core-eth-<date>/`: the Kria's logs and records, the
+laptop's capture cut to the demo's frames, its `ethtool` output and counters
+before and after, its check.
+
+### After each demo
+
+- [ ] Read every file of the new `evidence/kv260-3core-*-<date>/` folder once.
+  The collector removes the classes of private data it knows (host names,
+  logins, MAC and IP addresses, home paths, serial numbers) and refuses to
+  write if one is still there; it cannot know everything a log may hold.
+- [ ] Its `README.md` already gives the app, the RTL revision, the bitstream's
+  build and hash, the scripts' own verdicts and each file's sha256. Add a
+  sentence only for what happened that no file shows (a wire moved, a part
+  swapped, a rerun).
+- [ ] `git add` the folder and add its row to `evidence/README.md`. A failed
+  demo is evidence too: keep its folder, with a `--tag` if the demo is run
+  again the same day.
+- [ ] The pages that say what has run on hardware change only now, and only
+  for what the folder shows, at this level: RTL in FPGA fabric.
 
 ## Rules
 

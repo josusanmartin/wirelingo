@@ -474,13 +474,17 @@ def test_a_usb_session_with_a_pc(tmp_path):
     check = usb_pc.describe(usb_pc.find(fake_sysfs(tmp_path)))            # usb_pc.py check's own lines, on its test's sysfs
     (d / "pc-check.txt").write_text("\n".join(check) + "\nPASS: configured\n")
     (d / "pc-lsusb.txt").write_text(f"Bus 001 Device 007: ID 1209:5634\n  iSerial                 3 {p.serial}\n")
+    (d / "notes.txt").write_text(f"J2 silkscreen 9 is GND by the meter (0.2 ohm to the USB shell). Typed on {p.host}.\n")
     with pytest.raises(bc.Refused, match="with no record, pass --app"):
         bc.collect("usb", d, out=tmp_path / "evidence", private=p.words)
     folder = bc.collect("usb", d, out=tmp_path / "evidence", app="protoemu3c48", date="20261201", private=p.words,
                         say=lambda *_: None)
     texts = folder_text(folder, p)
     assert folder.name == "kv260-3core-usb-20261201" and sorted(texts) == [
-        "README.md", "kria-usb-low.log", "pc-check.txt", "pc-dmesg.txt", "pc-lsusb.txt", "pc-uname.txt", "pc-usbmon.txt"]
+        "README.md", "kria-usb-low.log", "notes.txt", "pc-check.txt", "pc-dmesg.txt", "pc-lsusb.txt", "pc-uname.txt",
+        "pc-usbmon.txt"]
+    assert texts["notes.txt"] == "J2 silkscreen 9 is GND by the meter (0.2 ohm to the USB shell). Typed on [name redacted].\n"
+    assert "| `notes.txt` | author |" in texts["README.md"]
     assert texts["pc-uname.txt"] == "Linux 6.8.0-49-generic\n"
     assert texts["pc-dmesg.txt"].count("usb 3-2:") == 4 and "3-1" not in texts["pc-dmesg.txt"]
     assert texts["pc-usbmon.txt"].count("\n") == 10 and "1209:5634 at 1-1.4" in texts["pc-check.txt"]
@@ -605,3 +609,26 @@ def test_the_collector_reads_files_and_nothing_else(tmp_path, model_steps, monke
     out, err = capsys.readouterr()
     assert "REFUSED:" in err and "kv260-3core-eeprom-" in out and "== usb: USB device, a separate Linux PC as the host" in out
 
+
+def test_the_checklist_names_every_file_and_command_the_collector_takes():
+    """docs/hardware-day.md's 3-core checklist and the collector agree: each demo's
+    section gives the collect command, a file for every pattern the demo needs, and
+    no session file name the collector would refuse."""
+    doc = (ROOT / "docs/hardware-day.md").read_text()
+    start = doc.index("## The 3-core bench session: a checklist")
+    checklist = doc[start:doc.index("\n## ", start + 10)]
+    sections = dict(zip(*[iter(re.split(r"^### Demo \d: .*\(`(\w+)`\)$", checklist, flags=re.M)[1:])] * 2))
+    assert list(sections) == ["usb", "flash", "eeprom", "onewire", "eth"]
+    for demo, text in sections.items():
+        assert f"python3 fpga/kv260/host/bench_collect.py {demo} ~/wl-bench/{demo}" in text, demo
+        assert f"evidence/kv260-3core-{demo}-" in text, demo
+        names = set(re.findall(rf"~/wl-bench/{demo}/([A-Za-z0-9_.-]+\.(?:log|json|txt|pcap))", text))
+        files = bc.DEMOS[demo][2]
+        for name in names:
+            assert any(pathlib.PurePath(name).match(f.pattern) for f in files), (demo, name)
+        for f in files:
+            if f.required:
+                assert any(pathlib.PurePath(n).match(f.pattern) for n in names), (demo, f.pattern)
+        assert {"pmod-before.txt", "pmod-after.txt"} <= names, demo
+        for word in ("Never run on hardware", "Pass:", "Parts:", "Wiring"):
+            assert word in text, (demo, word)

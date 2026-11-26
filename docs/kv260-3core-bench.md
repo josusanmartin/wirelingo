@@ -63,7 +63,7 @@ Two differences from the Kria's own port:
   a supply rail.
 * **VBUS stays taped**, as before: the PC's 5 V must never reach a 3.3 V pin.
 
-App: `protoemu3c48`. On the Kria (the orchestrator), after the load:
+App: `protoemu3c48`. On the Kria (the operator, over ssh), after the load:
 
     ssh "$WL_KRIA" sudo python3 protoemu3c48/fpga/kv260/host/bringup_kria.py
     ssh "$WL_KRIA" sudo python3 protoemu3c48/fpga/kv260/host/usb_demo.py --dry-run --speed low
@@ -128,11 +128,31 @@ counts every 10 s, then detaches. The PC's client sends the same requests, seed 
 output lines as the Kria-side client the earlier board runs used (a test holds them
 equal); its throughput figure is the Kria's Python service loop, not the chip.
 
-A logic analyzer on D+/D- (its ground on the same GND): low speed with a 24 MS/s one,
-full speed needs 100 MS/s or more. Evidence to keep: the Kria's logs, the PC's dmesg
-lines for the attach and resets only, `lsusb -v -d 1209:5634` and the device's branch
-of `lsusb -t`, the stress and data logs, the PC's kernel version (`uname -r`), no
-hostname.
+**A packet capture on the PC** (usbmon's text format; `0u` is every bus), started
+before the attach and stopped after the last check:
+
+    sudo modprobe usbmon
+    sudo cat /sys/kernel/debug/usb/usbmon/0u > pc-usbmon.txt
+
+It shows the enumeration's control transfers and the endpoint-1 reports as the
+PC's host controller saw them. The raw file also holds every other device on the
+PC (a keyboard's reports among them), so it is never published as it is.
+
+A logic analyzer on D+/D- (its ground on the same GND) shows the wire itself: low
+speed with a 24 MS/s one, full speed needs 100 MS/s or more. Decoded with sigrok
+(`dp` and `dm` are the analyzer's channel names; `signalling=full-speed` at full
+speed):
+
+    sigrok-cli -i usb-low.sr -P usb_signalling:dp=D0:dm=D1:signalling=low-speed,usb_packet -A usb_packet > pc-la-low.txt
+
+**Evidence.** `host/bench_collect.py usb DIR --app protoemu3c48` writes
+`evidence/kv260-3core-usb-<date>/` from the session's files: the Kria's logs, the
+PC's kernel log cut to the device's port, the usbmon text cut to the device's own
+transfers, `lsusb -v -d 1209:5634`, the check, endpoint, data and stress logs and
+the PC's kernel release, with host names, addresses and serial numbers removed
+([the checklist](hardware-day.md#demo-1-usb-device-a-separate-linux-pc-as-the-host-usb)
+has every command with its file name). Neither capture step has been run: the
+collector is tested on files written in these formats, not on a real PC's.
 
 ## 10BASE-T with a Linux laptop
 
@@ -172,7 +192,7 @@ link), bring it up, record `ethtool` and its counters before and after, and run
 Both steps run on `host/bench_run.py`, the runner `bench_parts.py` uses: the step
 prints its wiring and takes its phrase before any pin is enabled, enables only its
 own pins, and turns every PMOD pin off on every exit. The phrase is typed at the
-prompt (`ssh -t`), or passed with `--confirm` by the orchestrator only on the
+prompt (`ssh -t`), or passed with `--confirm` by the operator only on the
 author's word that the bench matches `show`; eth-rx needs eth-tx PASSed first.
 
 Transmit (phrase `not poe wired eth-tx`; only silkscreen 1 and 3):
@@ -211,14 +231,19 @@ checked in the engine; 50 MHz only) and takes one quad burst of its RX FIFO a ro
 in the fabric, with no Python in the loop. Pass: at least 10 frames with a good FCS
 equal, byte for byte, to frames in the laptop's capture.
 
-For publishing: `eth_laptop.py filter in.pcap out.pcap` keeps only frames to or from
-the two demo MACs with ethertype 0x88B5.
+For publishing: `host/bench_collect.py eth DIR` writes `evidence/kv260-3core-eth-<date>/`
+from the session's files ([the checklist](hardware-day.md#demo-5-10base-t-with-a-laptop-eth)
+names them): the Kria's logs and records, the laptop's `ethtool` output, counters
+and check, and its capture cut to frames between the two demo MACs (or from one to
+broadcast) with ethertype 0x88B5. `eth_laptop.py filter in.pcap out.pcap` is the
+looser cut by hand: frames to or from a demo MAC.
 
 ## Real parts
 
 The SPI flash, I2C EEPROM and 1-Wire sensor steps are `host/bench_parts.py`, on
 the same runner (`host/bench_run.py`) and rules, app `protoemu3c`:
-[bench-parts.md](bench-parts.md) has the wiring, commands and pass criteria.
+[bench-parts.md](bench-parts.md) has the wiring, commands and pass criteria, and
+`host/bench_collect.py` writes one evidence folder per part.
 
 ## The other board demos at 3 cores
 
@@ -247,15 +272,18 @@ each build's output is its report directory's `drive_readback.txt`; the first
 readback's output was not kept, so it was rerun on the same checkpoints, no rebuild):
 4, 4 and 12 mA, SLOW, LVCMOS33, as each `build_info.json` records.
 
-| App | Built from (before the rebase; now) | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
+| App | Built from | Digest | Drive | Design WNS / WHS (ns) | Worst path | LUTs / FFs | sha256 of `protoemu.bit.bin` |
 |---|---|---|---|---|---|---|---|
-| `protoemu3c48` (clk_div 25) | 1658d7a; b434e27 | 63ce1510 | 4 mA | +0.529 / +0.012 | SPI device clock (400 MHz) internal; its crossings are cut at this clock | 13605 / 7211 | `37284f02c2cff8abd295e6ad017c5b8a90dac0036f84ac75645a6e64f3905035` |
-| `protoemu3c` (clk_div 24) | 0dc5765; de52eda | 63ce1510 | 4 mA | +0.050 / +0.018 | SPI device -> protoemu clock (2.5 ns budget) | 13608 / 7211 | `a7c0ede7a0a603c172c1e8efd3e57645f3e5fd1918b78b3d5fa293bb76706dbf` |
-| `protoemu3c12ma` (clk_div 24) | 260ddb1; fee5a20 | d33ded58 | 12 mA | +0.148 / +0.017 | protoemu clock -> SPI device (2.5 ns budget) | 13596 / 7211 | `8d9c3a1f7eecfd4f6df7564c031338585c18bd3392aeaad027fa8156affb8a8d` |
+| `protoemu3c48` (clk_div 25) | 1658d7a | 63ce1510 | 4 mA | +0.529 / +0.012 | SPI device clock (400 MHz) internal; its crossings are cut at this clock | 13605 / 7211 | `37284f02c2cff8abd295e6ad017c5b8a90dac0036f84ac75645a6e64f3905035` |
+| `protoemu3c` (clk_div 24) | 0dc5765 | 63ce1510 | 4 mA | +0.050 / +0.018 | SPI device -> protoemu clock (2.5 ns budget) | 13608 / 7211 | `a7c0ede7a0a603c172c1e8efd3e57645f3e5fd1918b78b3d5fa293bb76706dbf` |
+| `protoemu3c12ma` (clk_div 24) | 260ddb1 | d33ded58 | 12 mA | +0.148 / +0.017 | protoemu clock -> SPI device (2.5 ns budget) | 13596 / 7211 | `8d9c3a1f7eecfd4f6df7564c031338585c18bd3392aeaad027fa8156affb8a8d` |
 
-"Built from" is the commit each `build_info.json` records (and pe_lab reads back),
-on this branch before it was rebased onto 9b7e4cf, then the same change after the
-rebase. The commits differ only in host software, tests and docs, not in any RTL input, so
+"Built from" is the commit each `build_info.json` records (and pe_lab reads back).
+The three were commits of the development branch the bitstreams were built on, before
+its changes were replayed onto this history, so those ids are not commits here; the
+same changes are here under their titles ("fpga/kv260: app names for the 3-core
+48 MHz and 12 mA builds", "10BASE-T with a laptop on 3 cores", "bench_eth.py's steps
+on bench_run.py"). The commits differ only in host software, tests and docs, not in any RTL input, so
 the three carry one RTL revision; the digest covers the staged RTL and fabric
 sources (the 12 mA build's staged `kv260.xdc` has the DRIVE line, hence its own
 digest). `protoemu3c`'s +0.050 ns is below the v0.3 builds recorded in
@@ -268,7 +296,7 @@ and paths redacted: [v03-20261117-3c48](../fpga/kv260/reports/v03-20261117-3c48/
 on the build host (`~/protoemu-flow/bl-fpga-3core/fpga-{3c48,3c,3c12ma}/build/out/`)
 and in the builder's untracked output directories; install with the commands above.
 
-### Board smoke tests of the three apps (2026-11-17, the orchestrator; RTL in FPGA fabric)
+### Board smoke tests of the three apps (2026-11-17; RTL in FPGA fabric)
 
 `board_smoke.py --app X --out-dir fpga/kv260/out-bl/<d>` for each app in turn
 (phases install, load, smoke), 19:50-19:55 UTC: **ALL PASS, exit 0, on all
@@ -309,8 +337,8 @@ remain the v0.2 RTL's.
 ### KV260 RTL simulation at 3 cores (2026-11-17, runner1)
 
 `make -C fpga/kv260/sim KV260_CORES=3` (kv260_top, pe_spim, pe_lab and the staged
-3-core `src/`, cocotb and Icarus) at commit 0dc5765 of this branch (de52eda after
-the rebase), which includes
+3-core `src/`, cocotb and Icarus) at the development branch's commit 0dc5765 (as
+above), which includes
 the host changes here (`usb_demo.py`, `v2_demo.py`'s alternate-clock ratio,
 `bringup_kria.py`): TESTS=5 PASS=5 FAIL=0 (test_bringup_steps, test_spim, test_lab,
 test_usb_demo, test_usb_demo_wiring), 1488 s on a loaded runner1. The runs recorded
@@ -318,8 +346,9 @@ in fpga/kv260/README.md (5 of 5 at 6269400 and 05c58f6) predate the CRC retime.
 
 ### The other demos on the cycle model at 3 cores (2026-11-17, runner1)
 
-Each `--model` path unmodified through `model_cores.py 3` (ID 0x50453303), at commit
-ddc3f09 of this branch (ec6395a after the rebase):
+Each `--model` path unmodified through `model_cores.py 3` (ID 0x50453303), at the
+development branch's commit ddc3f09 (here: "model_cores.py runs a demo's --model path
+at the builds' core count"; the wrapper has since been narrowed to these commands):
 
 | Demo | Runs | Result | Wall time |
 |---|---|---|---|

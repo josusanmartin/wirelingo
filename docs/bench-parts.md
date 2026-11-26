@@ -22,7 +22,7 @@ against the real parts.
   times the current at 12 mA.
 * No PMOD pin is enabled before the step's phrase (`wired flash`, the EEPROM overwrite range,
   `wired onewire`): typed at the prompt, or passed with `--confirm` by the
-  orchestrator only after the author has said the bench matches `show`.
+  operator only after the author has said the bench matches `show`.
 * A step enables only its own part's pins; anything else turns every pin off.
   Every exit (end, error, SIGINT, SIGTERM, SIGHUP) turns every PMOD pin off and
   stops the cores. SIGKILL can't be caught: `bench_parts.py off`.
@@ -61,7 +61,7 @@ part's datasheet.
 
 ## Commands
 
-The orchestrator, after the three-command load of `protoemu3c` (`protoemu3c48`
+The operator, after the three-command load of `protoemu3c` (`protoemu3c48`
 works too, at 48 MHz; `protoemu3c12ma` is refused), one command at a time:
 
 ```
@@ -134,8 +134,13 @@ int16 / 16 C, not 85.0 C (the power-on value) and between -20 and 70 C. The
 author holds the sensor during a run: the temperature should rise.
 
 Each run prints its lines, PASS or FAIL, and with `--save` writes the result as
-JSON (IDs, bytes, timings, CRCs, temperatures with their times, the build
-identity and the clock). Evidence for a board run:
-`evidence/kv260-3core-parts-<date>/` with the three JSON files, pmod_state
-before and after, the part markings and a README with the RTL revision, the
-bitstream's sha256 and the clock.
+JSON (IDs, the bytes read back, timings, CRCs, temperatures with their times,
+the build identity and the clock; the flash and EEPROM records also carry the
+seed of the bytes they wrote, so a reader can regenerate them and compare).
+Evidence for a board run: one folder per part,
+`evidence/kv260-3core-{flash,eeprom,onewire}-<date>/`, written by
+`fpga/kv260/host/bench_collect.py` from the step's log, its `--save` record,
+`pmod_state.py` before and after and the part's marking, with a README giving
+the app, the RTL revision, the bitstream's build and sha256, and each file's
+sha256. [The checklist](hardware-day.md#the-3-core-bench-session-a-checklist)
+has each command with the file it writes.

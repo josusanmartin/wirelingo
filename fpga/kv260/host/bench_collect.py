@@ -280,7 +280,8 @@ def clean_record(rec, private, keep_rom):
 
 F = collections.namedtuple("F", "pattern kind required who what")
 PMOD = (F("pmod-before.txt", "text", False, "Kria", "`pmod_state.py` before the demo: every PMOD pin off"),
-        F("pmod-after.txt", "text", False, "Kria", "`pmod_state.py` after it"))
+        F("pmod-after.txt", "text", False, "Kria", "`pmod_state.py` after it"),
+        F("notes.txt", "text", False, "author", "the author's notes: what the meter showed, what no file records"))
 
 
 def part(step, far):
@@ -533,7 +534,7 @@ def collect(demo, session, *, out=None, date=None, tag="", app=None, build_info=
             text, stats = usbmon_filter(text)
         elif f.kind == "uname":
             text = uname_release(text)
-        elif f.who == "Kria":
+        elif f.who == "Kria" and f.kind == "text":
             logs.append(text)
         text, counts = redact(text, private, swaps)
         items[name] = dict(kind=f.kind, text=text, counts=counts, stats=stats)
