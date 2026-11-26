@@ -120,13 +120,14 @@ def char_bits(byte, parity_error=False):
 
 
 class Decoder:
-    """8E1 characters from the levels of one line, sampled at mid-bit from each
+    """8E1 (or 8O1) characters from the levels of one line, sampled at mid-bit from each
     start edge. chars: dicts t (start edge, ns), byte, parity_ok, stop_ok,
     skew (the largest distance of an edge inside the character from the bit
     grid its start edge sets, ns)."""
 
-    def __init__(self, tbit):
+    def __init__(self, tbit, odd=False):
         self.tbit = tbit
+        self.odd = odd                  # odd parity (HART) instead of even
         self.edges = [(-1.0, 1)]        # (t, level)
         self.chars = []
         self.start = None               # start edge of the character in progress
@@ -165,7 +166,7 @@ class Decoder:
                 if self.start < te < end:
                     d = (te - self.start) % self.tbit
                     skew = max(skew, min(d, self.tbit - d))
-            c = dict(t=self.start, byte=byte, start_ok=lv[0] == 0, parity_ok=(sum(lv[1:10]) & 1) == 0,
+            c = dict(t=self.start, byte=byte, start_ok=lv[0] == 0, parity_ok=(sum(lv[1:10]) & 1) == int(self.odd),
                      stop_ok=lv[10] == 1, skew=skew)
             self.chars.append(c)
             new.append(c)

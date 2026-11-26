@@ -23,13 +23,14 @@ import cocotb
 from cocotb.triggers import ClockCycles, First, Timer, ValueChange
 from cocotb.utils import get_sim_time
 
-from pe import asm, sim
+from pe import asm, host, sim
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "model"))
 import max6675_device as mx
 import nrf24_device as nrf
 import profibus_device as pb
+import hart_device as hd
 
 _spec = importlib.util.spec_from_file_location("pe_top_tests_b2d", HERE / "test.py")
 T = importlib.util.module_from_spec(_spec)
@@ -433,3 +434,167 @@ async def pb_500k(dut):
     fe.stop()
     assert not st.errors and st.contention == 0 and min(st.tsyn) >= pb.TSYN
     assert max(map(abs, st.gaps)) < 2.0 and st.skew < 2.0
+
+
+# ------------------------------------------------------------------ HART
+
+def hd_div(clkdiv, k):
+    v = clkdiv / k
+    assert v >= 1 and v * 256 == int(v * 256), v
+    return int(v * 256)
+
+
+def hd_echo(p):
+    return bytes([0x00, 0x40]) + p["data"][::-1]
+
+
+def hd_answer(req, data):
+    p = hd.parse(req)
+    return hd.frame((p["delim"] & 0x80) | hd.ACK, p["addr"], p["cmd"], data)
+
+
+async def hd_cycle(dut, spi, frame, expect=True):
+    """One transaction over SPI: the request in one burst, wait for the DONE
+    flag, read the RX FIFO to its end. (status word, the answer from its delimiter on)."""
+    await spi.write(sim.core_reg(0, sim.C_FIFO), hd.request_words(frame, 5, expect), fixed=True)
+    got = []
+    for _ in range(6000):
+        got += await drain(spi)
+        if (await spi.read(sim.A_FSET))[0] & 1:
+            got += await drain(spi)
+            await spi.write(sim.A_FCLR, [1])
+            return hd.response(got)
+        await ClockCycles(dut.clk, 100)
+    raise AssertionError("the transaction did not end")
+
+
+@cocotb.test()
+async def hart_frames_behind_a_modem(dut):
+    """hart_master alone, the device behind the digital side of a modem IC
+    (TXD uo0, RTS uo1, RXD ui0, CD ui1). Time is scaled by 625: CLKDIV 1
+    instead of 625, 64 clocks per bit, and the device 625 times faster than
+    HART; the program's waveform in ticks is the same. A command 0, a wrong
+    check byte in the answer, and no answer (the slave time-out, 28 character
+    times)."""
+    k = 625.0
+    dev = hd.HartDevice(respond=hd_echo, mode="modem", speed=k)
+    spi = await T.setup(dut, clock_ns=CLK)
+    ins = Inputs(spi, 1)
+    await spi.write(sim.A_POUT, [1 << 8])
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [hd.CRCCTRL])
+
+    def look(t, uo, uio_out, uio_oe):
+        dev.feed(t, uo & 1, (uo >> 1) & 1)
+
+    def act(t):
+        ins.set(0, dev.rxd(t))
+        ins.set(1, dev.cd(t))
+
+    fe = FarEnd(dut, look, act, dev.next_change)
+    prog = asm.assemble((FW / "hart_master.pasm").read_text(), hd.defines(8, 9, 16, 17))
+    await T.run_program(spi, 0, prog, clkdiv=hd_div(hd.CLKDIV_UART, k))
+    req = hd.request(0, 0, b"\x01\x02\x03")
+    want = hd_answer(req, bytes([0, 0x40, 3, 2, 1]))
+    assert await hd_cycle(dut, spi, req) == (len(want), want)
+    assert [(q[1], q[3]) for q in dev.requests] == [(req, 5)] and not dev.errors, dev.errors
+    dut._log.info(f"HART (scaled by 625): carrier on {dev.lead[0]:.2f} bits before the first start bit, off "
+                  f"{dev.tail[0]:+.3f} bits after the last stop bit; largest idle between characters "
+                  f"{dev.max_gap:.3f} bits; edges off the bit grid {dev.skew * k / 1e3:.2f} us of real time")
+    assert 1.0 <= dev.lead[0] < 1.2 and abs(dev.tail[0]) < 0.01 and dev.max_gap < 0.12 and dev.skew * k / 1e3 < 2.0
+    dev.fault = "check"
+    status, _ = await hd_cycle(dut, spi, req)
+    assert status == hd.ST_CHECK | len(want), hex(status)
+    dev.fault = "silent"
+    t0 = now()
+    status, _ = await hd_cycle(dut, spi, req)
+    assert status == hd.ST_NO_CARRIER and now() - t0 > 28 * dev.tchar
+    assert await hd_cycle(dut, spi, req) == (len(want), want)
+    fe.stop()
+    assert not dev.errors, dev.errors
+
+
+@cocotb.test()
+async def hart_tones_true_speed(dut):
+    """hart_fsk_tx alone at its real divider (CLKDIV 39 + 16/256): 2.2 ms of
+    1200 Hz and 2.2 ms of 2200 Hz with TXD and RTS driven from pads. Every
+    half cycle is within one modulator step (4.88 us) of 416.67 or 227.27 us,
+    and the change of tone makes no half cycle outside those two."""
+    spi = await T.setup(dut, clock_ns=CLK)
+    ins = Inputs(spi, 0b110)                                # TXD ui1 = 1, RTS ui2 = 1
+    prog = asm.assemble((FW / "hart_fsk_tx.pasm").read_text(), {"TXD": 17, "RTS": 18, "FSK": 8})
+    edges = []
+
+    async def watch():
+        while True:
+            await ValueChange(dut.uo_out)
+            t = now()
+            if not edges or bits(dut.uo_out.value) & 1 != edges[-1][1]:
+                edges.append((t, bits(dut.uo_out.value) & 1))
+
+    task = cocotb.start_soon(watch())
+    await T.run_program(spi, 0, prog, clkdiv=hd_div(hd.CLKDIV_FSK, 1))
+    t0 = now()
+    await Timer(2200, unit="us")
+    ins.set(1, 0)
+    t1 = now()
+    await Timer(2200, unit="us")
+    task.cancel()
+    halves = [(a[0], b[0] - a[0]) for a, b in zip(edges, edges[1:])]
+    step = 6 * 39.0625 * CLK
+    mark = [l for a, l in halves if a + l < t1]
+    space = [l for a, l in halves if a > t1 + 500e3]
+    dut._log.info(f"HART tones at true speed: 1200 Hz half cycles {[round(x / 1e3, 2) for x in mark]} us, "
+                  f"2200 Hz {[round(x / 1e3, 2) for x in space]} us, across the change "
+                  f"{[round(l / 1e3, 2) for a, l in halves if a <= t1 < a + l]} us")
+    assert len(mark) >= 4 and len(space) >= 6
+    assert all(abs(l - 1e9 / 2400) < 1.02 * step for l in mark), mark
+    assert all(abs(l - 1e9 / 4400) < 1.02 * step for l in space), space
+    assert all(1e9 / 4400 - 1.02 * step < l < 1e9 / 2400 + 1.02 * step for _, l in halves)
+
+
+@cocotb.test()
+async def hart_fsk_three_cores(dut):
+    """All three cores: hart_master, the modulator (FSK on uo0) and the
+    demodulator (comparator on ui0), the four modem signals on virtual pins.
+    Time is scaled by 39.0625 (the FSK cores at CLKDIV 1, the UART at 16; 1024
+    clocks per bit; the device's tones at 46.9 and 85.9 kHz): one transaction
+    is 5.5 ms of simulated time. The device reads the chip's square wave by
+    half-cycle lengths and answers through the chip's demodulator."""
+    k = 39.0625
+    dev = hd.HartDevice(respond=hd_echo, mode="fsk", speed=k, phase=0.3, delay_chars=1.0)
+    spi = await T.setup(dut, clock_ns=CLK)
+    ins = Inputs(spi, 0)
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [hd.CRCCTRL])
+    await spi.apply(host.pin_owner_writes({8: 1, 24: 2, 25: 2}, profile=T.PROFILE))
+    await spi.write(sim.A_POUT, [(1 << 26) | (1 << 24)])    # TXD and RXD idle high
+
+    def look(t, uo, uio_out, uio_oe):
+        dev.feed(t, uo & 1)
+
+    def act(t):
+        ins.set(0, dev.fsk(t))
+
+    fe = FarEnd(dut, look, act, dev.next_change)
+    src = lambda n: (FW / f"{n}.pasm").read_text()
+    await T.run_program(spi, 2, asm.assemble(src("hart_fsk_rx"), {"FSKIN": 16, "RXDO": 24, "CDO": 25}),
+                        clkdiv=hd_div(hd.CLKDIV_FSK, k))
+    await T.run_program(spi, 1, asm.assemble(src("hart_fsk_tx"), {"TXD": 26, "RTS": 27, "FSK": 8}),
+                        clkdiv=hd_div(hd.CLKDIV_FSK, k))
+    await T.run_program(spi, 0, asm.assemble(src("hart_master"), hd.defines(26, 27, 24, 25)),
+                        clkdiv=hd_div(hd.CLKDIV_UART, k))
+    req = hd.request(0, 3, b"\x5a")
+    want = hd_answer(req, bytes([0, 0x40, 0x5A]))
+    status, got = await hd_cycle(dut, spi, req)
+    fe.stop()
+    assert (status, got) == (len(want), want), (hex(status), got.hex())
+    tr = dev.tones
+    assert [(q[1], q[3]) for q in dev.requests] == [(req, 5)] and not dev.errors, dev.errors
+    fm, fs = tr.freq(1) / k, tr.freq(0) / k
+    lo, hi = min(h[1] for h in tr.halves), max(h[1] for h in tr.halves)
+    step = 6 * CLK
+    dut._log.info(f"HART FSK (scaled by 39.0625, in real time): mark {fm:.1f} Hz, space {fs:.1f} Hz; half cycles "
+                  f"{lo * k / 1e3:.1f} to {hi * k / 1e3:.1f} us; bit edges off the device's grid by at most "
+                  f"{dev.skew * k / 1e3:.1f} us")
+    assert abs(fm - 1200) < 12 and abs(fs - 2200) < 22
+    assert lo > dev.hs - 1.02 * step and hi < dev.hm + 1.02 * step
+    assert dev.skew * k / 1e3 < 40
