@@ -34,20 +34,40 @@ If it can, the larger implication is much more interesting than this particular 
 
 ## How it was built
 
-The author worked with Claude Opus 5.5 and Astra. That sentence was written
-on 2026-10-06, before the team below existed, and the records do not say what
-it referred to then. The project's records name `gpt-6-astra`, an OpenAI model
-run through the Codex CLI: from 2026-10-11 to 2026-10-14 it directed a team of
-Codex agents, five workers on `gpt-6.1-sol` (Lean proofs, protocol
-firmware, flow tooling and release tests, documentation, and an expansion
-study), each in its own worktree. The 17 commits of
-theirs accepted for integration are on `main`. When that team stopped on
-2026-10-14 the work moved to Claude Code and its subagents. The independent
-reviewer named "Codex" in the table below and in [review.md](review.md) was
-earlier Codex sessions, in the first week of October; the records kept here
-do not name the model those sessions used. The rest of this page is the record behind the
-statement above: what the agents did, what the author did, and the evidence
-that stands between an agent's claim and the GDS.
+Three kinds of agent did the work, directed by one person.
+
+* **Claude Code** (Anthropic), with Claude Opus 5.5 and, on 2026-11-15 and
+  16 and again from 2026-11-25, Claude Fable 5.2: most of the engineering,
+  in sessions and sub-agents that each work in their own git worktree.
+* **Codex CLI** (OpenAI): `gpt-6-astra` directing five `gpt-6.1-sol` workers
+  from 2026-10-11 to 2026-10-14 (Lean proofs, protocol firmware, flow
+  tooling and release tests, documentation, and an expansion study), each in
+  its own worktree; the 17 commits of theirs accepted for integration are on
+  `main`. Then `gpt-6-astra` alone, on 2026-11-12 and 13 and on 2026-11-19
+  (both below). Earlier Codex sessions, in the first week of October, did
+  the review in [review.md](review.md) and are the "Codex" of the table
+  below; the records kept here do not name the model they used.
+* **An independent verifier**, a separate Claude Code session, from
+  2026-11-02 ([how it works](verification-story.md#how-an-agents-claim-gets-checked)).
+
+**How a piece of work moves.** One Claude Code session directs the others. A
+task goes to an agent that works in its own git worktree, commits on a
+branch and states its claims with what it measured. The verifier, which has
+not seen that agent's reasoning, takes the commit in its own checkout,
+reruns the tests, tries to break the claims and writes a report whose first
+line is PASS or FAIL. A FAIL goes back for a fix and a new attack. A PASS is
+merged. The author sets the goals and the scope, decides what the evidence
+has to show, and reads the results. Not everything went through the
+verifier: it started on 2026-11-02, it checks the batches sent to it, and
+its reports after 078b are not yet published (below).
+
+The rest of this page is the record behind that: what the agents did, what
+the author did, and the evidence that stands between an agent's claim and
+the GDS.[^first]
+
+[^first]: This section once opened with "The author worked with Claude Opus
+    5.5 and Astra." That sentence was written on 2026-10-06, before the Codex
+    team above existed, and the records do not say what it referred to then.
 
 From 2026-11-15 to 2026-11-16, the second design audit, part of the
 orchestration, the last six commits of the 3-core 8x4 build's release
@@ -55,7 +75,10 @@ preparation (up to its shipping commit) and its first two evidence commits
 were done with Claude Fable 5.2, in Claude Code, as the session that
 reviewed that work reports; those eight commits' `Co-Authored-By` lines
 name it. The commits
-that record the release run's results name Claude Opus 5.5. The rest of the
+that record the release run's results name Claude Opus 5.5. From 2026-11-25
+the follow-up to a fourth design audit (documentation, host tools and tests,
+with no change to `src/`) was again done with Claude Fable 5.2, as those
+commits' lines show. The rest of the
 work is credited as this page says.
 
 Eleven commits of 2026-11-12 and 2026-11-13 (UTC) carry a `Co-Authored-By`
@@ -74,6 +97,18 @@ evidence folder of their validation runs
 A Claude Opus 5.5 merge commit, `3debe08`, brought them in; its message names
 the independent verifier's item 090, which is not published here.
 
+Two commits of 2026-11-19, `630310a` and `da86084`, carry both a
+`GPT-6-Astra (Codex)` and a `Claude Opus 5.5` line. They bring in a package
+the Codex model wrote: the [live-reload](live-reload.md) and
+[I2C snapshot](i2c-autonomous.md) demonstrations with their viewers and
+replay scripts, among them the SENT receiver; the I2C controller's 100 and
+400 kHz presets; `usb_enum_ep1` resending a kept report after a lost ACK;
+and fixes to the Python and OCaml assemblers. The Claude session ported the
+package in and merged its README additions by hand. A review found text in
+the package that was wrong or unsupported, as the first commit's message
+says, and the twelve Claude commits that follow, up to `2432c4e`, correct
+it, among them the I2C presets' timing margins.
+
 ## Who did what
 
 | Role | Who | What it did here |
@@ -84,20 +119,17 @@ the independent verifier's item 090, which is not published here.
 | Parallel work | Claude sub-agents | self-contained tasks in their own git worktrees (FPGA bring-up, the reverse-engineering demo), reporting measured results back |
 | Independent verification | a separate Claude Code session, from 2026-11-02 | took each builder's item cold in its own checkout, reran the tests, attacked the claims and wrote a PASS or FAIL report; items and reports 000 to 078b are in [evidence/verifier/](../evidence/verifier/README.md) ([verification-story.md](verification-story.md#how-an-agents-claim-gets-checked)) |
 
-At commit 19ebe98, 164 of the repository's 184 commits are co-authored by Claude.
-At `001fafa`, 668 of 757 commits carry a Claude `Co-Authored-By` line and 11
-the Codex model's above.
-
-**The commit trailers, counted.** At `90bdb46` (the commit before this page's
-last revision; `git log --format=%B | grep -i co-authored`), 681 of the 759
-commits carry one `Co-Authored-By` line, and none carries two:
+**The commit trailers, counted.** At `9d19fd4` (the commit before this page's
+last revision; `git log --format=%B | grep -i co-authored`), 708 of the 786
+commits carry a `Co-Authored-By` line, and two of them carry two (the
+package of 2026-11-19, above):
 
 | Trailer | Commits |
 |---|---|
-| `Claude Opus 5.5` | 556 |
+| `Claude Opus 5.5` | 575 |
 | `Claude Opus 5.5 (1M context)` (the same model with a longer context window) | 106 |
-| `Claude Fable 5.2` | 8 (the release preparation of 2026-11-15 and 16, above) |
-| `GPT-6-Astra (Codex)` | 11 (the review of 2026-11-12 and 13, above) |
+| `Claude Fable 5.2` | 16 (8 of the release preparation of 2026-11-15 and 16, and 8 from 2026-11-25, above) |
+| `GPT-6-Astra (Codex)` | 13 (11 of the review of 2026-11-12 and 13, and the 2 of 2026-11-19, above) |
 | none | 78 |
 
 The 78 without a trailer, by date: 20 of 2026-09-30 and 2026-10-01, the
