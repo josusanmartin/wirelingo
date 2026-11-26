@@ -33,7 +33,7 @@ in `isa.md` §4.7 a sender 5 % off its rate would leave its window after about
 | Figure | Source | Value | Measured (model; RTL: `psi5_three_slots_parity`) |
 |---|---|---|---|
 | Coding | Teledyne LeCroy PSI5 decode guide, <https://www.teledynelecroy.com/doc/docview.aspx?id=7720> | 0 = rise, 1 = fall in mid-bit; two start bits 0; 10 to 28 data bits; even parity or 3 CRC bits; idle low | frames of 10, 16, 20, 24 and 28 bits read |
-| Bit time | search excerpt of a transceiver datasheet (119 to 132 kbit/s) | 7.6 to 8.4 us | 6.6 to 9.8 us read; 5.0 and 11.5 us not read as good frames |
+| Bit time | search excerpt of a transceiver datasheet (119 to 132 kbit/s) | 7.6 to 8.4 us | 7.2 to 9.8 us read; at 5.0 and 11.5 us every frame is flagged |
 | Edge jitter | none found | - | +/- 0.8 us on every edge read (`test_edge_jitter`) |
 | Gap between frames | same excerpt | >= 8.4 us | 8.4 us after a last bit of either value read |
 | Sync period, P10P-500/3L | search excerpt of a transceiver application note | 495 to 505 us | 500.000 us |

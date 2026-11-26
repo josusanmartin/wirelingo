@@ -139,7 +139,7 @@ class Responder:
             return None
         slots = bytearray(slots)
         if self.fault == "cs":
-            slots[-1] ^= 0x01
+            slots[-1] ^= 0x02                # (bit 1: in a discovery response bit 0 of this slot is a fixed 1)
         if self.fault == "cut":
             slots = slots[:self.fault_at]
         t = t0 = t_eop + self.delay

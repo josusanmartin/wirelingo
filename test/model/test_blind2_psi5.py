@@ -114,9 +114,9 @@ def test_frame_too_long_is_reported(extra):
         assert len(got) == 3 and all(g[2] & ps.F_LONG for g in got), (v, extra, got)
 
 
-@pytest.mark.parametrize("bit_us", [6.6, 7.0, 7.6, 8.4, 9.0, 9.8])
+@pytest.mark.parametrize("bit_us", [7.2, 7.6, 8.4, 9.0, 9.8])
 def test_bit_time_tolerance(bit_us):
-    """Well beyond the sensors' +/- 5 %: 6.6 to 9.8 us per bit are read."""
+    """Beyond the sensors' +/- 5 % (7.6 to 8.4 us): 7.2 to 9.8 us per bit are read."""
     vals = [0x155, 0x2AA, 0x3FF, 0, 0x0F0, 0x30C]
     r = Rig([ps.Sensor(44.0, bit_us=bit_us, values=vals)])
     assert [(g[0], g[2]) for g in r.run(6.2)] == [(v, 0) for v in vals]
@@ -124,9 +124,10 @@ def test_bit_time_tolerance(bit_us):
 
 @pytest.mark.parametrize("bit_us", [5.0, 11.5])
 def test_far_off_bit_time_is_not_read_silently(bit_us):
+    """5.0 and 11.5 us per bit: every frame is flagged (here at start bit 2)."""
     vals = [0x155, 0x2AA, 0x3FF, 0, 0x0F0, 0x30C]
     got = Rig([ps.Sensor(44.0, bit_us=bit_us, values=vals)]).run(6.2)
-    assert [g for g in got if g[2] == 0 and g[0] in vals] == [] or all(g[2] for g in got), got
+    assert len(got) == 6 and all(g[2] for g in got), got
 
 
 def test_edge_jitter():

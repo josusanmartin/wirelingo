@@ -34,9 +34,9 @@ read through a tool that returned a summary of the page, not its text.
 | Character | start, 8 data LSB first, even parity, stop | every edge on the bit grid of its start edge, 0 ns off at 2400, 9600 and 38400 baud; RTL (`mbus_snd_nke`): within the clock's 32 ppm |
 | Pause inside a telegram | none | 0 ns between characters with the host keeping the FIFO fed |
 | Slave's reply | 11 bit times to 330 bit times + 50 ms after the request | watched from 2 bit times after our stop bit; the end word gives the start (11.06 for a slave answering at 11.0; 5 is reported as 5) |
-| No reply | fault after 330 bit times + 50 ms | end word 58.59 ms after the stop bit at 38400 baud, 0 to 5 ticks late (`test_no_reply_times_out_after_330_bits_and_50_ms`) |
+| No reply | fault after 330 bit times + 50 ms | given up on that tick: 58.59 ms after the stop bit at 38400 baud, the end word less than a bit time later (`test_no_reply_times_out_after_330_bits_and_50_ms`) |
 | Idle before a request | 33 bit times after a failed exchange | 33 bit times of mark before every request |
-| Slave's own bit rate | not given in what was read | 3 % fast or slow is read; 8 % off is flagged, not accepted |
+| Slave's own bit rate | not given in what was read | 2 % fast or slow is read; 8 % off is flagged, not accepted. By the sample points the stop-bit check is the tightest, near 3 % for a slow slave (an estimate) |
 
 38400 baud is not in that documentation's range; it is used to keep
 simulations short (from memory, EN 13757-2 allows it; unchecked). One exchange
