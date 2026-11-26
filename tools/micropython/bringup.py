@@ -21,7 +21,8 @@ from protoemu import (ProtoEmu, A_ID, A_CTRL, A_FSET, A_FCLR, A_POUT, A_POE, C_R
                       ST_HALTED, ST_FAULT, known_id)
 
 PROJECT = "tt_um_josusanmartin_protoemu"
-ID = 0x50450002                      # v0.2 (the 6x4 tapeout); setup() takes every known_id()
+ID = 0x50450002                      # the v0.2 2-core build's ID; setup() takes every known_id()
+ID_RELEASE = 0x50453303              # what the 3-core release chip reads (docs/isa.md §6.2)
 
 
 def setup(clock_hz=48_000_000, ncores=None, nbanks=None, soft_spi=None):
@@ -50,8 +51,9 @@ def setup(clock_hz=48_000_000, ncores=None, nbanks=None, soft_spi=None):
     pe = ProtoEmu(tt, ncores=ncores, nbanks=nbanks)
     got = pe.read(A_ID)
     if not known_id(got):
-        raise RuntimeError("ID %08x, expected %08x or a v0.3 0x5045BC03: wrong project, clock or SPI pins"
-                           % (got, ID))
+        raise RuntimeError("ID %08x, expected %08x (the release chip; another v0.3 build reads 0x5045BC03, "
+                           "v0.2 %08x): wrong project, clock or SPI pins, or a DIP switch on ui[7:5] is on"
+                           % (got, ID_RELEASE, ID))
     pe.use_id(got)
     if soft_spi is not None:
         pe.use_soft_spi(soft_spi)

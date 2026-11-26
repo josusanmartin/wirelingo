@@ -8,8 +8,9 @@ The rule (resolve()): an explicit profile wins, but with a chip ID it may
 not have more cores or banks than the ID gives, nor another bank size or
 FIFO depth; otherwise, when the caller has read a chip's ID, the geometry
 comes from that ID (for_id()); otherwise (an offline tool, no chip) the
-default is TAPEOUT, the 2-core profile, and PKG3 is selected by passing it
-(or `--profile pkg3` on the command lines).
+default of the Python API is TAPEOUT, the 2-core profile, and PKG3 is
+selected by passing it. The command lines (pe.export, pe.run) pass one
+always: pkg3, the release chip, unless `--profile` names another.
 
 The chosen profile says which cores a tool loads and gives pins to. A CTRL
 write-back always keeps every core the chip has (enable_mask() bounds the

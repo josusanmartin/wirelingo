@@ -31,7 +31,7 @@ def test_the_callers_define_wins_over_the_files():
 
 
 def test_define_on_the_command_lines_reaches_a_defined_name(monkeypatch, capsys):
-    """The audit's case: eth10_match `.define`s HIT 8; --define HIT=9 was ignored."""
+    """eth10_match `.define`s HIT 8; --define HIT=9 used to be ignored."""
     text = (FW / "eth10_match.pasm").read_text()
     assert asm.assemble(text, {"HIT": 9}).words != asm.assemble(text).words
 

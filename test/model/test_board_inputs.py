@@ -245,6 +245,15 @@ def test_setup_reports_a_refused_enable(sdk):
     assert sdk.enabled == [False]
 
 
+def test_wrong_id_message_leads_with_the_release_chip(sdk):
+    tt = board(sdk)
+    tt.mh.chip.read = lambda addr, read=tt.mh.chip.read: 0 if addr == sim.A_ID else read(addr)
+    with pytest.raises(RuntimeError, match=r"ID 00000000, expected 50453303 \(the release chip.*"
+                                           r"or a DIP switch on ui\[7:5\] is on"):
+        bringup.setup()
+    assert bringup.ID_RELEASE == sim.id_value(3, 3)
+
+
 # ---------------------------------------------------------------- release_inputs
 
 def ui_seen(pe):
