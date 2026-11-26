@@ -296,6 +296,52 @@ def test_tx_link_pulses():
     print(f"link pulse {pulses[0].t1 - pulses[0].t0:.1f} ns wide; {ms:.3f} ms after the frame")
 
 
+def test_tx_into_the_line_unit_receiver_on_another_clock():
+    """The one receiver here that meets 802.3's +-13.5 ns, the line unit at
+    50 MHz (eth10_rx_fcs, test_eth10_fcs), takes the 48 MHz transmitter's
+    frames: a second chip on its own clock, +-100 and +-200 ppm from the
+    sender's, at random phases. A model of a tolerant receiver, not a network
+    card; the page's estimate leans on it and says so."""
+    import bisect
+    import test_eth10_fcs as fcs
+    r = Rig()
+    r.tx(2)
+    r.step(100)
+    sent = [frame(n, seed=n) for n in (64, 65, 66, 67, 68, 300, 1518)]
+    for raw in sent:
+        r.send(raw)
+    bursts = [b for b in r.wire.bursts if not b.pulse]
+    assert len(bursts) == len(sent)
+    clk, ok, total = 20.0, 0, 0
+    for i, (raw, burst) in enumerate(zip(sent, bursts)):
+        for ppm in (-200, -100, 100, 200):
+            mh = ModelHost()
+            fcs.setup(mh, 5, RX)
+            mh.start(1)
+            phase = random.Random(100 * i + ppm).random() * clk
+            t0 = burst.edges[0][0]
+            ev = [(200.0 + phase + (t - t0) * (1 + ppm * 1e-6), int(lv > 0)) for t, lv in burst.edges]
+            times = [t for t, _ in ev]
+
+            def level(t):
+                k = bisect.bisect_right(times, t) - 1
+                return ev[k][1] if k >= 0 else 0
+            step0 = mh.chip.step
+
+            def step(ui_in=0, *a, step0=step0, level=level, mh=mh, **kw):
+                c = mh.chip.cycle
+                step0(level(c * clk), *a, ui_mid=level((c - 0.5) * clk), **kw)
+            mh.chip.step = step
+            got = []
+            while mh.chip.cycle * clk < times[-1] + 2000:
+                mh.step()
+                got += mh.pop_all(0)
+            ok += [(x[0], x[1]) for x in fcs.records(got)] == [(raw, True)]
+            total += 1
+    print(f"eth10_48_tx_fcs into the line unit receiver at 50 MHz on another clock: {ok}/{total} frames")
+    assert (ok, total) == (28, 28)
+
+
 # ---------------------------------------------------------------- receive
 
 
