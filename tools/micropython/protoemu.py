@@ -2,8 +2,10 @@
 
 The chip's host port is SPI mode 0 on ui[5]=MOSI, ui[6]=SCK, ui[7]=CS_n, uo[7]=MISO
 (docs/isa.md §6.1). This driver bit-bangs it through the demo board's `tt` object,
-so it needs no particular pin mux. quad_spi.py is an optional, much faster
-PIO/DMA backend (docs/board-transport.md).
+so it needs no particular pin mux. Two faster transports are optional and must
+be selected explicitly: pe.use_soft_spi() (MicroPython's C bit-bang on the same
+pins) and quad_spi.py (PIO/DMA, docs/board-transport.md). Neither has run on a
+board.
 
     from protoemu import ProtoEmu
     pe = ProtoEmu(tt)
@@ -71,6 +73,7 @@ class ProtoEmu:
         self.nbanks = nbanks
         self._owners = self._owner_words(owners or {})
         self.transport = None
+        self._spi = self._cs = None         # use_soft_spi()
         self.ui = 1 << CS
         self._set_ui()
 
@@ -126,9 +129,49 @@ class ProtoEmu:
         self._set_ui()
         return r
 
+    def use_soft_spi(self, baudrate=500_000):
+        """Send every later transaction with machine.SoftSPI, MicroPython's C
+        bit-bang, instead of this file's Python loop. NOT TESTED ON A BOARD:
+        it is tested only against a stand-in for `machine` and the SDK's pin
+        objects (test/model/test_board_inputs.py), and SoftSPI on the RP2350B's
+        GPIO 40 (MISO) is unverified. The default stays the Python loop.
+
+        Uses the pins the SDK already holds as plain GPIOs, through its
+        StandardPin.raw_pin: CS_n ui_in7, SCK ui_in6, MOSI ui_in5, MISO
+        uo_out7; mode 0, most significant bit first. SoftSPI samples MISO just
+        after it raises SCK; the chip changes MISO on SCK falls (docs/isa.md
+        §6.1). The ID is read back through the new path: if it is not a known
+        ID the Python loop is selected again and RuntimeError raised.
+        """
+        import machine
+        pins = self.tt.pins
+        cs = pins.ui_in7.raw_pin
+        cs.value(1)
+        spi = machine.SoftSPI(baudrate=baudrate, polarity=0, phase=0, sck=pins.ui_in6.raw_pin,
+                              mosi=pins.ui_in5.raw_pin, miso=pins.uo_out7.raw_pin)
+        self._spi, self._cs = spi, cs
+        got = self.read(A_ID)
+        if not known_id(got):
+            self.use_bit_bang()
+            raise RuntimeError("ID %08x through machine.SoftSPI at %d baud: not a protoemu ID; "
+                               "the Python bit-bang transport is selected again" % (got, baudrate))
+
+    def use_bit_bang(self):
+        """Back to the default transport, the Python loop through tt.ui_in / tt.uo_out."""
+        self._spi = self._cs = None
+        self._set_ui()                      # CS_n high, SCK low, as the shadow says
+
     def xfer(self, data, nread=0):
         if self.transport is not None:
             return self.transport.xfer(data, nread)
+        if self._spi is not None:
+            buf = bytearray(bytes(data) + bytes(nread))
+            self._cs.value(0)
+            try:
+                self._spi.write_readinto(buf, buf)
+            finally:
+                self._cs.value(1)
+            return bytes(buf)
         self.ui &= ~(1 << CS)
         self._set_ui()
         out = bytearray()

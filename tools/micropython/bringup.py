@@ -23,15 +23,20 @@ PROJECT = "tt_um_josusanmartin_protoemu"
 ID = 0x50450002                      # v0.2 (the 6x4 tapeout); setup() takes every known_id()
 
 
-def setup(clock_hz=48_000_000, ncores=None, nbanks=None):
+def setup(clock_hz=48_000_000, ncores=None, nbanks=None, soft_spi=None):
     """Select the project, clock it, reset it and check the chip ID. The
     driver takes its core and bank counts from that ID (v0.2: 2 and 2; v0.3:
-    the ID's), unless ncores/nbanks are given: those win."""
+    the ID's), unless ncores/nbanks are given: those win.
+    soft_spi: None (the default) keeps the Python bit-bang transport; a baud
+    rate, e.g. 500_000, selects ProtoEmu.use_soft_spi(baud) once the ID has
+    been read the slow way (not tested on a board, see its docstring)."""
     import time
     from ttboard.demoboard import DemoBoard
     from ttboard.mode import RPMode
     tt = DemoBoard.get()
-    getattr(tt.shuttle, PROJECT).enable()
+    if getattr(tt.shuttle, PROJECT).enable() is False:
+        raise RuntimeError("the SDK refused to enable %s (its log says why; a design with a danger "
+                           "level needs tt.shuttle.%s.enable(force=True))" % (PROJECT, PROJECT))
     tt.mode = RPMode.ASIC_RP_CONTROL
     tt.uio_oe_pico.value = 0            # the board drives no uio pin: the chip and devices do
     tt.reset_project(True)
@@ -47,7 +52,42 @@ def setup(clock_hz=48_000_000, ncores=None, nbanks=None):
         raise RuntimeError("ID %08x, expected %08x or a v0.3 0x5045BC03: wrong project, clock or SPI pins"
                            % (got, ID))
     pe.use_id(got)
+    if soft_spi is not None:
+        pe.use_soft_spi(soft_spi)
     return pe
+
+
+def release_inputs(pe, mask=0x1F):
+    """Make the RP2350 stop driving the ui pins in `mask` (bit i = ui[i],
+    logical pin 16 + i; default all five), so an external signal, a Pmod or
+    the board's DIP switches can reach the chip. In the mode setup() selects
+    the RP2350 drives all eight ui pins, and the driver writes 0 to ui[4:0]:
+    without this call a device on one of them fights an output. The host
+    port's ui[7:5] stay outputs (mask may not name them).
+
+    Call it before starting a program that reads a ui pin: eth10_receive()
+    does (ui0); the bundle's UART_RX and ETH_STACK images read ui0 too. The
+    SDK keeps its pull-down on a released pin, so an undriven one reads 0.
+    The quad transport (quad_spi.py) uses ui[5:2]: release only ui0/ui1 with
+    it. Uses the SDK's StandardPin.mode and ttboard.pins.upython.Pin; tested
+    against a stand-in for those (test/model/test_board_inputs.py), not on a
+    board. drive_inputs() undoes it."""
+    _ui_mode(pe, mask, "IN")
+
+
+def drive_inputs(pe, mask=0x1F):
+    """Undo release_inputs(): the RP2350 drives the ui pins in `mask` again,
+    at the level the driver last wrote (0)."""
+    _ui_mode(pe, mask, "OUT")
+
+
+def _ui_mode(pe, mask, name):
+    if not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask <= 0x1F:
+        raise ValueError("mask names ui[4:0] only (0..0x1F): ui[7:5] are the host port")
+    from ttboard.pins.upython import Pin
+    for i in range(5):
+        if (mask >> i) & 1:
+            getattr(pe.tt.pins, "ui_in%d" % i).mode = getattr(Pin, name)
 
 
 def load(pe, prog, start=True):
@@ -71,7 +111,7 @@ def uart_loopback(pe, msg=b"Hello, protoemu!", timeout=2000):
     got, sent = bytearray(), 0
     try:
         for _ in range(timeout):
-            got.extend(w & 0xFF for w in pe.pop_all(1))
+            got.extend([w & 0xFF for w in pe.pop_all(1)])   # a list: MicroPython before 1.26 rejects a generator here
             if len(got) >= len(msg):
                 break
             rx = pe.status(1)
@@ -194,9 +234,12 @@ def usb_uart(pe, mode="overlap4", rx_pin=None):
 def eth10_receive(pe, timeout_us=100000, max_frames=1):
     """Finite RX capture at 50 MHz, comparator output on ui0; returns frames
     with a good FCS. Uses core 0 and the line unit; reception stops before
-    the frames are decoded.
+    the frames are decoded. On the board it first stops the RP2350 driving
+    ui0 (release_inputs), so the comparator can; ui0 stays released.
     """
     import eth10_rx
+    if hasattr(pe.tt, "pins"):          # the SDK's board; the model's stand-in tt has no pin objects
+        release_inputs(pe, 1 << 0)
     return eth10_rx.Capture(pe).capture(timeout_us, max_frames)
 
 
