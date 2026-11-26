@@ -1,0 +1,64 @@
+OCaml tools against the Python tools: parity rerun of 2026-11-26 on runner1
+commit 1875885c9ddc940c94543d8fff85b2d0a70eae2a
+ocaml 5.3.0, dune 3.24.2, Python 3.12.3
+working directory: ocaml/ of a clone of that commit; DUNE_CACHE=disabled; every command at nice -n 19
+corpus: every assemble_all() call of test/model (test_swd.py ignored) recorded by ocaml/test/capture_plugin.py
+  at cb1e1cd, whose test/ and tools/ are this commit's; SWD calls passed through unrecorded: 1
+
+$ dune build -j 4
+[exit status 0, 5 s]
+
+$ dune test -j 4 --force
+line_cyclesim: 200000 cycles agree (seed 1), pushes=1485, takes=5832, frame_ends_seen=3395
+[exit status 0, 4 s]
+
+$ python3 test/host_parity.py
+disasm words 200000 agree
+{'files': 70, 'v03_files': 2, 'export': 985, 'export_err': 423, 'writes': 175, 'listing': 176, 'cli': 17, 'cli_err': 55, 'overrides': 34, 'overrides_err': 72, 'bad': 0}
+[exit status 0, 102 s]
+
+$ python3 test/run_parity.py
+uart_tx          24 lines agree
+ws2812           97 lines agree
+spi_master       35 lines agree
+dmx512_tx         8 lines agree
+eth10_tx          4 lines agree
+i2s_tx         2000 lines agree
+dshot600        353 lines agree
+nec_tx         1193 lines agree
+8 firmware runs, 3714 lines compared, 0 disagree
+[exit status 0, 1 s]
+
+$ python3 test/asm_parity.py --fuzz 5000 --corpus ../../corpus/asm.910119.jsonl ../../corpus/asm.910124.jsonl ../../corpus/asm.910129.jsonl ../../corpus/asm.910135.jsonl ../../corpus/asm.910139.jsonl ../../corpus/asm.910145.jsonl ../../corpus/asm.910150.jsonl ../../corpus/asm.910153.jsonl ../../corpus/asm.910160.jsonl
+firmware files: 70 (swd_probe excluded)
+corpus: 12256 recorded calls, 2068 distinct
+firmware   agree ok=361 error=412 crash=0 DISAGREE=0
+directed   agree ok=232 error=237 crash=3 DISAGREE=0
+fuzz       agree ok=974 error=4022 crash=4 DISAGREE=0
+corpus     agree ok=800 error=1268 crash=0 DISAGREE=0
+bytes compared via --bin: 593804
+PARITY
+[exit status 0, 293 s]
+
+Planted bugs, 2026-11-26 at cb1e1cd (ocaml/asm, ocaml/bin and both parity scripts as at the commit above)
+Each line: one replacement in the file, `dune build bin/wl_asm.exe bin/wl_export.exe`, then
+`python3 test/asm_parity.py --fuzz 300` (asm) or `python3 test/host_parity.py` (host); caught = the script
+exited non-zero. The unmutated tree first: asm_parity.py --fuzz 300 exited 0 (PARITY). These are the eight
+`try` lines added to ocaml/test/self_check.sh that day, run alone; the whole script was not rerun.
+asm [let given = Hashtbl.copy defs in] -> [let given = Hashtbl.create 1 in]: caught=yes (directed   agree ok=220 error=234 crash=3 DISAGREE=15)
+asm [if l.rest <> "" then ln_err l (l.mn ^ " takes no operands");] -> [if false then ln_err l (l.mn ^ " takes no operands");]: caught=yes (directed   agree ok=232 error=217 crash=3 DISAGREE=20)
+asm [| ".out_pins" | ".set_pins" -> 2] -> [| ".out_pins" | ".set_pins" -> 1]: caught=yes (directed set disagrees)
+asm [| ".side_set" | ".clkdiv" | ".side_pins" | ".in_pins" -> 1] -> [| ".side_set" | ".clkdiv" | ".side_pins" -> 1]: caught=yes (directed   agree ok=232 error=234 crash=3 DISAGREE=3)
+host [if not (within b 0 31 && within c 0 most)] -> [if not (within b 0 31 && within c 0 63)]: caught=yes ({'files': 70, 'v03_files': 2, 'export': 985, 'export_err': 423, 'writes': 175, 'listing': 176, 'cli': 17, 'cli_err': 52, 'overrides': 34, 'overrides_err': 60, 'bad': 15})
+host [[ "side_pins", sideb; "in_pins", inb ];] -> [[ "side_pins", sideb ];]: caught=yes ({'files': 70, 'v03_files': 2, 'export': 985, 'export_err': 423, 'writes': 175, 'listing': 176, 'cli': 17, 'cli_err': 52, 'overrides': 34, 'overrides_err': 62, 'bad': 13})
+host [| Some c when c < 0x100 || c > 0xFFFFFF ->] -> [| Some c when c < 0 || c > 0xFFFFFF ->]: caught=yes ({'files': 70, 'v03_files': 2, 'export': 985, 'export_err': 423, 'writes': 175, 'listing': 176, 'cli': 17, 'cli_err': 55, 'overrides': 34, 'overrides_err': 68, 'bad': 4})
+host [let profile = ref ("pkg3", Host.pkg3) in] -> [let profile = ref ("tapeout", Host.tapeout) in]: caught=yes ({'files': 70, 'v03_files': 2, 'export': 158, 'export_err': 404, 'writes': 175, 'listing': 176, 'cli': 3, 'cli_err': 53, 'overrides': 34, 'overrides_err': 72, 'bad': 862})
+
+The corpus run's own pytest line was "59 failed, 3845 passed, 29 skipped in 729.41s": it is not a result of
+the model suite. All 59 are in six files that test the release flow's tools (test_clean_tree,
+test_flow_slow48, test_flow_tools, test_release_evidence, test_release_expected, test_release_gates). Those
+tools refuse an environment whose PYTHONPATH is not the flow's own, and the plugin needs ocaml/test on it:
+57 of the failures print "PYTHONPATH was set (tools:ocaml/test)", and the other two assert on the same
+tool's exit status without printing its text. None of the six files calls the assembler. The planted
+bugs above were being run in the same clone's ocaml/ directory during that pytest run; the model tests do
+not read ocaml/asm or ocaml/bin, and the corpus is the text of the calls the tests made.

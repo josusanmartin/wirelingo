@@ -47,7 +47,7 @@ over to the generated Verilog through the proof, and the OCaml tools can stand i
 Python ones where they were compared.
 
 All numbers are from one run of `ocaml/scripts/evidence.sh` on runner1 at commit 0f98335,
-base `next-8x4` 25214f2 (`src/` as there), except four later reruns. `next-8x4` 27ac3f7
+base `next-8x4` 25214f2 (`src/` as there), except five later reruns. `next-8x4` 27ac3f7
 adds d68c7ec, a fix to two of `test/`'s cocotb suites, below.
 
 **After the CRC retime.** `src/pe_core.sv` has changed since those runs: the CRC step
@@ -72,6 +72,15 @@ tools) have not been rerun on the retimed RTL.
   `ocaml/formal/equiv_port.py` (567bff6). The
   commit after 567bff6 changes only this file and `evidence/`. (The 567bff6 runs used a
   checkout of the same tree, `1ea4cc79…`; see the evidence folder's README.)
+* The assembler and host-tool parity (the tables of Stages 2 and 4), on 2026-11-26 at
+  `1875885`, after `asm.py`, `host.py` and `export.py` changed and `ocaml/asm/`,
+  `ocaml/bin/wl_export.ml` and the parity scripts followed (below). `dune build && dune
+  test` from an empty `_build` with dune's cache off (both exit 0), then `asm_parity.py`,
+  `host_parity.py` and `run_parity.py`, each run alone on runner1 and not through
+  `evidence.sh`; their output is
+  [ocaml/test/parity-20261126.txt](../ocaml/test/parity-20261126.txt). `ocaml/rtl/` and
+  `ocaml/sim/` are unchanged, and the proofs, the cocotb suites and the model gate were
+  not rerun.
 
 The generated Verilog is the same at all of them: it has sha256 `26af0b599ca74cd2…`
 (tapeout) and `3c95ce7b28834149…` (fallback). Those are of the port before the CRC
@@ -98,7 +107,7 @@ Two gates of the run at 0f98335 did not pass. Both are resolved, as follows.
 | 1 | formal equivalence with `src/`, 3-core 8x4 build (`tapeout` config) | proved: 10,412 of 10,412 points by `equiv_simple`, ABC `&cec` equivalent, 10 of 10 planted bugs caught |
 | 1 | the same, 2-core fallback build | proved: 7,744 of 7,744 points, ABC equivalent, 10 of 10 planted bugs caught |
 | 1 | CI's cocotb suites on the generated Verilog | all pass (the two above at 567bff6): `test` 30/30 at 3 cores and 30/30 at 2, `test_post_freeze` 16/16, `test_bench_fw` 5/5, `test_pps` 4/4, `test_pio` 2/2, `test_eth_service` 2/2, `test_spi_preloaded_host` 1/1, `test_usb_uart_rtl` 3/3, `test_spi_packed_host` 1/1, `test_uart_capture_host` 1/1, lockstep 7/7 at 3, 2 and 4 cores |
-| 2 | assembler, every firmware but `swd_probe`, and the v0.3 syntax | 70 files byte-identical, no disagreement in 6643 cases |
+| 2 | assembler, every firmware but `swd_probe`, and the v0.3 syntax | 70 files byte-identical, no disagreement in 8313 cases (rerun 2026-11-26) |
 | 3 | cycle model against `sim.py` and RTL | no difference in 113,825 + 238,671 cycles three-way at 3 cores, 113,551 at 2, nor in about 162 million cycles of the model suite and 8.1 million more at stride 1 on the chips its tests write into |
 | 4 | host tools | `host`, `profile`, `export`, `disasm`, `listing`, `modelhost` ported, parity holds, two v0.3 programs included |
 
@@ -282,6 +291,15 @@ The v0.3 syntax is ported as `asm.py` has it: `.data` (a word marked as a table 
 location), `cmpw rN, imm16` and `cmp rN, imm` above 8191 as CMPW, `jmp/call !t`,
 `flag tog k`, and `ticks` as a source; `isa.disasm` prints the v0.3 forms.
 
+Three things `asm.py` defined on 2026-11-26 are ported with the same messages. A caller's
+define (`wl_asm -D NAME=value`) wins over a `.define` of that name in the file: the file's
+value is a default, and a later `.define` computed from it follows the caller's value.
+Operands after `nop`, `ret` or `halt` are an error (`nop takes no operands`). And
+`.side_set`, `.clkdiv`, `.out_pins`, `.set_pins`, `.side_pins` or `.in_pins` with too few
+arguments is an error that names the line (`line 3: .out_pins needs 2 argument(s):
+'.out_pins 8'`); `asm.py` used to end there in an `IndexError` it did not catch, and the
+port stood for that.
+
 `ocaml/test/asm_parity.py` compares every case byte for byte: a canonical dump (name,
 origin, wrap, side-set, config, labels, words, relocation and `.data` marks, source lines)
 and the relocated words as little-endian bytes at bases 0 and 256. Error messages compare
@@ -289,15 +307,23 @@ exactly, except the tail that Python's own parser writes after `bad expression '
 whose wording is not reproduced. An exception `asm.py` does not catch compares by type.
 `firmware/swd_probe.pasm` is filtered out by name before anything opens it.
 
-| case set | assembled, equal | error, equal | uncaught exception, equal | disagree |
+| case set (2026-11-26, at `1875885`) | assembled, equal | error, equal | uncaught exception, equal | disagree |
 |---|---|---|---|---|
-| firmware: 70 files, several define sets each | 365 | 408 | 0 | 0 |
-| directed error and edge cases | 179 | 148 | 8 | 0 |
-| fuzz: 5000 seeded edits of firmware | 997 | 3993 | 10 | 0 |
-| corpus: `assemble_all()` calls of the model suite, 535 distinct of 9709 | 498 | 37 | 0 | 0 |
+| firmware: 70 files, several define sets each | 361 | 412 | 0 | 0 |
+| directed error and edge cases | 232 | 237 | 3 | 0 |
+| fuzz: 5000 seeded edits of firmware | 974 | 4022 | 4 | 0 |
+| corpus: `assemble_all()` calls of the model suite, 2068 distinct of 12256 | 800 | 1268 | 0 | 0 |
 
-Every one of the 70 files assembled under at least one define set, and 409,700 relocated
-bytes were compared. The three files added since the v0.2 run are `eth10_rx_fcs`,
+Every one of the 70 files assembled under at least one define set, and 593,804 relocated
+bytes were compared. The directed set holds the three behaviours above case by case: the
+caller's define against the file's `.define` (the same source with no define, the same
+value, another value, a later `.define` computed from it, a `.define` the file itself
+redefines, two `.program` blocks, a label of that name, a file value that does not
+evaluate), operands after each of `nop`, `ret` and `halt` with and without side-set and
+delay, and each of the six directives with too few arguments, alone, behind a label and on
+line 3 of a program. The uncaught-exception column is smaller than in the 2026-11-11 run (8
+directed, 10 fuzz) because the short directives now have a message; the 3 directed cases
+left are `[3]`, `jmp , 1` and `.clkdiv inf`. The three files added since the v0.2 run are `eth10_rx_fcs`,
 `eth10_tx_fcs` and `usb_enum_ep1`; two of them use v0.3 syntax (`usb_enum_ep1`: `!t`, table
 reads, `flag tog`, `.data` descriptors; `eth10_rx_fcs`: CMPW), and the firmware rows include
 them. The directed set has 49 v0.3 cases more than at v0.2: table reads with delays and
@@ -313,7 +339,13 @@ defines.
 `ocaml/test/self_check.sh`, part of `evidence.sh`, plants bugs to show the check can fail: 7 in the
 assembler (a field shift, an error message, truncating division, a greedy quantifier made
 lazy, and in v0.3 syntax `!t` assembled as `t`, `.data` marks dropped, CMPW chosen from 8191),
-all caught.
+all caught. Since 2026-11-26 the script holds 8 more for the behaviours ported that day: 4
+in the assembler (the caller's define not winning, operands after a bare mnemonic accepted,
+`.out_pins` asking for one argument, `.in_pins` for none) and 4 in the host tools, which go
+to `host_parity.py` (an OUT or SET count up to 63 accepted, `in_pins` unchecked, a CLKDIV
+below `0x100` accepted, `wl_export` back on the 2-core default). Each was planted, rebuilt
+and checked alone on runner1 at `cb1e1cd` with the script's own steps, and each was caught;
+the whole script has not been rerun with them.
 
 ## Stage 3: cycle model
 
@@ -458,14 +490,40 @@ Done, in value order: `host.py` and `profile.py` (`ocaml/asm/host.ml`, with the 
 now with the core and bank counts as options), and `wl_run`, which goes from source to pin
 changes with no Python.
 
-| check | compared | disagree |
+Two changes of 2026-11-26 are ported. `host.core_config` refuses a keyword override outside
+its register field (a pin base above 31, an OUT count above 32, a SET count above 5, a
+shift threshold outside 1..32, a CLKDIV value outside `0x100..0xFFFFFF`) where it used to
+mask it into another pin or count; `Host.core_config` makes the same checks in the same
+order with the same messages, and takes the `shift_out` and `shift_in` overrides it lacked.
+`python -m pe.export` defaults to the release chip's profile, `pkg3` (3 cores, so `--core 2`
+loads), and ends a source, option or geometry error in one line and exit status 2;
+`wl_export` has the same default, `--profile pkg3`, `-D`, and the same line after its own
+name.
+
+| check (2026-11-26, at `1875885`) | compared | disagree |
 |---|---|---|
-| `wl_export` against `python -m pe.export`, success | 828 runs | 0 |
-| the same, both fail with the same message | 404 runs | 0 |
+| `wl_export` against `python -m pe.export`, success | 985 runs | 0 |
+| the same, both fail with the same message and exit status 2 | 423 runs | 0 |
+| directed command lines: equal output | 17 | 0 |
+| the same, both fail with the same message and exit status 2 | 55 | 0 |
+| `load_program` keyword overrides in range: equal writes | 34 | 0 |
+| the same out of range: the same message | 72 | 0 |
 | `load_program` writes | 175 programs (the `.word` program is refused, as by `host.py`) | 0 |
 | `Program.listing` | 176 programs | 0 |
 | `isa.disasm` | 200,000 words | 0 |
 | `wl_run` against the same run through `pe.modelhost` | 8 firmware, 3714 lines of pin changes | 0 |
+
+The first two rows run every program under eight sets of options: the release chip's three
+cores, a core the 2-core profile lacks (the bank error, with `export.py`'s hint about
+`--core` and `--profile`), the 4-core profile, and pin, clock and base options. The directed
+command lines are `eth10_match`, whose `.define HIT 8` a `--define HIT=9` must override,
+and `uart_tx` with each pin and clock option at and beyond its field, malformed pairs and
+defines, and pairs of mistakes, where both tools must report the same one. The override
+rows give 53 keyword sets to `host.load_program` and to `wl_export --writes` for two
+programs, one bare and one with every directive. What `host.py` refuses by type (a bool or
+a float for a number, a tuple that is not a pair) has no value in `Host.overrides`, whose
+fields are typed, and is not in that set; a pair that is not one can still be typed on the
+command line (`--out-pins 8`), and is among the command lines.
 
 `host_parity.py` covers all 70 firmware files, among them the two that use v0.3 syntax
 (`usb_enum_ep1`: `!t`, table reads, `flag tog`, `.data` descriptors; `eth10_rx_fcs`: CMPW),
@@ -494,7 +552,8 @@ assembler parity and `self_check.sh` 1101 s. Another job's harden ran beside it 
 (load about 8 to 16). The v0.2 run, everything at once, took 32 minutes. One gate at a time:
 `formal/equiv_port.sh -j 4 --mutants [--build fallback] OUT`,
 `scripts/run_cocotb.sh WORK test test2 test_post_freeze test_bench_fw test_pps lockstep lockstep2`,
-`scripts/stage3_model_suite.sh OUT`, `python3 test/asm_parity.py --fuzz 5000`.
+`scripts/stage3_model_suite.sh OUT`, `python3 test/asm_parity.py --fuzz 5000`,
+`python3 test/host_parity.py`, `python3 test/run_parity.py`.
 
 Toolchain: OCaml 5.3.0, dune 3.24.2, hardcaml and hardcaml_waveterm v0.17 from opam, Yosys
 0.69+158, Icarus and cocotb from OSS CAD Suite. No sudo: runner1 lacks libgmp-dev, which zarith needs, so
@@ -514,8 +573,19 @@ Toolchain: OCaml 5.3.0, dune 3.24.2, hardcaml and hardcaml_waveterm v0.17 from o
   `line`-level host models). `isa.py`'s `with_imm16`, `v03_feature` and `crcctrl` and
   `sim.py`'s `known_id` are not ported. SWD tools are excluded by rule.
 * `spi_frame`, `coalesce`, `start_writes` and `pin_owner_writes` in `host.ml` have no parity
-  test of their own; nor has `pkg3`, which `wl_export` does not offer (`export.py` has no
-  such option either).
+  test of their own.
+* `wl_export` words a missing file or a malformed command line itself (one line, exit
+  status 2), not as argparse does, and takes `--option value`, not `--option=value`. An
+  infinite clock divider (`--clkdiv inf`, `.clkdiv inf`) is an exception neither Python tool
+  catches; the port mirrors it as such.
+* `wl_run` does not report errors in one line, and is not compared with `python -m pe.run`,
+  only with the same run through `pe.modelhost`.
+* The model gate's pytest runs with `ocaml/test` on `PYTHONPATH`, for the plugin. On
+  2026-11-26, in the run that recorded the corpus, 59 tests of the release flow's tools
+  failed under it: they refuse a `PYTHONPATH` that is not the flow's own. None of them calls
+  the assembler or builds a chip model, so the corpus and the lockstep comparison do not
+  depend on them, but `stage3_model_suite.sh` will print those failures until the plugin is
+  loaded another way.
 * Model suite tests that deep-copy a chip are compared up to the copy, not on the copy. Tests
   that write into a chip are compared on from the written state, at stride 1 only; the
   written values are the test's own and are not checked. See the counts above.
