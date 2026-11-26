@@ -501,6 +501,25 @@ def test_off_really_writes_both_pmod_registers_zero(monkeypatch, capsys):
     assert "every PMOD pin is off" in capsys.readouterr().out
 
 
+def test_the_board_rig_turns_every_pin_off_before_it_builds_anything(monkeypatch):
+    """A run killed with SIGKILL leaves its mapping enabled. The next run's rig writes
+    PMOD0 and PMOD1 zero first, before the chip's reset and the 2 s clock measurement
+    of postfreeze_demo.HwRig."""
+    import pe_spim
+    import postfreeze_demo
+    RecordingMem.writes = []
+    monkeypatch.setattr(pe_spim, "SpimMem", RecordingMem)
+    seen = []
+
+    class FakeHw:
+        def __init__(self):
+            seen.append(list(RecordingMem.writes))
+            self.spim, self.ident, self.f_clk, self.f_meas = "spim", {"clk_div": 24}, 50e6, 50e6
+    monkeypatch.setattr(postfreeze_demo, "HwRig", FakeHw)
+    rig = br.BoardRig()
+    assert seen == [[(pe_spim.PMOD0, 0), (pe_spim.PMOD1, 0)]] and rig.spim == "spim" and not rig.model
+
+
 def test_off_with_no_app_writes_nothing_and_says_so(monkeypatch):
     import pe_spim
     RecordingMem.writes = []

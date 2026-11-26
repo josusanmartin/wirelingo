@@ -163,13 +163,18 @@ def other_board_scripts(proc="/proc", mine=None):
 class BoardRig:
     """The board, after fabric_guard: postfreeze_demo.HwRig (v2_demo.Hw: GPIO path for
     the reset, pe_spim at SCK = clk for the host port, pe_lab in GPIO mode), plus the
-    clock helpers the steps use. close(): cores stopped, pins released, every PMOD pin
-    disabled, host port back on the GPIO path."""
+    clock helpers the steps use. Building it turns every PMOD pin off before anything
+    else. close(): cores stopped, pins released, every PMOD pin disabled, host port
+    back on the GPIO path."""
 
     model = False
 
     def __init__(self):
         import postfreeze_demo as pfd
+        from pe_spim import Spim
+        # First, before the chip's reset and the 2 s clock measurement: a mapping a
+        # killed earlier run (SIGKILL can't be caught) left enabled goes off now.
+        Spim().pmod({})
         self.rig = pfd.HwRig()
         self.spim, self.ident, self.f_clk, self.f_meas = self.rig.spim, self.rig.ident, self.rig.f_clk, self.rig.f_meas
 
