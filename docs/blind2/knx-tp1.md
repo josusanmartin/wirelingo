@@ -75,7 +75,7 @@ clocks, and the program counts ticks either way.
   device normally acknowledges the group addresses in its table; here the
   host must read the first two words and set a flag before the frame ends
   (`test_host_asks_for_an_acknowledge_of_a_group_frame`). Over SPI that
-  leaves about 4 ms on the shortest frame; it was not run against a real
+  leaves about 3 ms on the shortest frame; it was not run against a real
   host.
 * **BUSY** is never sent. **Repetition** after NAK, BUSY, no answer or lost
   arbitration is the host's: it is told and must push the frame again.

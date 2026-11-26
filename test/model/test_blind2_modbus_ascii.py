@@ -15,10 +15,9 @@ from pe.modelhost import ModelHost
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import modbus_ascii_device as mb
+from blind2_rig import CLK_NS, F_CLK, couple
 
 FW = pathlib.Path(__file__).resolve().parents[2] / "firmware"
-F_CLK = 48e6
-CLK_NS = 1e9 / F_CLK
 TX, DE, RX = 8, 9, 16                 # uo0, uo1, ui0
 TB = 192
 SHORT = {"RT_N": 4, "ICT_N": 4, "TO_T": 1000}        # 4 * 1004 ticks = 20.9 bit times
@@ -39,6 +38,7 @@ class Rig:
         self.div = host.clkdiv_for(F_CLK, TB * baud)
         self.mh.apply(host.load_program(0, program(**over), clkdiv=self.div))
         self.mh.ui = 1
+        couple(self.mh, self.before)
         self.mh.start(1)
         self.drain = drain
         self.words = []
@@ -47,12 +47,15 @@ class Rig:
     def now(self):
         return self.mh.chip.cycle * CLK_NS
 
+    def before(self):
+        """Ahead of every clock: the pins since the last edge, and RX at this one."""
+        t = self.now()
+        uo = self.mh.chip.outputs()[0]
+        self.dev.feed(t - CLK_NS, uo & 1, (uo >> 1) & 1)
+        self.mh.ui = self.dev.rx(t)
+
     def step(self):
         m = self.mh
-        t = self.now()
-        uo = m.chip.outputs()[0]
-        self.dev.feed(t, uo & 1, (uo >> 1) & 1)
-        m.ui = self.dev.rx(t)
         m.step()
         if self.drain and m.chip.cores[0].rxf:
             self.words += m.pop_all(0)
@@ -104,7 +107,7 @@ def test_read_at_19200_and_the_bit_time():
     # the driver: on before the first start bit, off at the end of the last stop bit
     on, off = d.de_edges[0][0], d.de_edges[1][0]
     tick = (13 + 5 / 256) * CLK_NS
-    assert 0 < e[0][0] - on <= 4 * tick
+    assert abs((e[0][0] - on) / tick - 3) < 0.5              # on 3 ticks before the start bit
     last_stop_end = d.rx_uart.ends[-1]
     assert -CLK_NS <= off - last_stop_end <= 2 * tick, (off - last_stop_end) / tick
     assert len(d.rx_uart.chars) == 1 + 2 * 7 + 2
