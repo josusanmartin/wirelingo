@@ -434,8 +434,8 @@ summarized in
 `test/model/test_release_expected.py`. `README.md` is documentation,
 not a build input, and the author allowed it on 2026-11-16 so that its
 status lines could give the released state. `gds.yaml` is not a build input
-either: it says how GitHub runs the build, not what is built, and its last
-step compares GitHub's build with the expected identity below, so a green
+either: it says how GitHub runs the build, not what is built, and a step
+of its `gds` job compares GitHub's build with the expected identity below, so a green
 `gds` job shows that the shipped GDS is the receipted build whatever the
 workflow looks like. The author allowed it on 2026-11-16 to split the GitHub
 build into three jobs (**Why GitHub builds in three jobs**, below); the test
@@ -451,14 +451,16 @@ must print nothing, since GitHub's build of `T` is compared with it.
 **What GitHub builds.** The repository's GDS workflow builds from the pushed
 commit, not from the release run. The workflows pin
 `TinyTapeout/tt-gds-action` to commit `3412659` (the head of its
-`ihp-cmos5l` branch on 2026-11-15) at every use: in
-`.github/workflows/gds.yaml` the three actions `precheck`, `gl_test` and
+`ihp-cmos5l` branch on 2026-11-15) at every use but one: in
+`.github/workflows/gds.yaml` the two actions `gl_test` and
 `viewer` use, and the three checkouts of the action's repository in the build
 jobs, which run its `install_sg13cmos5l.sh`; and the one each in `docs.yaml`
 and `fpga.yaml`. tt-support-tools is pinned to `d66cf17` (`tools-ref`, or
 `ref` in the build jobs' checkout) for the
-build, the precheck and the docs job. `gl_test` and the viewer check out no
-tt-support-tools. The FPGA workflow (started by hand; its push trigger is
+build and the docs job. `gl_test` and the viewer check out no
+tt-support-tools. The exception is the `precheck` job, which since 2026-11-26
+runs the precheck of the shuttle's own flow, also by commit
+(**The precheck job now runs the shuttle's precheck**, below). The FPGA workflow (started by hand; its push trigger is
 disabled) passes no `tools-ref`, so it takes its action's default, the
 tools' `main` branch. At that commit the
 action's script installs IHP-Open-PDK `2bbec755`, and the build jobs install
@@ -466,7 +468,8 @@ LibreLane 3.1.0.dev3 with pip as the action does, the versions
 `flow/release_pins.json` pins.
 LibreLane then runs in its docker image by the version tag; neither the action
 nor the workflow pins the image digest (`sha256:d109140b…` in the release
-runs). The last step of the `gds` job runs
+runs). Before it publishes the `tt_submission` artifact (until 2026-11-26:
+as its last step), the `gds` job runs
 `flow/release_expected.py . evidence/8x4-release-expected.json`:
 it prints the expected and the actual netlist sha256 and dates-zeroed GDS
 digest and fails the job on a difference, so a GitHub build of another
@@ -517,7 +520,27 @@ that DRC run, from "Starting IHP-SG13CMOS5L DRC connectivity setup" to
 "Starting IHP-SG13CMOS5L DRC rules.": 01:22:44 to 06:30:25 UTC (5 h 08 min)
 in the split run's precheck job 133743926009. None timed out, but the
 slowest ended about 30 min before the limit. If one timed out, the plan is to
-re-run the failed job on the same GDS. That has not been exercised. The basis
+re-run the failed job on the same GDS. That has not been exercised.
+
+**The precheck job now runs the shuttle's precheck (2026-11-26).** The
+`precheck` job of `gds.yaml` no longer uses the pinned build's tools. It uses
+`TinyTapeout/tt-gds-action/precheck` at `df73a1e` (what the shuttle's tag
+`ttihp27a` named on 2026-11-24) with tt-support-tools `21568ef` (its `main`
+on 2026-11-25), each by commit, so it cannot move under a push. Two reasons.
+It is the check the shuttle itself applies, and it is stricter than the
+pinned one in four places (read from both versions of the tools): cell names
+may use only letters, digits, `_`, `$` and `-`; the boundary check was
+rewritten; one layer is no longer accepted; and yosys must read the netlist. And the pinned
+tools build KLayout 0.30.4 for the precheck, the newer ones 0.30.8 (read from
+the nixpkgs commit each `precheck/default.nix` names); KLayout's changelog
+lists a fix for "Poor netlister performance in some cases" in 0.30.7, and the
+phase that took the hours above is the deck's connectivity setup. Run by hand
+on runner1 with those tools and that PDK, on the release artifact, all ten
+checks pass on the `.gds` and on the `.oas`, in 897 s and 837 s
+([records](../evidence/8x4-release-20261116/official-precheck-20261126/README.md)).
+That run used KLayout 0.30.12, not 0.30.8, and runner1 is not a GitHub
+runner: what the job takes on GitHub is not measured until a push runs it.
+The build jobs, `gl_test` and the viewer stay on the pinned versions. The basis
 is how run 43811275309 kept its artifacts: after its third attempt, the
 `tt_submission` artifact of the cancelled second attempt is still listed in
 the run (`gh api repos/josusanmartin/wirelingo/actions/runs/43811275309/artifacts`),
@@ -620,9 +643,13 @@ is at `d66cf17`) and `python --version` in runner1's flow venv.
   - apt packages, at whatever version the runner has.
 
 **What the hash step covers.** It is the backstop for the build only: it does
-not cover the tools of the precheck or of `gl_test`. It runs after the `gds`
-job has uploaded the `tt_submission` artifact, so on a mismatch the job is red but
-the artifact exists. tt-support-tools' `create_tt_submission` copies the
+not cover the tools of the precheck or of `gl_test`. In the runs recorded
+here it ran after the `gds` job had uploaded the `tt_submission` artifact, so
+on a mismatch the job would have been red with the artifact published. Since
+2026-11-26 it runs before the upload, followed by a second step,
+`sha256sum -c evidence/8x4-release-20261116/github/tt-submission.sha256`,
+which checks the artifact's `.oas` and `.lef` against the two digests recorded
+below; no GitHub run has exercised the new order yet. tt-support-tools' `create_tt_submission` copies the
 hashed GDS into `tt_submission/` with `shutil.copyfile`, so the artifact's
 `.gds` is a byte copy of the hashed file. Next to it the same function writes
 an `.oas` conversion (KLayout), which no workflow step hashes. This too is read
@@ -632,9 +659,11 @@ test branch and on `main`) were downloaded and hashed on 2026-11-17: each is
 the same file in all six (`.oas` `b990a29e…`, `.lef` `498cd3ef…`), and each
 artifact's netlist and dates-zeroed GDS equal the expected identity
 ([evidence/8x4-release-20261116/github/tt-submission-hashes.txt](../evidence/8x4-release-20261116/github/tt-submission-hashes.txt)).
-That is a record, not a check: the hash step still covers neither file, and
-which file a Tiny Tapeout shuttle takes from the artifact is not recorded
-here.
+Until 2026-11-26 that was a record, not a check; the new step above makes it
+one. Which files a shuttle takes: Tiny Tapeout's public staging repository
+for this shuttle stores, for each project, its `.oas`, `.lef` and netlist,
+and no `.gds` (read on 2026-11-25), which is why those two files are the ones
+checked.
 
 ### The fallback route: a local harden and Tiny Tapeout's custom GDS action
 
@@ -673,15 +702,18 @@ follow it
   harden (such as the release run's) would be committed and handed to the
   action. The hash step could still compare the committed netlist and GDS with
   [8x4-release-expected.json](../evidence/8x4-release-expected.json).
-* It would not shorten the precheck. The precheck stays a separate job running
-  Tiny Tapeout's own precheck action on GitHub, and that is the job nearest the
-  limit here (251 to 330 min of 360, above).
+* It would not change the precheck. The precheck stays a separate job running
+  Tiny Tapeout's own precheck action on GitHub. With the pinned tools that was
+  the job nearest the limit (251 to 330 min of 360, above); the job now runs
+  the shuttle's precheck, timed on runner1 only (above).
 * At `3412659` the action's `pdk` input lists `sky130A`, `ihp-sg13g2` and
   `gf180mcuD` as options; `ihp-sg13cmos5l`, this design's PDK, is not among
-  them. GitHub's metadata syntax for an action's inputs has no options list, so
-  GitHub would not refuse another value, and the action writes the value to
-  `pdk.json` as given; whether Tiny Tapeout's precheck and app accept a
-  custom-GDS submission for this PDK is not known here.
+  them. The version the shuttle's tag `ttihp27a` names (`df73a1e`, read on
+  2026-11-25) has it and passes the PDK on to the tools, and Tiny Tapeout's
+  analog template for this shuttle calls the action that way. A switch to this
+  route would therefore use that version of the one action. Whether Tiny
+  Tapeout's app accepts a custom-GDS submission of this design has not been
+  tried.
 * The `tt_submission` artifact would be marked as coming from the custom GDS
   action rather than from a GitHub harden.
 

@@ -76,14 +76,19 @@ records: [docs/physical.md](physical.md#the-3-core-release-candidate-2026-11-15)
 
 The repository's GDS workflow (`.github/workflows/gds.yaml`) builds the chip on
 GitHub's hosted runners, in three jobs to stay under GitHub's 6 h job limit,
-and its last step compares the build with the release identity
+and a step of its last job compares the build with the release identity
 ([evidence/8x4-release-expected.json](../evidence/8x4-release-expected.json)):
 the final netlist's sha256 and the GDS's sha256 with its dates zeroed. Every
 green build so far printed both as matching, netlist `453d0af7…` and GDS
 `357ea15b…`: at `a84401f`, at the shipping commit `2c97c15`, at `bc8882b` and
 at `00cd1c6`, on a test branch and on `main`. Tiny Tapeout's precheck, a
 separate job, passed in each of those runs and took 251 to 330 min of the
-360 min limit. Details and times:
+360 min limit. Since 2026-11-26 that job runs the precheck of the shuttle's
+own flow instead, pinned by commit; run by hand on runner1 it passes all ten
+of its checks on the release layout in about 15 min, and no GitHub run of it
+exists yet
+([records](../evidence/8x4-release-20261116/official-precheck-20261126/README.md)).
+Details and times:
 [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate);
 the route if a job ever hits the limit, not tried here:
 [the custom GDS fallback](release-evidence.md#the-fallback-route-a-local-harden-and-tiny-tapeouts-custom-gds-action);

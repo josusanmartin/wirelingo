@@ -23,10 +23,17 @@ on:
 # directory goes from job to job as a tar artifact; GitHub's checkout path is
 # the same on every runner, so its absolute paths stay valid. A resumed part
 # starts from the state file of the step before it (--with-initial-state) and
-# numbers its steps on from there, as one LibreLane run would. The last step
-# of `gds` compares the final netlist's sha256 and the dates-zeroed GDS digest
-# with evidence/8x4-release-expected.json, so a green run proves the shipped
-# GDS is the receipted build (docs/release-evidence.md).
+# numbers its steps on from there, as one LibreLane run would. Before `gds`
+# publishes the tt_submission artifact it compares the final netlist's sha256
+# and the dates-zeroed GDS digest with evidence/8x4-release-expected.json, and
+# the artifact's .oas and .lef with the hashes recorded for the release, so a
+# green run proves the shipped layout is the receipted build
+# (docs/release-evidence.md).
+#
+# The build is pinned to the versions it was signed off with. The `precheck`
+# job is not: it runs the precheck of the shuttle's own flow (tt-gds-action
+# tag ttihp27a and tt-support-tools main, each by commit) on that build
+# (docs/release-evidence.md, "What differs from the template's workflow").
 #
 # The setup steps of the three jobs are identical, from "checkout repo" to
 # "Install LibreLane"; so is the step that runs LibreLane, apart from its env.
@@ -497,6 +504,19 @@ jobs:
       - name: Prepare tt_submission artifact
         run: ./tt/tt_tool.py --create-tt-submission $TT_ARGS
 
+      # The GDS that ships must be the receipted build: the final netlist's sha256
+      # and the GDS's sha256 with its dates zeroed must equal the expected pair
+      # (flow/release_expected.py; docs/release-evidence.md). Prints both pairs.
+      # It runs before the artifact is published, so a build that is not the
+      # release never becomes a tt_submission artifact.
+      - name: Compare the build with the release's expected hashes
+        run: python3 flow/release_expected.py . evidence/8x4-release-expected.json
+
+      # The shuttle stores the artifact's .oas and .lef (not the .gds): they
+      # must be the files recorded for the release's earlier GitHub builds.
+      - name: Check the layout files the shuttle stores
+        run: sha256sum -c evidence/8x4-release-20261116/github/tt-submission.sha256
+
       - name: Publish tt_submission artifact
         uses: actions/upload-artifact@v7
         with:
@@ -518,20 +538,14 @@ jobs:
           name: gds_render
           path: 'gds_render.png'
 
-      # The GDS that ships must be the receipted build: the final netlist's sha256
-      # and the GDS's sha256 with its dates zeroed must equal the expected pair
-      # (flow/release_expected.py; docs/release-evidence.md). Prints both pairs.
-      - name: Compare the build with the release's expected hashes
-        run: python3 flow/release_expected.py . evidence/8x4-release-expected.json
-
   precheck:
     needs: gds
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
+        uses: TinyTapeout/tt-gds-action/precheck@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a, 2026-11-24
         with:
-          tools-ref: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
+          tools-ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2 # tt-support-tools main, 2026-11-25
 
   gl_test:
     needs: gds
