@@ -43,6 +43,28 @@ rejects attempts to write data, and ignores other I2C target addresses.
 The [host-serviced replay](reverse-engineering.md) supports mutable state and
 serves each byte over SPI under clock stretching.
 
+**Known limit: a transfer abandoned inside a byte.** The target looks for
+START and STOP only on the first bit after a byte it acknowledged, which is
+where a repeated START or a STOP belongs in a well-formed transfer. While it
+receives the address byte, and the rest of the pointer byte, it only counts
+clock pulses. If a controller gives up there, with a STOP or with a repeated
+START, the target takes the first bits of the next transfer as the rest of
+the old byte. On the cycle model (three cores, the target at `0x52`, every
+prefix of 1 to 7 address bits): the next transfer to the right address was not
+acknowledged, after some STOP-ended prefixes the one after it was not either,
+and the third was always served correctly. One case is worse than a NACK:
+seven address bits and the restarted address's first bit can spell the
+target's read address, which it then acknowledges on the wrong clock, and
+that transfer returns no data. A controller that
+restarts interrupted transfers must therefore retry twice, and the I2C
+specification asks more of a target: bus logic resets on every START
+([UM10204](https://www.nxp.com/docs/en/user-guide/UM10204.pdf), section
+3.1.10). The cure is to watch SDA during every high phase; it is not in
+this program, whose gate-level records are of the image as it is.
+Evidence: cycle model only,
+the `test_known_limit_*` cases of `test/model/test_i2c_snapshot_image.py`;
+the replay below never abandons a transfer.
+
 ## What the replay checked
 
 The RTL simulation and both gate-level simulations of the packaged netlist,
