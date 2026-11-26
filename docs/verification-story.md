@@ -52,14 +52,14 @@ Each item was written or approved by an agent, then caught by something else.
 | A study's 71-clock host stall budget held for one host and phase only. The verdict's own host survives 59 | The same verifier | [Report 002](../evidence/verifier/002-rmii-study.report.md); branch `rmii-study` at `177af7b` |
 | A network stack's 16 us and 24 us software budgets were measured on 300-byte frames and do not hold on long ones | The same verifier | [Report 003](../evidence/verifier/003-eth-stack.report.md); commit `3303b45` |
 | A Hardcaml port's doc said all planted bugs were caught, while its `self_check.sh` exited 1. Its equality proof to `src/` held | The same verifier | [Report 006](../evidence/verifier/006-ocaml-port.report.md); commit `1815536` |
-| An agent described the FPGA as running "exactly" and "at full speed" before measuring | A second review; then measured | [methodology.md](methodology.md) line 110 |
-| Codex's signoff gate demanded timing Tiny Tapeout does not require, so no run could pass | Claude reviewing the review | [methodology.md](methodology.md) line 107 |
+| An agent described the FPGA as running "exactly" and "at full speed" before measuring | A second review; then measured | [methodology.md](methodology.md#what-this-caught) |
+| Codex's signoff gate demanded timing Tiny Tapeout does not require, so no run could pass | Claude reviewing the review | [methodology.md](methodology.md#what-this-caught) |
 | Codex's reset fix was correct but congested routing | About a dozen place-and-route runs | [review.md](review.md) R3 |
 | Signoff claims belonged to older RTL | Codex review; receipts now bind results to hashes | [review.md](review.md) R1 |
 | A failed mutation command could count as a kill | Codex review | [review.md](review.md) V4 |
 | 46 doc findings: 5 wrong, 6 overclaims, 21 stale, 12 unclear, 2 unsupported. "Two independent implementations" was one | Adversarial claims audit | [claims-audit.md](claims-audit.md), `5a33ae1` |
-| A USB test ran at +4.2 % bit rate, and our helpers scaled with it | sigrok rejected the bus | [verification.md](verification.md) line 275 |
-| A testbench race took a pad value a clock early under SDF | The negative check in `test_spi_master_fast` | [verification.md](verification.md) lines 354-357 |
+| A USB test ran at +4.2 % bit rate, and our helpers scaled with it | sigrok rejected the bus | [verification.md](verification.md#4-firmware-on-the-model-then-on-the-rtl) |
+| A testbench race took a pad value a clock early under SDF | The negative check in `test_spi_master_fast` | [verification.md](verification.md#5-gate-level) |
 
 ### Design, firmware and tools
 
@@ -74,8 +74,8 @@ Each item was written or approved by an agent, then caught by something else.
 | The timing constraints cut every SCK-to-clk path, so crossings were never timed | Codex review | [review.md](review.md) R2 |
 | USB firmware accepted a DATA packet with a corrupt PID | Codex review | [review.md](review.md) R4 |
 | A CTRL write put address decode ahead of every core: −7.6 ns at the slow corner | STA path review | `eb70fee` |
-| The model used a host write one clock early in FIFO join | Lockstep, on a random mid-run write | [verification.md](verification.md) line 392 |
-| Two more model bugs in the line unit | Lockstep, only in seed windows outside the regression's | `35a10e7`; [verification.md](verification.md) lines 398-399 |
+| The model used a host write one clock early in FIFO join | Lockstep, on a random mid-run write | [verification.md](verification.md#bugs-found-by-this-flow-selection) |
+| Two more model bugs in the line unit | Lockstep, only in seed windows outside the regression's | `35a10e7`; [verification.md](verification.md#bugs-found-by-this-flow-selection) |
 | A malformed ACK could advance a USB transfer | Later review | [review.md](review.md) follow-up |
 | Wire faults: `uart_rx` took a glitch for a start bit, `i2c_master` read a stuck SDA as ACK, `can_rx` sent an error flag for an idle glitch, `usb_enum` missed a bus reset starting in an EOP or a turnaround (then could not be enumerated) | Seeded fault sweep and directed cases; the verifier extended the USB one to 10 ms resets | [fault-testing.md](fault-testing.md); [report 014](../evidence/verifier/014-faults-pulse.report.md); fixed on `fault-fixes`, model and RTL only |
 

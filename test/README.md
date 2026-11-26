@@ -12,8 +12,9 @@
   `test.py::test_usb_fs_device`.
 
 ```sh
-make                                   # top-level tests (2 cores, 2 SRAM banks, 8-deep FIFOs)
-LOCKSTEP_SEEDS=200 make TB=chip PE_NCORES=2 PE_NBANKS=2 PE_FIFO_LOG2=3   # tapeout config
+make                                   # top-level tests (3 cores, 3 SRAM banks, 8-deep FIFOs)
+LOCKSTEP_SEEDS=200 make TB=chip PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3   # lockstep, the 8x4 release configuration
+LOCKSTEP_SEEDS=200 make TB=chip PE_NCORES=2 PE_NBANKS=2 PE_FIFO_LOG2=3 SIM_BUILD=sim_build/lockstep2   # the 2-core build
 make TB=chip IMEM=flop                 # 4-core flop build (faster)
 make GATES=yes                         # gate level: copy runs/wokwi/final/nl/*.nl.v to
                                        # gate_level_netlist.v first (flow/gl_test.sh does this)
