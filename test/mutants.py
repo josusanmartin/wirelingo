@@ -11,6 +11,7 @@ touched. Exit status 1 if any mutant survives.
     python3 test/mutants.py 'reply-*'                  # match, then answer (eth10_reply)
     python3 test/mutants.py 'flow-sta-*'               # the fresh-STA receipt (48 MHz release path)
     python3 test/mutants.py 'flow-gate-*' 'flow-checks-*' 'flow-ship-*'   # 092's release gates
+    python3 test/mutants.py 'rtl-line-*' 'rtl-hostport-*'   # the line unit and the host port, 3 cores
 """
 import fnmatch
 import os
@@ -29,9 +30,11 @@ LOCKSTEP = ("cd test && LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=2 PE_NB
             "python3 check_results.py m.xml $(grep -c '^@cocotb.test()' test_lockstep.py)")
 
 
-def lockstep3(test):
-    """One lockstep test on the 8x4 package's build (3 cores, 3 SRAM banks, 8-deep FIFOs)."""
-    return (f"cd test && PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 make TB=chip TESTCASE={test} "
+def lockstep3(test, module=None):
+    """One lockstep test on the 8x4 package's build (3 cores, 3 SRAM banks, 8-deep FIFOs);
+    `module`: a lockstep module other than test_lockstep."""
+    module = f" COCOTB_TEST_MODULES={module}" if module else ""
+    return (f"cd test && PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 make TB=chip TESTCASE={test}{module} "
             "COCOTB_RESULTS_FILE=m.xml > m.log 2>&1")
 
 
@@ -40,9 +43,28 @@ V03_MODEL = "test/model/test_v03_isa.py"
 CRC_RETIME = lockstep3("test_crc_retime")    # every corner of the retimed CRC step, 3 cores
 
 
-def top(test):
-    """Killed only if this test itself fails (TESTCASE reports the rest as skipped)."""
-    return f"cd test && make TESTCASE={test} COCOTB_RESULTS_FILE=m.xml > m.log 2>&1"
+def top(test, module=None):
+    """Killed only if this test itself fails (TESTCASE reports the rest as skipped).
+    `module`: a top-level module other than test.py; test/Makefile builds it at 3 cores too."""
+    module = f" COCOTB_TEST_MODULES={module}" if module else ""
+    return f"cd test && make TESTCASE={test}{module} COCOTB_RESULTS_FILE=m.xml > m.log 2>&1"
+
+
+# The line unit (src/pe_line.sv) on the 8x4 package's build: the random lockstep (40 seeds x
+# 1000 cycles, its line goals required), a jittered 10BASE-T frame in lockstep, the directed
+# lockstep tests of test_line_lockstep.py (transmit endings, a push as the queue empties,
+# IN LINE takes), and full-speed USB and 10BASE-T through the pins
+LINE_RANDOM = lockstep3("test_random_lockstep")
+LINE_JITTER = lockstep3("test_line_rx_jitter")
+LINE_ENDINGS = lockstep3("test_line_tx_endings", "test_line_lockstep")
+LINE_PUSH = lockstep3("test_line_tx_push_as_the_queue_empties", "test_line_lockstep")
+LINE_TAKES = lockstep3("test_line_rx_takes", "test_line_lockstep")
+USB_FS = top("test_usb_fs_device")
+ETH_RX = top("test_eth10_rx_jitter")
+# The host port (src/pe_hostport.sv) through the pins
+HOST_ID = top("test_id")
+HOST_FAST = top("test_host_port_fast")
+HOST_EDGES = "test_hostport_edges"
 
 
 def pytest(spec):
@@ -134,11 +156,11 @@ MUTANTS = {
     "model-line-fast-loop": ("tools/pe/line.py", "g = min(5, 1 + self.n // 6)", "g = 1",
                              pytest("test/model/test_eth10.py -k external")),
     "rtl-line-no-tx-stuff": ("src/pe_line.sv", "        if (k != 3'd0 && n_trun == k) begin                      // stuff bit",
-                             "        if (1'b0) begin                                          // stuff bit", LOCKSTEP),
+                             "        if (1'b0) begin                                          // stuff bit", LINE_ENDINGS),
     "model-line-manchester-window": ("tools/pe/line.py", "-(48 * p12 if wide else 32 * p12)",
                                      "-(48 * p12 if wide else 44 * p12)", pytest("test/model/test_eth10.py -k external")),
     "rtl-line-nrzi-full-count": ("src/pe_line.sv", "wire [15:0] r_load = {1'b0, p[15:1]} - (edge1 ? 16'd2 : 16'd1);",
-                                 "wire [15:0] r_load = {1'b0, p[15:1]} - 16'd1;", LOCKSTEP),
+                                 "wire [15:0] r_load = {1'b0, p[15:1]} - 16'd1;", USB_FS),
     "model-line-nrzi-full-count": ("tools/pe/line.py", "        return int(h != self.rprev)", "        return 0",
                                    pytest("test/model/test_usb_fs.py -k duty_cycle")),
     "rtl-wait-diff-not-sticky": ("src/pe_core.sv", "default: wbase = in_wait ? edge_done : wdiff;", "default: wbase = wdiff;",
@@ -940,6 +962,88 @@ MUTANTS = {
                           "            pass", GATES),
     "flow-ship-evidence-unbound": ("flow/release_evidence.py",
                                    '    cmd += ["--shipping-root", str(shipping or validation)]', "    pass", GATES),
+    # The line unit at 3 cores (docs/isa.md §4.7). Receive, Manchester: the locking window, the
+    # loop's gain, rounding and sign, the frame end, the edge's age, the first edge's phase
+    "rtl-line-manch-window-never-wide": ("src/pe_line.sv", "m_e >= -(mn < 6'd32 ? m_wide : m_win);", "m_e >= -m_win;",
+                                         LINE_RANDOM),
+    "rtl-line-manch-gain-never-finest": ("src/pe_line.sv", "mn < 6'd24 ? 3'd4 : 3'd5;", "3'd4;", LINE_JITTER),
+    "rtl-line-manch-loop-no-rounding": ("src/pe_line.sv",
+                                        "wire signed [20:0] m_r = (m_e + (21'sd1 <<< (m_g - 3'd1))) >>> m_g;",
+                                        "wire signed [20:0] m_r = m_e >>> m_g;", LINE_JITTER),
+    "rtl-line-manch-loop-sign": ("src/pe_line.sv", "n_q = m_q - m_bit - m_r;", "n_q = m_q - m_bit + m_r;", ETH_RX),
+    "rtl-line-manch-end-a-full-bit": ("src/pe_line.sv", "wire signed [20:0] m_end  = {3'd0, p12, 6'd0};",
+                                      "wire signed [20:0] m_end  = {2'd0, p12, 7'd0};", LINE_JITTER),
+    "rtl-line-manch-edge-age": ("src/pe_line.sv", "wire signed [20:0] m_age = edge1 ? 21'sd96 : 21'sd32;",
+                                "wire signed [20:0] m_age = 21'sd32;", ETH_RX),
+    "rtl-line-manch-start-phase": ("src/pe_line.sv", "n_q = m_age - m_bit; ", "n_q = m_age - m_end; ", ETH_RX),
+    # receive, NRZ/NRZI: the decoding, SE0, the quiet limit, a stuff error, the run at a frame's start
+    "rtl-line-nrzi-rx-inverted": ("src/pe_line.sv", "deliver(nrzi ? (rx == rlast) : rx);",
+                                  "deliver(nrzi ? (rx != rlast) : rx);", USB_FS),
+    "rtl-line-se0-ignores-rxn": ("src/pe_line.sv", "if (diff && !rx && !rxn) begin", "if (diff && !rx) begin", USB_FS),
+    "rtl-line-quiet-limit-short": ("src/pe_line.sv", "{1'b0, k} + 4'd2 : 4'd8", "{1'b0, k} + 4'd1 : 4'd8", USB_FS),
+    "rtl-line-rx-stuff-error-ignored": ("src/pe_line.sv", "if (bit_in != (ones ? 1'b0 : !n_rrunbit)) begin",
+                                        "if (1'b0) begin", LINE_RANDOM),
+    "rtl-line-rx-run-kept": ("src/pe_line.sv", "          n_rrun = 3'd0;\n          n_rrunv = 1'b0;\n", "", LINE_RANDOM),
+    # the receive queue and IN LINE: overflow, the pending end and what clears it
+    "rtl-line-no-overflow-flag": ("src/pe_line.sv", "if (new_v && rcount >= 6'd32) ovf <= 1'b1;",
+                                  "if (1'b0) ovf <= 1'b1;", LINE_RANDOM),
+    "rtl-line-end-cleared-by-any-take": ("src/pe_line.sv", "else if (take && in_ok && in_t) end_pend <= 1'b0;",
+                                         "else if (take && in_ok) end_pend <= 1'b0;", LINE_TAKES),
+    "rtl-line-end-without-t": ("src/pe_line.sv", "in_k = rcount;\n        in_t = 1'b1;",
+                               "in_k = rcount;\n        in_t = 1'b0;", LINE_TAKES),
+    # transmit: the codes, the symbol time's fraction, the send order, END 1's idle bit and END 2's
+    # levels (the random lockstep's 40 seeds end no frame with END 2, and never make the push below)
+    "rtl-line-nrzi-tx-inverted": ("src/pe_line.sv", "if (!b) n_level = !n_level;", "if (b) n_level = !n_level;", USB_FS),
+    "rtl-line-manch-tx-inverted": ("src/pe_line.sv", "            n_half = 1'b0;\n            n_level = !b;",
+                                   "            n_half = 1'b0;\n            n_level = b;", LINE_ENDINGS),
+    "rtl-line-tx-fraction-ignored": ("src/pe_line.sv",
+                                     "n_tcnt = {8'd0, div[15:8]} - 16'd1 + {15'd0, fs[8]};\n        if (ending",
+                                     "n_tcnt = {8'd0, div[15:8]} - 16'd1;\n        if (ending", LINE_ENDINGS),
+    "rtl-line-tx-msb-first-ignored": ("src/pe_line.sv", "wire [5:0] head_idx = e_msb0 ? e_n0 - 6'd1 - e_pos : e_pos;",
+                                      "wire [5:0] head_idx = e_pos;", LINE_ENDINGS),
+    "rtl-line-no-eop-idle-bit": ("src/pe_line.sv", "if (endm == 2'd1 && !eop_idle) begin", "if (1'b0) begin", LINE_ENDINGS),
+    "rtl-line-end2-levels": ("src/pe_line.sv", "end else if (endm == 2'd2) begin\n            n_level = 1'b1;",
+                             "end else if (endm == 2'd2) begin\n            n_level = 1'b0;", LINE_ENDINGS),
+    # an entry queued in the clock the queue's last entry ends: it is the head
+    "rtl-line-push-slot": ("src/pe_line.sv", "if (e_cnt1 == 2'd0) begin", "if (e_cnt == 2'd0) begin", LINE_PUSH),
+    # The host port at 3 cores, through the pins (docs/isa.md §6.1): the address increment of
+    # writes, snapshots and commits, quad mode, the two words fetched ahead, a word committed
+    # at its last bit, a transaction selected across reset. test.py's five host-port tests let
+    # the three judged by test_hostport_edges.py through.
+    # (CS_n rising without its cancel has no mutant here: the next transaction's address
+    # cancels instead, one clk later and inside the timing contract, so the pins show nothing;
+    # formal/hostport_mutants.py's cs-rise-no-cancel is killed by the proof.)
+    "rtl-hostport-write-fixed-increments": ("src/pe_hostport.sv",
+                                            "bus_wdata <= w_hold;\n        bus_addr <= snap_addr;\n"
+                                            "        snap_addr <= snap_addr + {15'd0, c_inc};",
+                                            "bus_wdata <= w_hold;\n        bus_addr <= snap_addr;\n"
+                                            "        snap_addr <= snap_addr + 16'd1;", HOST_ID),
+    "rtl-hostport-read-fixed-increments": ("src/pe_hostport.sv",
+                                           "snap_addr <= snap_addr + {15'd0, c_inc};\n"
+                                           "        outstanding <= outstanding + 2'd1;",
+                                           "snap_addr <= snap_addr + 16'd1;\n"
+                                           "        outstanding <= outstanding + 2'd1;", HOST_FAST),
+    "rtl-hostport-commit-never-increments": ("src/pe_hostport.sv", "        com_addr <= com_addr + {15'd0, c_inc};\n", "",
+                                             top("test_read_across_a_fifo_address", HOST_EDGES)),
+    "rtl-hostport-stale-commit-address": ("src/pe_hostport.sv", "        snap_addr <= a_hold;\n        com_addr <= a_hold;",
+                                          "        snap_addr <= a_hold;", HOST_FAST),
+    "rtl-hostport-one-word-ahead": ("src/pe_hostport.sv",
+                                    "need_snap <= outstanding == 2'd0;      // after the first, fetch the second",
+                                    "need_snap <= 1'b0;", HOST_ID),
+    "rtl-hostport-read-commit-early": ("src/pe_hostport.sv",
+                                       "if (phase == PH_DATA && cnt == word_len) begin\n        if (rd) r_tog <= !r_tog;",
+                                       "if (phase == PH_DATA && cnt == word_len - {5'd0, rd}) begin\n"
+                                       "        if (rd) r_tog <= !r_tog;",
+                                       top("test_read_cut_before_the_last_bit", HOST_EDGES)),
+    "rtl-hostport-quad-nibble-reversed": ("src/pe_hostport.sv", "wire [31:0] sh_n4 = {sh[27:0], io_in};",
+                                          "wire [31:0] sh_n4 = {sh[27:0], io_in[0], io_in[1], io_in[2], io_in[3]};",
+                                          HOST_FAST),
+    "rtl-hostport-quad-without-enable": ("src/pe_hostport.sv", "(cmd_n[7:4] == 4'h4 && quad_en)", "(cmd_n[7:4] == 4'h4)",
+                                         HOST_FAST),
+    "rtl-hostport-quad-pins-in-1bit-read": ("src/pe_hostport.sv", "phase == PH_DATA && rd && quad;",
+                                            "phase == PH_DATA && rd;", top("test_uo_pins_in_each_read_phase", HOST_EDGES)),
+    "rtl-hostport-reset-skips-rearm": ("src/pe_hostport.sv", "else if (&cs_s) host_ready <= 1'b1;",
+                                       "else host_ready <= 1'b1;", top("test_host_reset_aborts_selected_transaction")),
 }
 
 
