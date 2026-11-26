@@ -98,8 +98,10 @@ the route if a job ever hits the limit, not tried here:
 
 Firmware is loaded over SPI, so changing it changes no part of the chip. The
 build inputs (`src/`, `flow/`, `info.yaml`) are those of `2c97c15`, and
-`flow/build_manifest.py compare` reports the same build. Two programs that
-shipped with the release have changed since:
+`flow/build_manifest.py compare` reports the same build. Five programs that
+shipped with the release have changed since (`git diff --stat 2c97c15 HEAD --
+firmware/` also lists six `uart_rx_*` and `usb_uart_*` sources whose comment
+lines alone were reworded, and the programs added since):
 
 * **`i2c_master`: the release's 100 kHz image was short of Standard-mode.**
   On the cycle model at CLKDIV 60 and 48 MHz, the `I2C_MASTER` image of
@@ -120,6 +122,16 @@ shipped with the release have changed since:
   ([usb-enumeration.md](usb-enumeration.md#interrupt-in-retry-behavior)).
   Evidence: model and RTL simulation. The release run's gate-level suite
   ran the earlier version.
+* **`uart_rx_packed`, `uart_rx_capture` and `uart_rx_capture_peer` now read
+  the start bit again at mid-bit** (2026-11-26), as `uart_rx` does. The
+  release's versions took a low pulse of one tick on an idle line for a
+  frame of `0xFF`, with no flag
+  ([uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
+  Evidence: model and RTL simulation. These three were not in the release
+  run's gate-level suite; the KV260 runs of 2026-10-14, the supplementary
+  gate-level run of `test_uart_capture_host` on fo6 and the Lean UART-IN1
+  comparison ([lean-verification.md](lean-verification.md#uart-in1-and-partial-push))
+  are all of the earlier images.
 
 ## Historical physical status (6x4 run fo6)
 
