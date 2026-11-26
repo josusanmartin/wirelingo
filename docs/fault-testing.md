@@ -174,8 +174,18 @@ WAIT's `[10]` became `[3]`, the check and `[6]`, so the data samples
 (D+12+8k), the STOP check (D+76) and the return to the WAIT (D+77) are where
 they were, and `test_uart.py`'s ±3 % timing windows and
 `test_pio_comparison.py`'s back-to-back tolerance pass unchanged. RTL:
-`test_uart_rx_glitch`. Not changed: `uart_rx_packed`, `uart_rx_capture` and
-the USB-UART pairs' receivers have no such check.
+`test_uart_rx_glitch`. `uart_rx_packed`, `uart_rx_capture` and
+`uart_rx_capture_peer` had the same failure (a one-tick pulse before a byte
+gave `0xFF` in the word, no flag, and a declared capture counted it as a
+byte) and now have the same check, at no cost in words: their bit loop's
+`sub` and `jmp` became one `jmp r0--`, so they are still 13, 19 and 19 words
+with the same sample times
+([uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
+Model: `test/model/test_uart_false_start.py`, which also takes the check out
+again and requires the old result. RTL: `test_uart_capture_false_starts` in
+`test/test_uart_capture_host.py`. Those three are not among the 25 mutants
+counted above. Not changed: the USB-UART pairs' receivers and
+`uart_rx_mailbox` have no such check.
 
 **2. `i2c_master` reported an ACK from a stuck SDA. Fixed.** Sweep: `stuck`
 seeds 0, 4 and `flip` seeds 8, 12 were `false-good`. Then SDA held low with no

@@ -13,6 +13,14 @@ execution ticks per bit, with a sticky F0 for a bad STOP:
 * `firmware/uart_rx_capture.pasm`: a declared length of 1 to 32 bytes, then
   HALT; 19 words.
 
+All three read the start bit again at `D+4`, its middle, and go back to
+waiting if the line is high: a low pulse of up to four ticks on the idle line
+is no frame. `uart_rx` has done so since `fault-fixes`; the packed and
+declared-length receivers (and `uart_rx_capture_peer`, the declared-length
+receiver on core 1) since the change described
+[below](#start-bit-check-in-the-packed-and-declared-length-receivers), which
+cost them no word and moved no sample.
+
 This page is the timing and recovery record of all three on the cycle model.
 
 **How to use them.** Define RX (pin 16, `ui[0]`, in the tests) and set the
@@ -35,7 +43,9 @@ and sets F0.
 **Evidence.**
 
 * Cycle model: `test/model/test_uart.py` (23 tests), `test_uart_packed.py`
-  (10) and `test_uart_capture.py` (208), all in the model suite.
+  (10), `test_uart_capture.py` (208) and `test_uart_false_start.py` (the
+  start-bit check of the packed and declared-length receivers), all in the
+  model suite.
 * `uart_rx` is also in the top-level RTL suite (`test_uart_rx` in
   `test/test.py`, nominal timing at 24 clocks per bit), which also runs on
   the gate-level netlist. fo6's gate-level receipts used the 13-word firmware;
@@ -47,7 +57,13 @@ and sets F0.
   model's ±3 % corners (fpga/kv260/README.md, "SPI and UART firmware on
   hardware"). Those runs used the 13-word `uart_rx` from before
   `fault-fixes`. The 14-word one has not run on the FPGA: the KV260 result
-  applies to it only after a rerun there.
+  applies to it only after a rerun there. The same holds for `uart_rx_packed`,
+  `uart_rx_capture` and `uart_rx_capture_peer`: the KV260 ran their images
+  from before the start-bit check, and the current images have not run there.
+* RTL simulation of the current packed and declared-length images:
+  `test_uart_capture_false_starts` in `test/test_uart_capture_host.py` (pulses
+  on the idle line, through the pins). No gate-level run of the current
+  images is recorded.
 * Not covered: a real external UART, electrical timing, metastability, or
   the baud and jitter cases on RTL or at gate level.
 
@@ -193,8 +209,10 @@ One recorded run of the full file passed **23 tests**, receiving 377 bytes in
 replacement for the byte-per-word program or its bundle. It uses the same
 8N1 wire format, RX define and IN_BASE, eight-ticks-per-bit divider and one
 core. It occupies **13 words / 52 bytes**, as the byte receiver did until
-`fault-fixes` gave that one a mid-bit start check (14 words); the packed
-receiver has no such check. Packed mode enables
+`fault-fixes` gave that one a mid-bit start check (14 words). The packed
+receiver has the same check and is still 13 words
+([below](#start-bit-check-in-the-packed-and-declared-length-receivers)).
+Packed mode enables
 right-shift `autopush 32` and substitutes two NOPs for the per-byte alignment
 and manual PUSH. Data samples remain `D+12+8k`, STOP remains `D+76`, and the
 level WAIT rearms at `D+77`. No ISA, model, FIFO depth, host API or bundle
@@ -481,6 +499,55 @@ supported contract. Full-FIFO losslessness, spontaneous packet acquisition,
 serialized host throughput and physical or pad qualification remain outside
 it.
 
+## Start-bit check in the packed and declared-length receivers
+
+`uart_rx_packed`, `uart_rx_capture` and `uart_rx_capture_peer` used to take
+any low level seen by the start WAIT for a frame. On the cycle model, with
+`12 80 00 a5` on the line and a one-tick low pulse before the first and the
+third byte, each returned the word `ff8012ff` instead of `a5008012`, with no
+flag: each pulse had been read as a frame of `0xFF` with a good STOP, and the
+declared captures had counted the pulses as bytes and halted two bytes early.
+This is [fault-testing.md](fault-testing.md)'s finding 1, which had been
+fixed in `uart_rx` alone.
+
+They now do what `uart_rx` does. The WAIT's `[10]` became `[3]`, a
+`jmp pin RX, start` at `D+4` and `[6]`. The word that costs comes from the
+bit loop, where `sub r0, 1` and `jmp bitloop [4]` became one
+`jmp r0--, bitloop [5]` (taken every time: `jmp !r0, last` has already left
+on zero). The programs are still 13, 19 and 19 words; data is still sampled
+at `D+12+8k`, STOP at `D+76`, and the WAIT rearms at `D+77`. A rejected pulse
+shifts nothing into ISR and does not count against a declared length.
+
+What the model tests in `test/model/test_uart_false_start.py` show, at an
+integer divider of 4 clocks per tick:
+
+* A pulse of 1, 2, 3 or 4 ticks is no frame, at each of the four clock phases
+  of the tick. A pulse of 5 ticks is low at mid-bit, a start bit by the book,
+  and is received as `0xFF` (no flag: nothing on the wire was wrong). The
+  check does not make these receivers immune to noise; it removes pulses
+  shorter than half a bit.
+* A frame that starts 0 to 24 ticks after a rejected pulse is received
+  exactly.
+* With the check replaced by a NOP in the same tick, the stream reads
+  `ff8012ff` again.
+* On lines without a glitch (−3 % with ideal bits, +3 % with ±2-clock
+  jitter, and the bad-STOP-and-break stream), the old and the new image are
+  equal clock for clock in ISR, shift count, RX FIFO, flags, HALT, fault, R1
+  and R2 (the PC and R0, which the new loop uses differently, are not
+  compared). That is why the tables and cycle numbers
+  on this page, which were measured on the images from before the check,
+  stand as they are; `test_uart_packed.py` and `test_uart_capture.py` pass
+  unchanged on the new images.
+
+RTL simulation: `test_uart_capture_false_starts` in
+`test/test_uart_capture_host.py` drives that stream, with a one-tick pulse
+before the first byte and a three-tick pulse before the third, through the
+pins into all three programs. Not recorded for the new images: a gate-level run, a
+KV260 run, and the
+Lean `uart-in1` check of [lean-verification.md](lean-verification.md), whose
+checker pins the earlier `uart_rx_capture` source. The USB-UART pairs'
+receivers and `uart_rx_mailbox` are not changed and have no such check.
+
 ## Run history
 
 The three receivers' tests were developed by a team of agents on 2026-10-13,
@@ -509,5 +576,9 @@ in numbered tickets, and later integrated on `main` with the model suite.
   54.59 s, 1662635 of 3000000 counted `Chip.step` calls. One source
   iteration sufficed; no correction, simulator, EDA or runner work was
   needed. The byte and packed suites were not re-run at that point.
+
+The packed and declared-length runs above, and every table they produced,
+are of the images from before the
+[start-bit check](#start-bit-check-in-the-packed-and-declared-length-receivers).
 
 On `main` all three files run in the model suite.
