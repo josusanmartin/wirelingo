@@ -142,7 +142,7 @@ commands do not require it.
 | C7/C8 side buses | Actual unchanged core:98 reference rows over60 positive/assumption streams; final C8 aggregate221 clocks,61 one-time deposits. Actual completion-gated mutant fails0; offline channel-swap/wrap-loss reject. C7's mutant elaboration failure was corrected in C8; **not chip ownership/pad evidence**. |
 | C10/R13 fetched ownership | Actual normally loaded/fetched chip:132 positive rows across43/39/50 clocks;175 aggregate clocks/8 resets. Actual owner0 mux mutant fails29, offline output/port shift31. R13 source-only checkout rebuild passed; **no deposits or Python model steps**. |
 | C11/C12 RX-autopush | Actual normally fetched chip/FIFO:192 positive rows,96 left+96 right+57 mutant clocks=249 total/6 resets;9 drained words each setting. Pop67 still blocks IN; resume68 shifts current synchronized byte once. Mutant writes stalled ISR/count and fails56. C11 compile failure was closed by C12; **no deposits or Python model steps**. |
-| C23–C26 UART-IN1/PUSH | Actual normally loaded 19-word UART capture and a separate reduced full-IN1 fixture: 10 positive streams, 987 projected IN/PUSH boundary rows, 9,101 aggregate clocks including 22 resets and the mutant. The actual partial-PUSH alignment mutant diverges at clock 336. Both the metadata check and fresh prepare/native sequence pass; **no deposits or Python model steps**. |
+| C23–C26 UART-IN1/PUSH | Actual normally loaded 19-word UART capture (the image as it was before 2026-11-26, [below](#uart-in1-and-partial-push)) and a separate reduced full-IN1 fixture: 10 positive streams, 987 projected IN/PUSH boundary rows, 9,101 aggregate clocks including 22 resets and the mutant. The actual partial-PUSH alignment mutant diverges at clock 336. Both the metadata check and fresh prepare/native sequence pass; **no deposits or Python model steps**. |
 
 ## Current normal-fetch assumptions and exclusions
 
@@ -191,9 +191,44 @@ partial-PUSH alignment mutation across 9,101 total clocks, including 22 reset
 edges. The entire metadata-check/prepare/native sequence took 27.49 seconds
 under a single 120-second wall limit and 2 GiB address-space cap.
 
+**This result is for the UART capture program as it was before 2026-11-26,
+and the commands below stop on today's tree.** The checker pins the source
+of `firmware/uart_rx_capture.pasm` by SHA-256 (`62ec2bac…b62e`), with its 19
+words and the labels `bitloop` at word 3 and `finish` at word 16. On
+2026-11-26 the program changed (commit `0eddece`: it reads the start bit
+again at mid-bit, see
+[uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
+It is still 19 words with `finish` at 16, but its source hash is
+`dc82ed5a…9b3d` and `bitloop` is word 4. What the commands then do, read
+from the checker's code, with its Python run once against stand-in tool
+paths (no Lean, Icarus or `vvp` run was made):
+
+* `--phase prepare` creates its output directory and stops with a Python
+  traceback ending `ValueError: pinned unchanged UART capture firmware
+  mismatch`, exit status 1, before any tool is called. The directory is left
+  empty and must be removed before another attempt.
+* `--phase native` is refused at argument validation, exit status 2: a
+  receipt prepared from the earlier tree no longer matches the checkout's
+  source hashes (`stale prepared source`).
+
+To repeat the recorded result, run the commands in a checkout whose
+`firmware/uart_rx_capture.pasm` has the pinned hash: the file did not change
+from `cc73b1c` (2026-10-13) to `8e2bbe0`, the parent of `0eddece`. That
+rerun was not made for this note. **The check has not been redone for the
+current image**: doing so needs at least the checker's pins updated and its
+expected IN/PUSH rows reviewed against the new image, where the bit loop
+starts one word later and is one instruction shorter (not attempted).
+Until then the current image's
+evidence is the cycle model and RTL simulation
+(`test/model/test_uart_false_start.py`, which also shows the old and new
+images equal clock for clock on lines without a glitch, and
+`test_uart_capture_false_starts`), not this Lean comparison. The default IN8
+corpus above does not read the UART program and is not affected.
+
 Use fresh destinations and the installed-tool variables and `receipt_sha256`
-function defined above. The firmware is the unchanged 19-word
-[UART capture program](../firmware/uart_rx_capture.pasm).
+function defined above. The firmware is the 19-word
+[UART capture program](../firmware/uart_rx_capture.pasm) as it was before
+2026-11-26.
 
 ```sh
 python3 formal/lean/check_rtl_rx_autopush.py --corpus uart-in1 --phase prepare \
