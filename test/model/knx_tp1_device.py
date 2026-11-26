@@ -102,7 +102,16 @@ class Bus:
             return self.stuck_rx
         return int(self.driven(t - self.rx_delay))
 
-    # ---- judging what the device under test drove
+    def next_change(self, t):
+        """The next time after t at which rx() or a peer may change by itself."""
+        times = [x + self.rx_delay for pulse in self.dut[-2:] + self.other[-4:] for x in pulse if x is not None]
+        for p in self.peers:
+            times += [x[0] for x in p.plan[:1]] + [x[0] for x in p.checks[:1]]
+            if not p._done and p._char is not None:
+                times.append(p._char + (CHAR_BITS + 4) * self.bit + 1)
+        later = [x for x in times if x > t]
+        return min(later) if later else None
+
     def dut_chars(self):
         """[(start, octet, parity ok)] from the device's own pulses; the
         figures seen and the complaints are left in self.seen and self.errors."""

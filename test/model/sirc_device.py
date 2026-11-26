@@ -150,6 +150,13 @@ class Tsop:
         return level
 
 
+    def next_change(self, t):
+        later = [te for te, _ in self.wave if te > t]
+        if self.first is not None:
+            later.append(self.last + 1.6 * PERIOD_NS * self.k)   # to notice that the burst has ended
+        return min(later) if later else None
+
+
 class Remote:
     """The demodulated line of a receiver module watching a remote control."""
 
