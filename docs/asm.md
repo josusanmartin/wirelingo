@@ -13,7 +13,24 @@ writes = host.load_program(core=1, prog=prog, in_pins=16, clkdiv=host.clkdiv_for
 `clkdiv_for` takes the project clock: 48 MHz on the release chip, which gives
 8 ticks per bit at 115200 baud with a divider of 52.08. A divider computed for
 another clock (54.25 at 50 MHz) is 4 % slow at 48 MHz, more than a UART
-tolerates.
+tolerates. `load_program`'s `clkdiv=` is the CLKDIV register value that
+`clkdiv_for` returns (INT << 8 | FRAC), not a ratio; the `.clkdiv` directive
+and the command lines' `--clkdiv` take the ratio.
+
+* **One program or several.** `asm.assemble(text, defines)` returns the one
+  program of a file and raises `AsmError` if the file has more than one
+  `.program` block. `asm.assemble_all(text, defines)` returns them all, as a
+  list in file order (each has a `.name`). On the command lines,
+  `--program NAME` picks one.
+* **Which chip `load_program` checks against.** With neither `profile=` nor
+  `chip_id=` it uses the 2-core profile (`pe.profile.TAPEOUT`), so
+  `load_program(2, prog)` is refused: "core has no instruction bank in
+  selected profile". For the release chip pass `profile=pe.profile.PKG3`, or
+  `chip_id=` with the ID read from the chip. The command lines `pe.run` and
+  `pe.export` default to the release chip (`--profile pkg3`).
+* **What it writes.** The program's words and six registers of that core:
+  CLKDIV, PINCTRL0, PINCTRL1, SHIFTCTRL, ENTRY and WRAP. Everything else is
+  left as it was ([below](#what-a-program-file-does-not-set)).
 
 ## Lexical rules
 
@@ -43,6 +60,10 @@ as `--define NAME=value` (also spelled `-D`) to `python -m pe.export`,
 the file's value is a default, and later `.define`s computed from it follow
 the caller's value. Until 2026-11-26 such a caller's value was ignored
 without a message.
+
+A `.define`'s expression may use the `.define`s before it, the caller's
+constants and the pin names (`.define IDLE 33 * TB`, `.define HDR 3 + ABITS`
+with `ABITS` from the caller). It may not use a label.
 
 In each `.program` block, labels need distinct names from `.define` constants
 and host-supplied definitions. Labels may still share names with built-in pin
@@ -92,12 +113,40 @@ silently or to end in a bare Python exception (`test/model/test_asm_strict.py`):
   `host.clkdiv_for` returns. Such a value used to be masked into another pin
   or count.
 
+## What a program file does not set
+
+A `.pasm` file carries its words and the directives above, and
+`host.load_program` writes only those (the words, CLKDIV, PINCTRL0/1,
+SHIFTCTRL, ENTRY, WRAP). No directive, and no option of `python -m pe.run`
+or `pe.export`, sets anything else. The host writes the rest itself, as
+ordinary register writes ([isa.md §6.2](isa.md#62-register-map-32-bit-word-addresses)),
+and loading a program leaves all of it alone:
+
+* **CRCCTRL and POLY_HI**, which a program that uses the CRC tap needs
+  (polynomial, width and which shifts feed it, isa.md §4.5), and the CRC
+  register's start value if it is not preset by the program. Such a program
+  cannot be run by `pe.run` today, and `pe.export`'s output does not include
+  the write: say in the file's header what CRCCTRL must be, as
+  `firmware/ps2_device.pasm` does. In a test:
+  `mh.write(sim.core_reg(core, sim.C_CRCCTRL), value)`.
+* **PIN_OWNER.** Every pin is core 0's after reset; a program on another
+  core writes nothing until the host gives it its pins
+  (`host.pin_owner_writes({pin: core, ...})`). `pe.run` gives every pin to
+  the core it runs.
+* **PIN_OUT, PIN_OE and OD_MASK** (for open drain write PIN_OUT first,
+  isa.md §2), **SYNC_BYPASS**, the **line unit's registers** and the
+  **flags**.
+
 ## Instruction suffixes
 
 Every instruction can end with `side v` (side-set value) and/or `[d]` (delay
 in ticks), in either order: `out pins, 1 side 0 [7]`. The number of delay
-bits is `8 − side_count − opt`. Without `opt`, `side` is mandatory on every
-instruction.
+bits is `8 − side_count − opt`, so the longest delay is 255 ticks with no
+side-set and 7 with four side-set pins and `opt`; a longer wait takes several
+instructions or a WAIT timeout. Without `opt`, `side` is mandatory on every
+instruction. The delay follows every instruction that completes: also a
+conditional `jmp` or `call` that is **not taken** (isa.md §4.2), which
+matters for every timed branch.
 
 ## Instructions
 
