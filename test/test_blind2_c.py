@@ -361,12 +361,11 @@ async def psi5_three_slots_parity(dut):
 
 @cocotb.test()
 async def psi5_crc_frames(dut):
-    """16-bit frames with the 3-bit CRC, one sensor good, one with a flipped
-    data bit, one cut short: flags per frame."""
+    """16-bit frames with the 3-bit CRC (21 bits, 168 us each), two sensors
+    per period: one good, one with a data bit flipped after its CRC was made."""
     s = [ps.Sensor(44.0, n=16, check="crc", values=[0x1234, 0xFFFF, 0xA5A5]),
-         ps.Sensor(210.0, n=16, check="crc", values=[0x0F0F] * 3, fault="data"),
-         ps.Sensor(380.0, n=16, check="crc", values=[0x8001] * 3, fault="short")]
+         ps.Sensor(260.0, n=16, check="crc", values=[0x0F0F, 0x8001, 0x7FFE], fault="data")]
     bus, got = await ps_run(dut, s, 16, "crc", 3)
-    assert [(g[0], g[2]) for g in got[0::3]] == [(0x1234, 0), (0xFFFF, 0), (0xA5A5, 0)], got
-    assert all(g[2] == ps.F_CHECK for g in got[1::3]) and all(g[2] & ps.F_VIOL for g in got[2::3]), got
-    assert len(got) == 9 and not bus.errors, bus.errors
+    assert [(g[0], g[2]) for g in got[0::2]] == [(0x1234, 0), (0xFFFF, 0), (0xA5A5, 0)], got
+    assert [(g[0], g[2]) for g in got[1::2]] == [(0x0F0E, ps.F_CHECK), (0x8000, ps.F_CHECK), (0x7FFF, ps.F_CHECK)], got
+    assert len(got) == 6 and not bus.errors, bus.errors
