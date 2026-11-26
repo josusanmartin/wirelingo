@@ -130,11 +130,15 @@ def test_far_off_bit_time_is_not_read_silently(bit_us):
     assert len(got) == 6 and all(g[2] for g in got), got
 
 
-def test_edge_jitter():
-    """Every edge moved by up to +/- 0.8 us (a tenth of a bit), bit time 8.4 us."""
+@pytest.mark.parametrize("bit_us,jitter_ns", [(8.0, 400.0), (7.6, 250.0), (8.4, 400.0)])
+def test_edge_jitter(bit_us, jitter_ns):
+    """Every edge moved at random by up to +/- 0.4 us at 8.0 and 8.4 us per
+    bit, +/- 0.25 us at 7.6. By the sample points the room is 1 us between two
+    edges at 8.0 us and 0.6 us at 7.6 (the decoder samples 5.5 to 6 us after a
+    mid-bit transition and looks for the next from 6.5 to 7 us after it)."""
     rng = random.Random(3)
     vals = [rng.getrandbits(10) for _ in range(12)]
-    r = Rig([ps.Sensor(44.0, bit_us=8.4, values=vals, jitter_ns=800.0, seed=9)])
+    r = Rig([ps.Sensor(44.0, bit_us=bit_us, values=vals, jitter_ns=jitter_ns, seed=9)])
     assert [(g[0], g[2]) for g in r.run(12.2)] == [(v, 0) for v in vals]
 
 
