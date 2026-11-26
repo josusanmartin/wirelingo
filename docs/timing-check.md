@@ -46,11 +46,14 @@ deadline ack_ta (line 57): ack_wait.cond (2..6 ticks after dend.enter) -> ack_ou
 The WAIT is reached 9 ticks after `dend` on this path and J may be visible
 from tick 2, so the interval starts 7 ticks before the WAIT completes; the
 other lines add their own ticks. (Run from the repository with
-`PYTHONPATH=tools`. `-D NAME=VALUE` passes
-assembler defines, `--defs MODULE:FUNC` takes them from a function,
+`PYTHONPATH=tools`. `-D NAME=VALUE`, also spelled `--define NAME=VALUE`,
+passes assembler defines (the value wins over a `.define` of that name in
+the file, [asm.md](asm.md#lexical-rules)), `--defs MODULE:FUNC` takes them from a function,
 `--timing FILE` adds a sidecar annotation file, `--clkdiv`, `--fifo-stall`
 and `--line-stall` override the annotations, `-v` adds the best path and the
-paths that were not counted. The exit status is 1 if any deadline fails.)
+paths that were not counted. The exit status is 1 if any deadline fails; a
+source or annotation error is reported as a usage error, one message and
+exit status 2, not a traceback.)
 
 ## 1. What is measured
 

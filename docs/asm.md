@@ -37,6 +37,13 @@ tolerates.
 * **Case:** mnemonics and keywords are case-insensitive; symbols are
   case-sensitive.
 
+**A caller's constant wins over the file's.** A name given in `defines`, or
+as `--define NAME=value` (also spelled `-D`) to `python -m pe.export`,
+`pe.run` or `pe.timing`, replaces a `.define` of the same name in the file:
+the file's value is a default, and later `.define`s computed from it follow
+the caller's value. Until 2026-11-26 such a caller's value was ignored
+without a message.
+
 In each `.program` block, labels need distinct names from `.define` constants
 and host-supplied definitions. Labels may still share names with built-in pin
 aliases, as in the `p1` and `p2` Wiegand transmit loops. An instruction that
@@ -47,7 +54,7 @@ uses such a name resolves it to the label.
 | Directive | Effect |
 |-----------|--------|
 | `.program name` | start a program (a file may contain several) |
-| `.define NAME expr` | constant |
+| `.define NAME expr` | constant; a default if the caller defines `NAME` (above) |
 | `.origin addr` | load address (otherwise the host picks one) |
 | `.side_set N [opt] [pindirs]` | N side-set pins (0–4); `opt` makes side-set optional per instruction; `pindirs` drives OE instead of the value |
 | `.wrap_target` / `.wrap` | loop bounds: execution falls from the instruction before `.wrap` back to `.wrap_target` for free |
@@ -68,6 +75,22 @@ The assembler rejects pin bases outside 0–31, OUT counts outside 0–32,
 SET counts outside 0–5, and side-set counts outside 0–4. A zero count
 disables that mapping; a valid mapping may wrap past P31. This prevents a
 mistyped count or base from silently becoming a different register field.
+
+Three more inputs are errors since 2026-11-26; each used to be accepted
+silently or to end in a bare Python exception (`test/model/test_asm_strict.py`):
+
+* **Operands after `nop`, `ret` or `halt`** (`nop r0`, `halt 3`): an
+  `AsmError`, "takes no operands", with the line. `side` and `[d]` are still
+  accepted after them.
+* **A directive with too few arguments** (`.side_set`, `.clkdiv`,
+  `.side_pins` or `.in_pins` with none; `.out_pins` or `.set_pins` with
+  fewer than two): an `AsmError` naming the line and the number needed.
+* **An override outside its register field** in `host.core_config` or
+  `host.load_program`: a `ValueError`. The ranges are the directives': a pin
+  base 0–31, an OUT count 0–32, a SET count 0–5, a shift threshold 1–32; and
+  `clkdiv` must be a CLKDIV register value from `0x100` to `0xFFFFFF`, as
+  `host.clkdiv_for` returns. Such a value used to be masked into another pin
+  or count.
 
 ## Instruction suffixes
 
