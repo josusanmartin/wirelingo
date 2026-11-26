@@ -585,7 +585,7 @@ def test_poly_hi_is_write_only_and_kept_on_restart():
 
 
 V03_FIRMWARE = {"eth10_rx_fcs.pasm", "eth10_tx_fcs.pasm", "usb_enum_ep1.pasm",
-                "eth10_48_tx_fcs.pasm", "eth10_48_echo_rx.pasm", "eth10_48_echo_tx.pasm"}
+                "eth10_48_tx_fcs.pasm", "eth10_48_echo_rx.pasm", "eth10_48_echo_tx.pasm", "eth10_48_rx.pasm"}
 
 
 def test_v02_firmware_uses_no_v03_encoding():
