@@ -4,9 +4,10 @@
 #
 #   ocaml/test/self_check.sh WORK
 #
-# Assembler bugs go to asm_parity.py, model bugs to the lockstep plugin on four
-# model test files (and, for the state load after a test writes into a chip, on
-# one test that does), RTL bugs to the waveform tests. Needs the same environment as dune build and stage3_model_suite.sh.
+# Assembler bugs go to asm_parity.py, host-tool bugs to host_parity.py, model bugs
+# to the lockstep plugin on four model test files (and, for the state load after a
+# test writes into a chip, on one test that does), RTL bugs to the waveform tests.
+# Needs the same environment as dune build and stage3_model_suite.sh.
 # First the unmutated tree runs every check once and must come out clean (no lockstep
 # failure, every test passing, parity and waveform tests passing); otherwise a planted
 # bug would look caught by a failure that was already there.
@@ -34,7 +35,7 @@ resync_check() {               # resync_check R LOG: the written-into test, stat
     test/model/test_rmii.py::test_port_model_read_path_counts_every_word > "$2" 2>&1)
 }
 # baseline: the unmutated tree, every check once
-dune build bin/wl_asm.exe bin/wl_simcheck.exe 2>"$work/build.err" || { echo "baseline does not build"; cat "$work/build.err"; exit 1; }
+dune build bin/wl_asm.exe bin/wl_export.exe bin/wl_simcheck.exe 2>"$work/build.err" || { echo "baseline does not build"; cat "$work/build.err"; exit 1; }
 base_bad=0
 rm -f "$work"/lock.*
 sim_check "$work/base_sim.log"; rc=$?
@@ -47,6 +48,7 @@ for r in 1 0; do
   [ $rc -eq 0 ] || { echo "baseline resync=$r: pytest rc=$rc"; base_bad=1; }
 done
 python3 test/asm_parity.py --fuzz 300 > "$work/base_asm.log" 2>&1 || { echo "baseline asm: parity fails"; base_bad=1; }
+python3 test/host_parity.py > "$work/base_host.log" 2>&1 || { echo "baseline host: parity fails"; base_bad=1; }
 dune build @wave_test/runtest > "$work/base_wave.log" 2>&1 || { echo "baseline wave: tests fail"; base_bad=1; }
 rm -f "$work"/lock.*
 if [ $base_bad -ne 0 ]; then echo "baseline: NOT CLEAN, no case can show anything"; exit 1; fi
@@ -62,7 +64,7 @@ if pat not in s:
     sys.exit(1)
 open(f, "w").write(s.replace(pat, rep, 1))
 EOF
-  dune build bin/wl_asm.exe bin/wl_simcheck.exe 2>"$work/build.err" || { echo "does not build: $pat"; cat "$work/build.err"; missed=$((missed + 1)); }
+  dune build bin/wl_asm.exe bin/wl_export.exe bin/wl_simcheck.exe 2>"$work/build.err" || { echo "does not build: $pat"; cat "$work/build.err"; missed=$((missed + 1)); }
   rm -f "$work"/lock.*
   if [ "$kind" = wave ]; then
     dune build @wave_test/runtest > "$work/check.log" 2>&1 && caught=no || caught=yes
@@ -95,6 +97,8 @@ EOF
     [ ${got[1]} = caught ] && [ ${got[0]} = missed ] && caught=yes || caught=no
   elif [ "$kind" = asm ]; then
     python3 test/asm_parity.py --fuzz 300 > "$work/check.log" 2>&1 && caught=no || caught=yes
+  elif [ "$kind" = host ]; then
+    python3 test/host_parity.py > "$work/check.log" 2>&1 && caught=no || caught=yes
   else
     sim_check "$work/check.log"
     ls "$work"/lock.fail.* >/dev/null 2>&1 && caught=yes || caught=no
@@ -131,6 +135,15 @@ try asm/pyre.ml "if greedy
         else k pos || more ()" "if greedy
         then k pos || more ()
         else k pos || more ()" asm
+# asm.py's caller defines, bare mnemonics and short directives; host.py's override ranges; export.py's default profile
+try asm/asm.ml 'let given = Hashtbl.copy defs in' 'let given = Hashtbl.create 1 in' asm
+try asm/asm.ml 'if l.rest <> "" then ln_err l (l.mn ^ " takes no operands");' 'if false then ln_err l (l.mn ^ " takes no operands");' asm
+try asm/asm.ml '| ".out_pins" | ".set_pins" -> 2' '| ".out_pins" | ".set_pins" -> 1' asm
+try asm/asm.ml '| ".side_set" | ".clkdiv" | ".side_pins" | ".in_pins" -> 1' '| ".side_set" | ".clkdiv" | ".side_pins" -> 1' asm
+try asm/host.ml 'if not (within b 0 31 && within c 0 most)' 'if not (within b 0 31 && within c 0 63)' host
+try asm/host.ml '[ "side_pins", sideb; "in_pins", inb ];' '[ "side_pins", sideb ];' host
+try asm/host.ml '| Some c when c < 0x100 || c > 0xFFFFFF ->' '| Some c when c < 0 || c > 0xFFFFFF ->' host
+try bin/wl_export.ml 'let profile = ref ("pkg3", Host.pkg3) in' 'let profile = ref ("tapeout", Host.tapeout) in' host
 try rtl/pe_fifo.ml 'let do_push = i.push &: ~:(bit cnt_w log2) in' 'let do_push = i.push in' wave
 try rtl/pe_fifos.ml 'let xfer = i.fjoin &: ~:txf_empty &: ~:rxf_full in' 'let xfer = i.fjoin &: ~:txf_empty in' wave
 try rtl/pe_line.ml 'let spb = mux2 manch (of_int_trunc ~width:4 2) (of_int_trunc ~width:4 1) in' 'let spb = of_int_trunc ~width:4 1 in' wave
