@@ -20,10 +20,11 @@
 ; tick counts, less sixteen times the anchor's. A single edge is known to one
 ; clock; the sum moves by one for every sixteenth of a clock the wave moves
 ; against the chip's clock. Five compares against thresholds sort the sum
-; into one of six classes of a fifth of a clock, and the class's table word
+; into one of six classes, 0.3 to 0.4 clock wide, and the class's table word
 ; gives the clock at which to start one of three sampling schedules (bits at
-; floor((24 i + p) / 5), p = 0, 2, 4), each of which samples five bits every 24
-; clocks from there to the end of the frame. Nothing re-times the samples
+; floor((24 i + p) / 5), p = 0, 2, 4): six sampling phases one or two fifths
+; of a clock apart, each sampling five bits every 24 clocks from there to
+; the end of the frame. Nothing re-times the samples
 ; after the preamble: a frequency offset moves them by 5.8 ns over 64 bytes at
 ; 100 ppm, which is why the frame length is fixed and short.
 .program eth10_48_echo_rx
