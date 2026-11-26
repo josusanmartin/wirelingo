@@ -26,6 +26,7 @@ from pe import asm, sim
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "model"))
 import microwire_device as mw
+import sdi12_device as sd
 
 _spec = importlib.util.spec_from_file_location("pe_post_freeze", HERE / "test_post_freeze.py")
 PF = importlib.util.module_from_spec(_spec)
@@ -198,3 +199,98 @@ async def mw_read_sample_point(dut):
     dev.tm = dev.tm._replace(tpd=480)
     assert await command(spi, mw_ins(MW_READ, 9)) == [0x5A3C]
     fe.stop()
+
+
+# ------------------------------------------------------------------ SDI-12
+
+SDI_TX, SDI_DE, SDI_RX = 8, 9, 16                   # uo0, uo1, ui0
+SDI_SPEED = 50                                      # see the tests' docstrings
+SDI_LAT, SDI_END = 0x4000, 0x8000
+SDI_FERR, SDI_PERR, SDI_NORESP = 0x100, 0x200, 0x100
+SDI_TICK_MS = 1 / 1.2 / 32
+
+
+def sdi_words(text, brk=True, wait=640):
+    b = text.encode("latin-1")
+    return [len(b) | (brk << 8) | (wait << 16)] + [int.from_bytes(b[i:i + 4], "little") for i in range(0, len(b), 4)]
+
+
+def sdi_farend(dut, spi, dev):
+    pins = [0, 0]
+
+    def feed(t, uo, uio_out, uio_oe):
+        pins[0], pins[1] = (uo >> (SDI_TX - 8)) & 1, (uo >> (SDI_DE - 8)) & 1
+        dev.feed(t, pins[0], pins[1])
+
+    state = [None]
+
+    def apply(t):
+        level, oe = dev.drive(t)
+        v = pins[0] if pins[1] else (level if oe else 0)        # nobody driving: marking
+        if v != state[0]:
+            state[0] = v
+            spi.set_low_inputs(v)
+
+    return FarEnd(dut, dev, feed, apply)
+
+
+async def sdi_start(dut, dev):
+    """CLKDIV 25 at 48 MHz: the firmware's ticks, 50 times faster than the
+    1200 baud divider (1250), with a sensor whose times are a fiftieth."""
+    spi = await T.setup(dut, clock_ns=CLK)
+    fe = sdi_farend(dut, spi, dev)
+    prog = asm.assemble((FW / "sdi12_recorder.pasm").read_text(), {"TX": SDI_TX, "DE": SDI_DE, "RX": SDI_RX})
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [0x100001])
+    await T.run_program(spi, 0, prog, out_pins=(SDI_TX, 1), in_pins=SDI_RX, clkdiv=(1250 // SDI_SPEED) << 8)
+    return spi, fe
+
+
+async def sdi_cmd(spi, text, brk=True):
+    await PF.push_all(spi, 0, sdi_words(text, brk))
+    recs = []
+    for _ in range(20_000):
+        recs += await PF.drain(spi, 0)
+        if recs and recs[-1] & SDI_END:
+            chars = [r for r in recs if not r & (SDI_LAT | SDI_END)]
+            return recs, "".join(chr(r & 0x7F) for r in chars), chars
+    raise AssertionError(f"no end record: {recs}")
+
+
+@cocotb.test()
+async def sdi_break_command_response(dut):
+    """Break, marking, `0!`, release, the sensor's `0<CR><LF>` 9 ms later;
+    then `0D0!` without a break. The sensor's figures against section 7 of
+    the specification, in its milliseconds. The run is the 1200 baud waveform
+    in ticks with the divider at a fiftieth (the true rate, CLKDIV 1250, runs
+    on the cycle model: test_true_rate_exchange_and_figures)."""
+    dev = sd.Sdi12Sensor(speed=SDI_SPEED, resp_ms=9.0, values="+1.2")
+    spi, fe = await sdi_start(dut, dev)
+    recs, text, chars = await sdi_cmd(spi, "0!")
+    assert text == "0\r\n" and recs[-1] == SDI_END | 3 and not any(c & 0x300 for c in chars), recs
+    lat = next(r & 0x3FFF for r in recs if r & SDI_LAT)
+    dut._log.info(f"B2 SDI-12: figures {dev.seen}, latency record {lat} ticks = {(lat + 4) * SDI_TICK_MS:.3f} ms")
+    assert 0 <= (lat + 4) * SDI_TICK_MS - 9.0 < SDI_TICK_MS + 0.005
+    recs, text, chars = await sdi_cmd(spi, "0D0!", brk=False)
+    assert text == "0+1.2\r\n" and recs[-1] == SDI_END | 7, recs
+    fe.stop()
+    assert dev.commands == ["0!", "0D0!"] and not dev.errors and not dev.ignored, (dev.errors, dev.ignored)
+    seen = dev.seen
+    assert abs(seen["break_ms"] - 12.5) < 0.01 and abs(seen["mark_after_break_ms"] - 8.75) < 0.01
+    assert seen["bit_edge_err_ns"] < 60 * SDI_SPEED     # no edge further than the 20.834 ns clock's rounding
+    assert abs(seen["gap_ms"]) < 0.01 and abs(seen["release_ms"]) < 0.01 and abs(seen["stop_bits"] - 1) < 0.01
+
+
+@cocotb.test()
+async def sdi_parity_fault_and_no_response(dut):
+    """A response whose second character has a wrong parity bit is delivered
+    with that character flagged; a sensor that does not answer gives NORESP."""
+    dev = sd.Sdi12Sensor(speed=SDI_SPEED, parity_fault=1)
+    spi, fe = await sdi_start(dut, dev)
+    recs, text, chars = await sdi_cmd(spi, "0!")
+    assert [c & 0x300 for c in chars] == [0, SDI_PERR, 0] and text[0] == "0" and text[2] == "\n", recs
+    assert recs[-1] == SDI_END | 3
+    dev.mute = True
+    recs, text, chars = await sdi_cmd(spi, "0!")
+    assert recs == [SDI_END | SDI_NORESP], recs
+    fe.stop()
+    assert not dev.errors, dev.errors
