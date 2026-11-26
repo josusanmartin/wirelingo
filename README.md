@@ -7,11 +7,12 @@ Tapeout (8x4 tiles, 48 MHz). No protocol is fixed in the silicon. UART, SPI, I2C
 and loaded over SPI into each core's 256-instruction SRAM ([docs/isa.md](docs/isa.md) is the spec).
 
 **Can it run protocols it was not designed for?** With the RTL frozen each time, protocols were
-written in firmware alone: 14 on the earlier 2-core chip, then, on the 3-core release chip, **all 19
-of a published candidate list**: two drawn by a rule, SENT, and the 16 that remained, attempted by
-fresh agents with no choice left in the matter. Of the 19, 11 fit in the role stated and 8 are
-working subsets with their limits stated (ATA PIO needs 16 bidirectional pads; the chip has 8). None
-was dropped. Evidence: model, RTL simulation and functional gate level ([below](#tested-after-the-freeze)).
+written in firmware alone: 14 on the earlier 2-core chip, and then **all 19 of a published candidate
+list**: two drawn by a rule, SENT after the 3-core release, and the 16 that remained, attempted on
+the release chip by fresh agents with no choice left in the matter. Of the 19, 11 fit in the role
+stated and 8 are working subsets with their limits stated (ATA PIO needs 16 bidirectional pads; the
+chip has 8). None was dropped. Evidence: model, RTL simulation and functional gate level on the
+release netlist ([below](#tested-after-the-freeze)).
 
 It has not been fabricated. Every result names its evidence level: model, RTL simulation, formal,
 gate level, or RTL in FPGA fabric. FPGA is not silicon.
@@ -50,9 +51,10 @@ protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/
   Their 16 tests pass in RTL simulation and on that chip's gate-level netlist (also with SDF delays),
   all three rounds ran on that RTL in FPGA fabric, and on today's 3-core chip the 16 pass in RTL
   simulation (GitHub's CI) and on the release netlist at gate level, also with typical-corner SDF
-  delays ([receipts](evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)). The rounds recorded 25 limits of the instruction set; v0.3 answers the ones
-  that fit its area and verification budget (a third core, a tick counter, a table read, `jmp !t`,
-  a 16-bit compare) and the rest stand ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md#what-v03-did-about-the-limits)).
+  delays ([receipts](evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)). The rounds
+  recorded 25 limits of the instruction set; v0.3 answers the ones that fit its area and
+  verification budget (a third core, a tick counter, a table read, `jmp !t`, a 16-bit compare) and
+  the rest stand ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md#what-v03-did-about-the-limits)).
 * **Two protocols drawn by a rule, given to a fresh agent:** HD44780 fits. ATA PIO does not fit as
   specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model, RTL
   simulation and gate level on the release netlist ([docs/blind-test.md](docs/blind-test.md)).
