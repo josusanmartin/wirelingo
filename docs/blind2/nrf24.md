@@ -19,8 +19,9 @@ pulse CE after, raise CE after, lower CE before. Per op the host pops a status
 word (STATUS as shifted out during the command byte, plus "no device" and
 "IRQ time-out" bits) and, for a read, the bytes, 4 per word. A transmission is
 a burst of op words the host queues: payload with CE pulse, NOP behind an IRQ
-wait, STATUS write. They run back to back with no host round trip; in the
-tests the IRQ fall to the next CSN fall is 208 ns.
+wait, STATUS write. They run back to back with no host round trip: from the
+IRQ fall to the next CSN fall is 208 ns on the model and 188 ns in the RTL
+test (there IRQ falls between two clock edges).
 
 Far end: `test/model/nrf24_device.py`, written from the product
 specification: the command table, the register map with reset values, the
