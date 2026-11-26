@@ -215,6 +215,9 @@ whole core is covered by lockstep, not by formal.
 `tools/pe/modelhost.py` runs firmware on the model with pin-level device
 models, about 100× faster than RTL simulation. The model is lockstep-checked
 against the RTL on tested traces; model-only results remain model evidence.
+How to write a far-end model for it (what a model step is against
+`chip.outputs()`, and which host calls step the chip) is in
+[first-program.md](first-program.md#5-test-it-against-a-model-of-the-far-end).
 The key cases are repeated on
 the RTL through the **real SPI host port** (`test/test.py`).
 
