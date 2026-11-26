@@ -85,6 +85,7 @@ bit rate is a divider setting; most RTL results were simulated at 50 MHz, the su
 | Logic analyzer, then a clone of the captured I2C device | `la_capture` + `i2c_device` | any | model, RTL, gate level, FPGA |
 | USB device, low and full speed; one that enumerates with no host software | `usb_ls_rx` + `usb_ls_tx`, `usb_ls_dev`, `usb_fs_dev`, `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model, RTL, gate level (`usb_fs_dev`, `usb_enum` also with SDF; `usb_enum_ep1`† full speed only); FPGA† (`usb_ls_dev`, `usb_fs_dev`, `usb_enum`; the last two also against Linux) |
 | 10BASE-T: transmit, receive, FCS in the engine, carrier sense, match and reply | `eth10_tx`, `eth10_rx`, `eth10_*_fcs`, `eth10_tx_cs`, `eth10_match`, `eth10_reply` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model; RTL (not `eth10_match`); gate level (transmit, receive, FCS; carrier sense on fo6); FPGA (transmit, receive, `eth10_match`; ARP, ping and UDP echo against Linux, one frame at a time) |
+| 10BASE-T in firmware alone, at the USB clock, on any core | `eth10_48_tx`, `eth10_48_tx_fcs`, `eth10_48_rx`, `eth10_48_echo_*` | 48 MHz exactly | model, RTL; jitter margins below 802.3's ([docs/eth10-48.md](docs/eth10-48.md)) |
 | CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (all five; `can_rx`†) |
 | The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (fo6, with SDF), FPGA |
 | MDIO, a QSFP-style module map, PMBus; pulse timestamps | `mdio_*`, `smbus_host`, `pps_capture` | any | model, RTL |
@@ -104,8 +105,10 @@ and checks the 32-bit FCS in the engine (receive at 50 MHz).
 * Not fabricated: nothing has been measured through the real pads. Every far end is a model, a
   decoder or a replayed waveform, except Linux's USB host and network stack in FPGA runs of the
   earlier 2-core RTL.
-* USB needs a 48 MHz clock and 10BASE-T 40 or 50 MHz, so the two cannot run at the same time. 50 MHz
-  closes timing at the typical and fast corners only, and 802.3's full receive jitter needs 50 MHz.
+* USB needs a 48 MHz clock and the line unit's 10BASE-T 40 or 50 MHz. 50 MHz closes timing at the
+  typical and fast corners only, and 802.3's full receive jitter needs 50 MHz. The firmware-only
+  10BASE-T programs run beside full-speed USB at 48 MHz (model and RTL simulation), with less
+  jitter margin than 802.3 asks in both directions ([docs/eth10-48.md](docs/eth10-48.md#limits)).
 * 10BASE-T receive needs an external comparator circuit that is designed and not built; USB and
   10BASE-T transmit need the resistors and magnetics in [docs/info.md](docs/info.md#external-hardware).
 * The line unit serves core 0 only, and its menu of codings is fixed. USB is device only. CAN has
@@ -155,6 +158,8 @@ cd test && make    # RTL simulation through the SPI port; needs Icarus Verilog
 ```
 
 The second ends with cocotb's table of 33 tests and `FAIL=0` ([more commands](docs/verification.md#verification-in-one-paragraph)).
+To write a program of your own and watch its pins on the cycle model with one command,
+`python -m pe.run`: [docs/first-program.md](docs/first-program.md).
 
 **Read more:** [docs/README.md](docs/README.md) (an index of every page) · [docs/summary.md](docs/summary.md)
 (the short version) · [docs/guide.md](docs/guide.md) (each claim, its evidence, its command) ·

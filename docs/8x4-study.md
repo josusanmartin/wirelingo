@@ -390,7 +390,9 @@ rounding (16 or 15 against 16.67), and about 3.5 more for a device at the
 edge of low speed's ±1.5 % rate tolerance, against a half-bit margin of
 about 16. With 10BASE-T at exactly 5
 clocks, **LS USB plus 10BASE-T at 50 MHz looks feasible on paper**. At
-48 MHz 10BASE-T is again 4.8 clocks, so not there.
+48 MHz 10BASE-T is again 4.8 clocks, so not there with the line unit.
+(Later, firmware alone did it at 48 MHz in simulation, with reduced jitter
+margins: [eth10-48.md](eth10-48.md).)
 
 More modes for the same unit (infrared bi-phase with bit times above 4095
 clocks and a carrier, item 18; HDLC flags; other stuffing rules): the record

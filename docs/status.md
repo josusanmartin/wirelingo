@@ -200,7 +200,10 @@ yet, so neither archive is published ([docs/release-evidence.md](release-evidenc
   and in RTL simulation (core 1 to core 0 at 50 MHz), and functionally on
   the 3-core rehearsal netlist. `eth10_rx_fcs` needs 50 MHz, which the
   candidate closes at the typical and fast corners only; 10BASE-T's other
-  programs run at 40 or 50 MHz, not 48. The protocol table above gives
+  line-unit programs run at 40 or 50 MHz, not 48. The firmware-only
+  `eth10_48_*` programs do 10BASE-T at 48 MHz without the line unit, on the
+  model and in RTL simulation, with jitter margins below 802.3's
+  ([eth10-48.md](eth10-48.md)). The protocol table above gives
   each program's clock and where timing closes at it
   ([above](#what-runs-on-it-and-how-far-each-is-proven)).
 * Measured in simulation against the RP2040 PIO's reference programs,
