@@ -176,9 +176,9 @@ assumptions:
 * **Mutation testing** checks the checks. Injected bugs in the model, RTL,
   firmware and assembler must each make a named test fail
   (`test/mutants.py`, 34 of 34 killed in the 2026-10-05 record; it now
-  defines 371, and GitHub's `mutants` job killed 367 of 367 at the shipping
-  commit `2c97c15` and at `bc8882b` and `00cd1c6`, before the four I2C timing
-  mutants were added). Tests that pass whatever the code
+  defines 403, and GitHub's `mutants` job killed 367 of 367 at the shipping
+  commit `2c97c15` and at `bc8882b` and `00cd1c6`, before 36 more were
+  added). Tests that pass whatever the code
   does are worthless, and agents write those too.
 * **Third-party oracles.** sigrok's protocol decoders, written by other
   people for logic analyzers, decode the waveforms of the UART, SPI, I2C,

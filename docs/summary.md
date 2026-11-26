@@ -114,10 +114,11 @@ rest on an agent's word:
   ([hardcaml-port.md](hardcaml-port.md)).
 * **Formal proofs** of the FIFOs, the host port against a pin-level
   reference, core invariants and line-unit bounds.
-* **Mutation testing**, to check the tests themselves: 371 bugs are planted
+* **Mutation testing**, to check the tests themselves: 403 bugs are planted
   one at a time in the RTL, the firmware, the model, the tools and the
   scripts, and each must make a named test fail. GitHub's CI killed 367 of
-  367 at the shipping commit, before the 4 I2C timing mutants were added
+  367 at the shipping commit, before 36 more were added (4 for I2C timing, 32 in
+  the line unit and the host port)
   ([records](../evidence/8x4-release-20261116/README.md);
   [verification-story.md](verification-story.md) says how many a 3-core test
   judges).

@@ -124,9 +124,9 @@ and checks the 32-bit FCS in the engine (receive at 50 MHz).
 
 A Python cycle model and the RTL, two implementations of one spec, run random programs side by
 side, compared every cycle. Formal proofs cover the FIFOs, host port, core invariants and line unit.
-To check the tests themselves, 371 bugs are planted one at a time (37 in the RTL, 54 in firmware,
+To check the tests themselves, 403 bugs are planted one at a time (69 in the RTL, 54 in firmware,
 the rest in the model, tools and scripts), and each must make a named test fail. GitHub's CI killed
-367 of 367 at the shipping commit; 4 have been added since ([docs/verification-story.md](docs/verification-story.md)).
+367 of 367 at the shipping commit; 36 have been added since ([docs/verification-story.md](docs/verification-story.md)).
 
 A clean harden (layout build) of the shipping commit `2c97c15` passed the release check on
 2026-11-16: signoff, STA at every corner, gate level with and without SDF delays, Tiny Tapeout's

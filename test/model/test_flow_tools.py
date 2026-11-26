@@ -203,7 +203,7 @@ def test_the_docs_give_the_mutant_counts_of_the_list():
             "the model, tools and scripts)") in flat("README.md")
     assert f"killed {killed} of {killed} at the shipping commit; {total - killed} have been added since" in flat("README.md")
     assert f"{total} bugs are planted one at a time" in flat("docs/summary.md")
-    assert f"before the {total - killed} I2C timing mutants were added" in flat("docs/summary.md")
+    assert f"before {total - killed} more were added" in flat("docs/summary.md")
     assert f"now defines {total} mutants ({three} judged by 3-core tests: {how})" in flat("docs/verification-story.md")
 
 
