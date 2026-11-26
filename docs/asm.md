@@ -6,8 +6,13 @@ The assembler lives in `tools/pe/asm.py`. The instruction semantics are in
 ```python
 from pe import asm, host
 prog = asm.assemble(open("firmware/uart_rx.pasm").read(), {"RX": 16})
-writes = host.load_program(core=1, prog=prog, in_pins=16, clkdiv=host.clkdiv_for(50e6, 8 * 115200))
+writes = host.load_program(core=1, prog=prog, in_pins=16, clkdiv=host.clkdiv_for(48e6, 8 * 115200))
 ```
+
+`clkdiv_for` takes the project clock: 48 MHz on the release chip, which gives
+8 ticks per bit at 115200 baud with a divider of 52.08. A divider computed for
+another clock (54.25 at 50 MHz) is 4 % slow at 48 MHz, more than a UART
+tolerates.
 
 ## Lexical rules
 
@@ -45,7 +50,7 @@ uses such a name resolves it to the label.
 | `.origin addr` | load address (otherwise the host picks one) |
 | `.side_set N [opt] [pindirs]` | N side-set pins (0–4); `opt` makes side-set optional per instruction; `pindirs` drives OE instead of the value |
 | `.wrap_target` / `.wrap` | loop bounds: execution falls from the instruction before `.wrap` back to `.wrap_target` for free |
-| `.clkdiv f` | default clock divider (e.g. `.clkdiv 54.25`) |
+| `.clkdiv f` | default clock divider (e.g. `.clkdiv 52.08`: 8 ticks per bit at 115200 baud and 48 MHz) |
 | `.out_pins base count`, `.set_pins base count`, `.side_pins base`, `.in_pins base` | default pin mapping |
 | `.shift_out right\|left [autopull] [thresh]`, `.shift_in right\|left [autopush] [thresh]` | default shift configuration |
 | `.fifo join_tx` | set SHIFTCTRL.FJOIN_TX: RXF becomes a second TX stage (2·D words of TX buffering) |

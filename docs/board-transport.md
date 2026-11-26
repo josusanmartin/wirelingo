@@ -38,12 +38,12 @@ except BaseException:
     bus.close()
     raise
 pe.transport = bus
-assert pe.read(0x800) == 0x50450002
+assert pe.read(0x800) == 0x50453303      # the 8x4 release chip: 3 banks, 3 cores, ISA v0.3 (isa.md §6.2)
 ```
 
 While attached, nothing else may drive `ui_in`, remux these GPIOs or change
 the clocks (checked before each transfer). After a chip reset, keep CS high
-for five clocks, call `enable_quad()` again and reset the driver's pin-owner
+for seven clocks (isa.md §6.1), call `enable_quad()` again and reset the driver's pin-owner
 shadow (`pe.set_pin_owners({})`). `close()` stops the machine and frees the
 DMA channels; restore the SDK pin muxes before bit-banging again.
 
