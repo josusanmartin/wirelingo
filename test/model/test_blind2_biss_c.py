@@ -72,7 +72,7 @@ def good(c, dev):
 
 
 def test_cycles_at_8mhz():
-    """H = 3: MA is 6 clocks, 125 ns, the fastest 1:1 clock 48 MHz gives under
+    """H = 3: MA is 6 clocks, 125 ns, the highest 1:1 clock rate 48 MHz gives under
     the 10 MHz limit. 26-bit positions, the error and warning bits both ways."""
     r = Rig()
     d = r.dev

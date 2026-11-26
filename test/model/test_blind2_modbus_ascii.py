@@ -30,12 +30,12 @@ def program(**over):
 
 
 class Rig:
-    def __init__(self, dev=None, baud=115200, drain=True, **over):
+    def __init__(self, dev=None, baud=115200, drain=True, div_scale=1.0, **over):
         self.baud = baud
         self.dev = dev or mb.Server(baud=baud)
         self.mh = ModelHost(ncores=3, nbanks=3)
         self.mh.write(sim.A_POUT, 1 << TX)            # TX idles high before the core runs
-        self.div = host.clkdiv_for(F_CLK, TB * baud)
+        self.div = round(host.clkdiv_for(F_CLK, TB * baud) * div_scale)
         self.mh.apply(host.load_program(0, program(**over), clkdiv=self.div))
         self.mh.ui = 1
         couple(self.mh, self.before)
@@ -271,6 +271,15 @@ def test_fifo_overflow_is_reported_not_hidden():
     assert end & mb.ST_END and end & mb.ST_LOST, hex(end)      # the wire was good; the flag tells the loss
     got = b"".join(((w >> 16) & 0xFFFF).to_bytes(2, "big") for w in words[:8])
     assert got == r.dev.replies[0][:16]                       # what did arrive is the reply's first 16 bytes
+
+
+def test_far_end_has_teeth():
+    """The same firmware with its divider 3 % slow: the far end still decodes
+    the request, and objects to it (an edge more than 1 % off the grid)."""
+    r = Rig(div_scale=1.03)
+    r.exchange(READ3)
+    assert any("1 % off the bit grid" in e for e in r.dev.errors), r.dev.errors
+    assert r.dev.seen["rate_error"] > 0.025
 
 
 def test_program_size():

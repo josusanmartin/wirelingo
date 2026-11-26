@@ -107,7 +107,7 @@ Read for this: as for [Modbus ASCII](modbus-ascii.md), plus
   that shapes the design.
 * **Delay field.** 7 bits with one side-set pin (H <= 128), 8 without; the
   sampler's longest delay is 3 H - 5, so H <= 86 at one divider setting.
-* **Tick = clock at best**, so 8 MHz is the fastest 1:1 MA and the sample
+* **Tick = clock at best**, so 8 MHz is the highest 1:1 MA rate and the sample
   point is known to one clock.
 * The CRC tap at width 6 worked as isa.md says; nothing to add.
 * `jmp !t` (v0.3) is used once.
