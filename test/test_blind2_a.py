@@ -206,7 +206,7 @@ async def mw_read_sample_point(dut):
 # ------------------------------------------------------------------ SDI-12
 
 SDI_TX, SDI_DE, SDI_RX = 8, 9, 16                   # uo0, uo1, ui0
-SDI_SPEED = 50                                      # see the tests' docstrings
+SDI_SPEED = 125                                     # see the tests' docstrings
 SDI_LAT, SDI_END = 0x4000, 0x8000
 SDI_FERR, SDI_PERR, SDI_NORESP = 0x100, 0x200, 0x100
 SDI_TICK_MS = 1 / 1.2 / 32
@@ -237,8 +237,8 @@ def sdi_farend(dut, spi, dev):
 
 
 async def sdi_start(dut, dev):
-    """CLKDIV 25 at 48 MHz: the firmware's ticks, 50 times faster than the
-    1200 baud divider (1250), with a sensor whose times are a fiftieth."""
+    """CLKDIV 10 at 48 MHz: the firmware's ticks, 125 times faster than the
+    1200 baud divider (1250), with a sensor whose times are all 1/125."""
     spi = await T.setup(dut, clock_ns=CLK)
     fe = sdi_farend(dut, spi, dev)
     prog = asm.assemble((FW / "sdi12_recorder.pasm").read_text(), {"TX": SDI_TX, "DE": SDI_DE, "RX": SDI_RX})
@@ -263,8 +263,8 @@ async def sdi_break_command_response(dut):
     """Break, marking, `0!`, release, the sensor's `0<CR><LF>` 9 ms later;
     then `0D0!` without a break. The sensor's figures against section 7 of
     the specification, in its milliseconds. The run is the 1200 baud waveform
-    in ticks with the divider at a fiftieth (the true rate, CLKDIV 1250, runs
-    on the cycle model: test_true_rate_exchange_and_figures)."""
+    in ticks with the divider at 1/125 (the true rate, CLKDIV 1250, runs on
+    the cycle model: test_true_rate_exchange_and_figures)."""
     dev = sd.Sdi12Sensor(speed=SDI_SPEED, resp_ms=9.0, values="+1.2")
     spi, fe = await sdi_start(dut, dev)
     recs, text, chars = await sdi_cmd(spi, "0!")
@@ -383,7 +383,7 @@ async def asi_faulty_responses(dut):
 # ------------------------------------------------------------------ SPC
 
 SPC_PIN = 0                                         # uio0: open drain, pulled up
-SPC_TICK = 8 * CLK
+SPC_TICK = 8 * 1000 / 48                            # ns, CLKDIV 8
 SPC_GOOD, SPC_NORESP, SPC_CRC = 0, 2, 6
 
 
@@ -439,8 +439,8 @@ async def spc_synchronous_frames_and_figures(dut):
     assert out == [(s.nibbles(), SPC_GOOD, 1008)] * 2, out
     assert not s.errors, s.errors
     dut._log.info(f"B2 SPC: sensor saw {s.seen}")
-    assert clocks(s.seen["low_ns"]) == 8 * (L + 2) and abs(s.seen["low_ut"] - 2.75) < 0.05
-    assert 100e3 <= s.seen["idle_before_trigger_ns"] < 112e3
+    assert L == 48 and clocks(s.seen["low_ns"]) == 8 * (L + 2) and abs(s.seen["low_ut"] - 2.75) < 0.05
+    assert 100e3 <= s.seen["idle_before_trigger_ns"] < 120e3
 
 
 @cocotb.test()

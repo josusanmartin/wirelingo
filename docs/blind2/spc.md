@@ -39,7 +39,7 @@ and on the RTL (`spc_synchronous_frames_and_figures`).
 | Sensor clock | +-20 % | frames read at 2.4 to 3.6 us per unit time, every nibble value; the 2 us setting at -20 % (1.6 us) too |
 | Nibble | 12 to 27 unit times, falling edge to falling edge | 11.6 and 27.4 round to 0 and 15; 11 and 28 are RANGE |
 | Synchronisation period | 56 unit times | reported in ticks: 1008 at 3 us, within 1 tick at every clock tried |
-| Idle before the next trigger | 90 us after the end pulse's falling edge | 110 us |
+| Idle before the next trigger | 90 us after the end pulse's falling edge | 110 us (model) and 113 us (RTL, another CRC nibble): 100 us of quiet after the last nibble's arithmetic |
 | No answer | (frame at most 1 ms) | NORESP 400 us after the release |
 
 ## Not covered
@@ -94,7 +94,8 @@ thresholds (1.1 to 1.8 V) are inside 3.3 V logic. The sensor needs its own 5 V.
   end before the next falling edge. At the 2 us unit-time setting 20 % fast
   the shortest nibble is 19.2 us (`test_two_microsecond_unit_time_setting`).
 * My own error: predicted 100 to 104 us of idle before a retrigger; it is 110
-  (the quiet time starts after the last nibble's arithmetic).
+  to 113 (the quiet time starts after the last nibble's arithmetic, whose
+  length depends on the nibble). The RTL test's first bound was wrong for it.
 
 ## Sources and how they were read
 

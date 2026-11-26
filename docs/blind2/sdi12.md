@@ -27,9 +27,10 @@ specification's own examples.
 
 **The simulated rate.** An exchange lasts 80 ms and more. Two model tests run
 it at the real divider (`test_true_rate_*`: 4 million clocks each). Every
-other model test and both RTL tests run the same program with CLKDIV 25 and a
-sensor whose times are all a fiftieth: the same waveform in ticks, not 1200
-baud. So the true rate is model evidence only.
+other model test runs the same program with CLKDIV 25 and a sensor whose
+times are all a fiftieth, and both RTL tests with CLKDIV 10 and 1/125: the
+same waveform in ticks, not 1200 baud. So the true rate is model evidence
+only.
 
 ## Timing figures
 

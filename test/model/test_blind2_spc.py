@@ -106,15 +106,17 @@ def test_synchronous_frame_and_figures():
 
 
 def test_retrigger_waits_for_the_sensor():
-    """Triggers queued back to back: the next one comes 110 us after the end
-    pulse's falling edge (the sensor asks for 90): 100 us of quiet line,
-    counted from the end of the last nibble's arithmetic."""
+    """Triggers queued back to back: the next one comes 100 us of quiet line
+    after the last nibble's arithmetic, which lasts 8 to 16 us with the
+    nibble's value: 110 us here after the end pulse's falling edge (the sensor
+    asks for 90)."""
     r = Rig()
     out = r.trigger(low_ticks(SYNC_TYP_UT), count=3)
     assert [o[1] for o in out] == [GOOD] * 3
     assert not r.dev.errors, r.dev.errors
     idle = r.dev.seen["idle_before_trigger_ns"]
-    assert 100e3 <= idle < 112e3, idle
+    assert 100e3 <= idle < 120e3, idle
+    assert idle == pytest.approx(110333.3, abs=1)
 
 
 @pytest.mark.parametrize("n_data", [3, 4, 5, 6])
