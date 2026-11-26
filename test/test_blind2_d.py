@@ -28,6 +28,7 @@ from pe import asm, sim
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "model"))
 import max6675_device as mx
+import nrf24_device as nrf
 
 _spec = importlib.util.spec_from_file_location("pe_top_tests_b2d", HERE / "test.py")
 T = importlib.util.module_from_spec(_spec)
@@ -192,3 +193,128 @@ async def max_no_device(dut):
     w = await mx_read(dut, spi)
     fe.stop()
     assert w & 0xFFFF == 0xFFFF and w & MX_NO_DEVICE, hex(w)
+
+
+# ------------------------------------------------------------------ nRF24L01+
+
+NRF_CSN, NRF_SCK, NRF_MOSI, NRF_CE, NRF_MISO, NRF_IRQ = 8, 9, 10, 11, 16, 17   # uo0..uo3, ui0, ui1
+NRF_TICK = 2 * CLK
+
+
+async def nrf_start(dut, dev, ito=0, pull=1):
+    spi = await T.setup(dut, clock_ns=CLK)
+    ins = Inputs(spi, pull | 2)
+    await spi.write(sim.A_POUT, [1 << NRF_CSN])           # CSN high before the core runs
+
+    def look(t, uo, uio_out, uio_oe):
+        dev.feed(t, uo & 1, (uo >> 1) & 1, (uo >> 2) & 1, (uo >> 3) & 1)
+
+    def act(t):
+        v, oe = dev.drive(t)
+        ins.set(0, v if oe else pull)
+        ins.set(1, dev.irq(t))
+
+    fe = FarEnd(dut, look, act, dev.next_change)
+    prog = asm.assemble((FW / "nrf24_spi.pasm").read_text(),
+                        {"CSN": NRF_CSN, "CE": NRF_CE, "IRQ": NRF_IRQ, "ITO": ito})
+    await T.run_program(spi, 0, prog, side_pins=NRF_SCK, in_pins=NRF_MISO, out_pins=(NRF_MOSI, 1), clkdiv=2 << 8)
+    return spi, fe
+
+
+async def nrf_cmd(dut, spi, c, data=b"", read=0, flags=0):
+    await push(spi, 0, nrf.op(c, data, read, flags))
+    return nrf.unpack(await replies(dut, spi, nrf.nwords(read)), read)
+
+
+@cocotb.test()
+async def nrf_registers_and_figures(dut):
+    """Register writes and reads (one and five bytes), STATUS on the command
+    byte, and the smallest SPI figures the far end saw against Table 22."""
+    dev = nrf.Nrf24()
+    spi, fe = await nrf_start(dut, dev)
+    assert await nrf_cmd(dut, spi, nrf.NOP) == (0x0E, b"")
+    assert await nrf_cmd(dut, spi, nrf.R_REGISTER | nrf.CONFIG, read=1) == (0x0E, b"\x08")
+    addr = bytes([0x11, 0x22, 0x33, 0x44, 0x55])
+    words = nrf.op(nrf.W_REGISTER | nrf.TX_ADDR, addr) + nrf.op(nrf.R_REGISTER | nrf.TX_ADDR, read=5) \
+        + nrf.op(nrf.W_REGISTER | 0x05, b"\x4c") + nrf.op(nrf.R_REGISTER | 0x05, read=1)
+    await push(spi, 0, words)                              # one burst: the frames run back to back
+    got = await replies(dut, spi, 1 + 3 + 1 + 2)
+    assert nrf.unpack(got[1:4], 5) == (0x0E, addr) and nrf.unpack(got[5:7], 1) == (0x0E, b"\x4c")
+    fe.stop()
+    assert bytes(dev.reg5[nrf.TX_ADDR]) == addr and dev.reg[0x05] == 0x4C
+    assert not dev.errors, dev.errors
+    s = dev.seen
+    dut._log.info(f"nRF24: smallest SPI figures at the pads, ns: { {k: round(v, 1) for k, v in s.items()} }")
+    assert s["Tcl"] >= nrf.T_CL and s["Tch"] >= nrf.T_CH and s["period"] >= nrf.T_PERIOD
+    assert s["Tdc"] >= nrf.T_DC and s["Tdh"] >= nrf.T_DH and s["Tcc"] >= nrf.T_CC and s["Tcch"] >= nrf.T_CCH
+    assert s["Tcwh"] >= nrf.T_CWH
+    ticks = {k: round(v / NRF_TICK, 2) for k, v in s.items()}
+    assert ticks == {"Tcc": 6, "Tdc": 3, "Tch": 2, "Tcl": 3, "period": 5, "Tdh": 2, "Tcch": 2, "Tcwh": 14}, ticks
+
+
+@cocotb.test()
+async def nrf_transmit_ce_pulse_irq(dut):
+    """A whole transmission queued in one burst: payload with a CE pulse, a NOP
+    behind an IRQ wait, the STATUS write that clears TX_DS. The far end sends
+    only for a CE pulse of 10 us or more."""
+    dev = nrf.Nrf24(t_air=150_000.0)
+    spi, fe = await nrf_start(dut, dev, ito=1)
+    await nrf_cmd(dut, spi, nrf.W_REGISTER | nrf.CONFIG, b"\x0a")
+    p = bytes(range(0x40, 0x4B))                           # 11 bytes: a last word of 3
+    await push(spi, 0, nrf.op(nrf.W_TX_PAYLOAD, p, flags=nrf.CE_PULSE) + nrf.op(nrf.NOP, flags=nrf.WAIT_IRQ)
+               + nrf.op(nrf.W_REGISTER | nrf.STATUS, bytes([nrf.TX_DS])) + nrf.op(nrf.NOP))
+    st = await replies(dut, spi, 4)
+    fe.stop()
+    assert st[0] == 0x0E and st[1] == 0x0E | nrf.TX_DS and st[3] == 0x0E, [hex(x) for x in st]
+    assert [x[1] for x in dev.sent] == [p]
+    dut._log.info(f"nRF24: CE pulse {dev.ce_pulses[0] / 1e3:.2f} us (Thce >= 10 us)")
+    assert round(dev.ce_pulses[0] / NRF_TICK, 2) == 260 and dev.ce_pulses[0] >= nrf.T_HCE
+    assert not dev.errors, dev.errors
+
+
+@cocotb.test()
+async def nrf_receive_on_irq(dut):
+    """PRX: CE left high; a payload read queued behind an IRQ wait runs when
+    the far end's IRQ falls, with no host round trip. Then MISO's sample point:
+    a far end with Tcd 80 ns reads right, one with 90 ns does not (maximum in
+    Table 22: 55 ns)."""
+    dev = nrf.Nrf24()
+    spi, fe = await nrf_start(dut, dev, ito=1)
+    await nrf_cmd(dut, spi, nrf.W_REGISTER | nrf.RX_PW_P0, b"\x06")
+    await nrf_cmd(dut, spi, nrf.W_REGISTER | nrf.CONFIG, b"\x0b", flags=nrf.CE_HIGH)
+    await push(spi, 0, nrf.op(nrf.R_RX_PAYLOAD, read=6, flags=nrf.WAIT_IRQ))
+    await ClockCycles(dut.clk, 3000)
+    assert (await spi.read(sim.core_reg(0, sim.C_STATUS)))[0] >> 4 & 15 == 0
+    assert bits(dut.uo_out.value) >> 3 & 1 == 1            # CE high: listening
+    dev.deliver(b"hello!", pipe=1)
+    t_irq = now()
+    fe.act(t_irq)
+    st, data = nrf.unpack(await replies(dut, spi, 3), 6)
+    assert data == b"hello!" and st & nrf.RX_DR and (st >> 1) & 7 == 1, (hex(st), data)
+    csn = [f[0] for f in dev.frames if f[1] == nrf.R_RX_PAYLOAD]
+    dut._log.info(f"nRF24: IRQ low to the read's CSN low {csn[0] - t_irq:.0f} ns")
+    assert csn[0] - t_irq <= 7 * NRF_TICK
+    await nrf_cmd(dut, spi, nrf.W_REGISTER | nrf.STATUS, bytes([nrf.RX_DR]), flags=nrf.CE_LOW)
+    assert not dev.errors, dev.errors
+    for t_cd, good in ((80.0, True), (90.0, False)):
+        dev.t_cd = t_cd
+        got = (await nrf_cmd(dut, spi, nrf.R_REGISTER | nrf.RX_ADDR_P0 + 1, read=5))[1]
+        assert (got == b"\xc2" * 5) == good, (t_cd, got)
+    fe.stop()
+
+
+@cocotb.test()
+async def nrf_irq_timeout_and_no_device(dut):
+    """IRQ never falls: after 65536 ticks (2.73 ms, ITO 0) the reply is the
+    time-out word and nothing was sent. Then a missing radio: MISO pulled up,
+    STATUS reads 0xFF and the reply says no device."""
+    dev = nrf.Nrf24()
+    spi, fe = await nrf_start(dut, dev)
+    await push(spi, 0, nrf.op(nrf.R_RX_PAYLOAD, read=4, flags=nrf.WAIT_IRQ))
+    t0 = now()
+    assert await replies(dut, spi, 1) == [nrf.IRQ_TIMEOUT]
+    assert now() - t0 >= 65536 * NRF_TICK and not dev.frames
+    dev.present = False
+    fe.act(now())
+    assert await nrf_cmd(dut, spi, nrf.NOP) == (0xFF | nrf.NO_DEVICE, b"")
+    fe.stop()

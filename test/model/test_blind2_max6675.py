@@ -2,11 +2,15 @@
 (max6675_device.py), which sees only pad levels. docs/blind2/max6675.md.
 
 The chip runs at 48 MHz with CLKDIV 6 (a 125 ns tick). The conversion wait is
-(CONV + 1) * 64 ticks; most tests shorten it together with the far end's
-conversion time (0.22 s at 48 MHz is 10.6 million clocks per read), and one
-test runs the shipped CONV against the datasheet's 0.22 s."""
+(CONV + 1) * 64 ticks; the tests shorten it together with the far end's
+conversion time (0.22 s at 48 MHz is 10.6 million clocks per read). One test,
+run only with BLIND2_SLOW=1, measures the shipped CONV against the
+datasheet's 0.22 s."""
+import os
 import pathlib
 import sys
+
+import pytest
 
 from pe import asm, host, isa
 from pe.modelhost import ModelHost
@@ -204,24 +208,37 @@ def test_far_end_catches_a_fast_clock():
     assert any("4.3 MHz" in e for e in r.dev.errors)
 
 
+def test_conversion_wait_is_exactly_the_formula():
+    """CS high before a read is (CONV + 1) * 64 ticks plus 3, measured for two
+    values of CONV. By that formula the shipped CONV gives 240.008 ms against
+    the 220 ms maximum conversion time (the next test measures it)."""
+    for conv in (30, 300):
+        r = Rig(conv=conv)
+        r.read()
+        assert round(r.dev.seen["cs_high"], 3) == wait_ns(conv) + 3 * 125 and not r.dev.errors
+    assert wait_ns(CONV_SHIPPED) >= mx.T_CONV_NS and wait_ns(CONV_SHIPPED) == 240.008e6
+
+
+@pytest.mark.skipif(not os.environ.get("BLIND2_SLOW"), reason="3.8 million clocks: set BLIND2_SLOW=1")
 def test_shipped_conversion_wait_against_the_datasheet():
-    """The shipped CONV against the 0.22 s maximum conversion time. Run with
-    CLKDIV 1 at an 8 MHz clock: the same 125 ns tick as CLKDIV 6 at 48 MHz, a
-    sixth of the clocks to simulate. CS high measures 240.008 ms."""
-    r = Rig(mx.Max6675(), conv=CONV_SHIPPED, clkdiv=1 << 8, clk_ns=125.0)
+    """The shipped CONV against the datasheet's 0.22 s, start to first read.
+    Run with CLKDIV 2 at a 16 MHz clock: the same 125 ns tick as CLKDIV 6 at
+    48 MHz and a third of the clocks to simulate. (Not CLKDIV 1 at 8 MHz: the
+    synchroniser's 2 clocks would then be 2 ticks and SO would be read at the
+    SCK fall itself. A slower clock keeps the output waveform, not the input
+    sample point.)"""
+    r = Rig(mx.Max6675(), conv=CONV_SHIPPED, clkdiv=2 << 8, clk_ns=62.5)
     r.dev.temp = 0x321
-    assert wait_ns(CONV_SHIPPED) >= mx.T_CONV_NS
     core = r.mh.chip.cores[0]
-    r.step()
-    for n in range(2):
-        core.txf.append(1)
-        while not r.rx:
-            if core.dcnt > 2:              # inside the wait loop's delay: nothing moves on the pins
-                for _ in range(core.dcnt - 1):
-                    r.mh.chip.step(r.mh.ui, 0)
-            r.step()
-        assert (r.rx.pop() >> 3) & 0xFFF == 0x321
+    core.txf.append(1)
+    while not r.rx:
+        if core.dcnt > 2:                  # inside the wait loop's delay: nothing moves on the pins
+            for _ in range(2 * (core.dcnt - 1)):
+                r.mh.chip.step(r.mh.ui, 0)
+        r.step()
+    assert (r.rx.pop() >> 3) & 0xFFF == 0x321
     assert not r.dev.errors, r.dev.errors
     assert all(f for _, _, f, _ in r.dev.reads)
     print(f"\nCS high before a read: {r.dev.seen['cs_high'] / 1e6:.4f} ms (conversion <= 220 ms)")
+    assert r.dev.seen["cs_high"] >= mx.T_CONV_NS
     assert round(r.dev.seen["cs_high"]) == (CONV_SHIPPED + 1) * 64 * 125 + 3 * 125
