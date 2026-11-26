@@ -5,6 +5,7 @@ cores**, not as fixed peripherals. This page maps each claim to its evidence
 and the command that reproduces it. Setup is in the README and in
 [verification.md](verification.md#verification-in-one-paragraph) (Python venv, OSS
 CAD Suite).
+To write and run a program of your own, start with [first-program.md](first-program.md).
 
 ## What is new
 

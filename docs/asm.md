@@ -2,6 +2,7 @@
 
 The assembler lives in `tools/pe/asm.py`. The instruction semantics are in
 [isa.md](isa.md).
+New here? [Write your first program](first-program.md) takes one file from source to the demo board.
 
 ```python
 from pe import asm, host
