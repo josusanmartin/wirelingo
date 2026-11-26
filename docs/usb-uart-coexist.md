@@ -31,10 +31,15 @@ pair.
   capture, and a USB STALL, a UART bad STOP, a clear and a rearm without
   either core disturbing the other. On `main` (`d61f548`) the file passes,
   3 tests including both cases, in the model suite.
-* FPGA: `uart_rx_capture_peer` ran on the KV260 build live beside a
-  capturing core 0 and was rearmed while core 0 ran
+* FPGA, earlier image: `uart_rx_capture_peer` ran on the KV260 build live
+  beside a capturing core 0 and was rearmed while core 0 ran
   ([uart-capture-host.md](uart-capture-host.md#on-the-fpga-build-2026-10-14)).
-  It has not run there beside USB.
+  It has not run there beside USB. The image changed on 2026-11-26 (it reads
+  the start bit again at mid-bit,
+  [uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers))
+  and the current one has not run on the KV260.
+* RTL simulation, the current `uart_rx_capture_peer` alone on core 1, no
+  USB: `test_uart_capture_false_starts` in `test/test_uart_capture_host.py`.
 * Not run: RTL or gate-level simulation of this pair, a board, full-speed
   USB, electrical USB or a real SPI loading host.
 

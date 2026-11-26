@@ -530,6 +530,11 @@ These are the limits the repository records. None of them is ranked here.
 * `uart_rx`, `i2c_master`, `can_rx` and `usb_enum` as changed by `fault-fixes`
   are verified on the model and in RTL simulation only, not at gate level or on
   the FPGA (`docs/fault-testing.md`).
+* `uart_rx_packed`, `uart_rx_capture` and `uart_rx_capture_peer` as changed
+  on 2026-11-26 (they read the start bit again at mid-bit) are likewise
+  verified on the model and in RTL simulation only; their FPGA runs and the
+  Lean UART-IN1 comparison are of the earlier images
+  (`docs/uart-rx-timing.md`).
 * Host-port behaviour outside its timing contract, and metastability
   (`docs/review.md`, "Still open").
 * Fast-corner hold passes by 0.095 ns, the thinnest margin (`docs/guide.md`,

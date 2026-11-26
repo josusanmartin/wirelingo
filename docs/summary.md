@@ -177,7 +177,10 @@ receipts (`uart_rx`, `i2c_master`, `can_rx`, `usb_enum`, `usb_fs_dev`,
 `usb_ls_dev`, `usb_ls_tx`). The 3-core release run's gate-level suite
 (2026-11-16) ran the version of that day of all of them but `can_rx`, which
 has no gate-level test; `i2c_master`'s timing has changed since
-([release.md](release.md#firmware-changes-after-the-release)). Their FPGA
+([release.md](release.md#firmware-changes-after-the-release)). Three more
+changed on 2026-11-26 (`uart_rx_packed`, `uart_rx_capture`,
+`uart_rx_capture_peer`: a start-bit check) and have model and RTL-simulation
+evidence only. Their FPGA
 results apply to them only after a rerun; the
 [firmware table](verification.md#what-runs-on-it) and
 [verification-story.md](verification-story.md) say which run used which

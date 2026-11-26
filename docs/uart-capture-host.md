@@ -28,19 +28,34 @@ reads 3904 and 2112 clocks; first drain plus second arm 7072 clocks. Other
 lengths (1, 3, 4, 5 and 31 bytes) and baud offsets of ±3 % (for 32 bytes)
 are covered on the cycle model at 48 MHz
 ([uart-rx-timing.md](uart-rx-timing.md#independent-pin-cases-and-measured-boundaries)),
-and the KV260 build ran the same corners ([below](#on-the-fpga-build-2026-10-14)).
+and the KV260 build ran the same corners with the image as it was before
+2026-11-26 ([below](#on-the-fpga-build-2026-10-14)).
 
 **Evidence.**
 
 * RTL simulation (Icarus Verilog, top level with behavioral SRAM):
-  `test/test_uart_capture_host.py`, one test, through the real serial host
-  port.
-* Cycle model: `test/model/test_uart_capture.py` (208 tests).
+  `test/test_uart_capture_host.py`, two tests, through the real serial host
+  port: `test_capture_rearm`, the run this page describes, and
+  `test_uart_capture_false_starts` (added 2026-11-26), where a short low
+  pulse on the idle line must not be taken for a frame.
+* Cycle model: `test/model/test_uart_capture.py` (208 tests), and
+  `test/model/test_uart_false_start.py` for the start-bit check.
 * The MicroPython board code: cycle model only.
-* FPGA: `uart_rx_capture`, `uart_rx_packed`, `uart_rx_capture_peer` and
-  `uart_rx_mailbox` ran on the KV260 build with generator-played lines
-  ([below](#on-the-fpga-build-2026-10-14)).
-* Not run: gate level, a demo board, a real external UART, silicon.
+* **The image changed on 2026-11-26**: it reads the start bit again at
+  mid-bit and drops a pulse that is over by then
+  ([uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
+  The two records below are of the earlier image; the current one has model
+  and RTL-simulation evidence only.
+* FPGA, earlier images: `uart_rx_capture`, `uart_rx_packed`,
+  `uart_rx_capture_peer` and `uart_rx_mailbox` ran on the KV260 build with
+  generator-played lines ([below](#on-the-fpga-build-2026-10-14)). The first
+  three have changed since and have not run there again; `uart_rx_mailbox`
+  is unchanged.
+* Gate level, earlier image: `test_capture_rearm` passed functionally on the
+  historical fo6 netlist on 2026-11-02, outside the release gate
+  ([release-evidence.md](release-evidence.md)). No gate-level run of the
+  current image is recorded.
+* Not run: a demo board, a real external UART, silicon.
 
 ## Contract
 
@@ -83,13 +98,14 @@ python test/test_uart_capture_host.py --output /tmp/uart-capture-fresh
 
 The output directory must be fresh or empty; the default is a fresh
 temporary directory. The unchanged SPI runner selects only
-`test_uart_capture_host.test_capture_rearm`, and uses the actual top-level
+`test_uart_capture_host.test_capture_rearm` (not the module's second test,
+`test_uart_capture_false_starts`), and uses the actual top-level
 RTL with behavioral SRAM, host SCK at 8 system clocks, a 230000-clock ledger
 and the existing 108-second inner timeout. It keeps the time-0 runtime maps,
 normal pygpi delegates, exact argv and test guards and `-none` waveform
 suppression. Nothing is installed or bootstrapped.
 
-The one test cold-loads once, then captures 32 bytes with a low final STOP
+That test cold-loads once, then captures 32 bytes with a low final STOP
 and three distinct bytes with valid STOPs, without reset or reload. Its
 rational 115200-baud source begins at absolute cycles 24000 and 190000; all
 input slots are declared in advance and advance independently of host
@@ -186,6 +202,15 @@ RTL with generator-played 8N1 lines: see fpga/kv260/README.md, "SPI and UART
 firmware on hardware" (`fpga/kv260/host/spi_uart_demo.py`). All runs passed;
 the results equal the cycle model's. That is fabric timing, not the IHP pads
 or silicon, and the sources are our models, not an external UART.
+
+These runs are of the images as they were on 2026-10-14. `uart_rx_capture`,
+`uart_rx_packed` and `uart_rx_capture_peer` changed on 2026-11-26 (the
+start-bit check; still 19, 13 and 19 words) and have not run on the KV260
+since. On lines without a glitch the old and the new images are equal clock
+for clock on the cycle model
+([uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)),
+but that is a model result: the FPGA result applies to the current images
+only after a rerun there.
 
 ## Run history
 

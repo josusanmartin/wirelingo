@@ -74,6 +74,8 @@ QSFP-style, PMBus), `pps_capture`, `eth10_reply`, the blind-test firmware or
 v0.3's three programs.
 Four of those programs (UART RX, I2C master, CAN RX
 and the autonomous USB device) were changed afterwards, on 2026-11-03, and
+three more (the packed and the two declared-length UART receivers) on
+2026-11-26; they
 need an FPGA rerun before those results apply to them. None of it has run on
 silicon yet.
 The release build's netlist is formally proved equivalent to the v0.3

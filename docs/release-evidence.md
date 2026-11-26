@@ -840,7 +840,12 @@ Host-workflow modules at gate level (2026-11-02), also supplementary and functio
 `test_spi_packed_host` 1/1 (`glm.ldn0okrb`, `b4c09537…d8dd`),
 `test_spi_preloaded_host` 1/1 (`glm.1uhplvjn`, `7b4e62aa…ba44`),
 `test_uart_capture_host` 1/1 (`glm.cuwsqxi6`, `f27a1435…7e19`). Receipts are under
-`pfsdf-61af9b2/test/sim_build/` on runner1.
+`pfsdf-61af9b2/test/sim_build/` on runner1. The `test_uart_capture_host` receipt is
+of `uart_rx_capture` as it was then: the image changed on 2026-11-26 (it reads the
+start bit again at mid-bit), and the module's second test, added with that change,
+has no gate-level run. The current image is verified on the model and in RTL
+simulation only
+([uart-rx-timing.md](uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
 
 ## Recorded release: fo6 with software 4f5179d (2026-10-14)
 

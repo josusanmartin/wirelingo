@@ -34,6 +34,15 @@ with the earlier firmware and apply to that firmware only. The changed
 firmware needs a rerun on the KV260 before they apply to it. No RTL was
 changed.
 
+**And on 2026-11-26:** `uart_rx_capture`, `uart_rx_capture_peer` and
+`uart_rx_packed` (still 19, 19 and 13 words) now read the start bit again at
+mid-bit, as `uart_rx` does, so a short low pulse on an idle line is no
+longer taken for a frame
+([docs/uart-rx-timing.md](../../docs/uart-rx-timing.md#start-bit-check-in-the-packed-and-declared-length-receivers)).
+Their runs [below](#spi-and-uart-firmware-on-hardware-2026-10-14-hostspi_uart_demopy)
+are of the earlier images. The current images are verified on the cycle
+model and in RTL simulation only and have not run on the KV260.
+
 ## Design
 
 `kv260_top.v` wraps `tt_um_josusanmartin_protoemu`, staged for FPGA by
@@ -568,6 +577,12 @@ run in simulation, on the same FPGA build of the chip RTL. What ran is the RTL
 on an FPGA (fabric timing, inferred RAM, no IHP pads), not silicon. Every line
 is a uio pad driven by a core or by pe_lab; no PMOD pin was enabled.
 
+The three rows marked "(earlier image)" below ran `uart_rx_capture`,
+`uart_rx_packed` and `uart_rx_capture_peer` as they were on 2026-10-14. Those
+three programs changed on 2026-11-26 (a start-bit check, at the top of this
+page); the current images have not run on the board. `uart_rx_mailbox` and
+the SPI masters are unchanged.
+
     ssh "$WL_KRIA" sudo python3 -u protoemu/fpga/kv260/host/spi_uart_demo.py --save su50.json
     python3 fpga/kv260/host/spi_uart_demo.py --model --save m.json      # the same runs on the cycle model (about 4 min)
     scp "$WL_KRIA":su50.json /tmp/ && python3 fpga/kv260/host/spi_uart_demo.py compare /tmp/su50.json m.json
@@ -625,9 +640,9 @@ after the start offset, flags and data are equal):
 | spi_master_packed | la_capture, all four modes, CLKDIV 8, a 5- and a 3-byte message queued | PASS. Two CS frames with exactly 40 and 24 sample edges, wire = TX, RX right. CPHA0: CS low to first edge 3 ticks, last edge to CS high 1 tick, 4 ticks per bit (32 per byte); CPHA1: 2 and 5 ticks, 5 ticks per bit (40 per byte); CS high 8 ticks between the messages |
 | spi_master_preloaded_once | SPI device, mode 0, CLKDIV 3 | PASS. 1, 3, 4, 5, 31, 32 and 32 bytes, each armed by `spipacked.preload_plan` (disable, R0/R1, FIFO burst, start) without reset or reload, completion polled: HALT, no fault, exact RX count, decode right, STATUS empty after the drain, CS high and SCK low; exactly 8 N rises and MOSI right |
 | spi_master_preloaded_once | la_capture, CLKDIV 8, 32 and 5 bytes | PASS. One CS frame each, 256 / 40 sample edges, wire = TX, RX right, HALT; CS low to first edge 3 ticks, final CS hold 1 tick (the header's "1 tick, not 4 clocks") |
-| uart_rx_capture | generator -> uio0, core 0, 115200 | PASS. The native test's pair on one load: 32 bytes with a low final STOP -> HALT, all 32 bytes kept, F0 = 1, the extra frame not taken; FCLR/rearm, `39 d3 81` -> `0x81d33900`, F0 = 0. Lengths 1, 4, 5, 31 right; 32 bytes at the model test's corners (-3 % / +3 % baud, 51-clock phase, 2-clock jitter) right; 3 and 4 bytes with a low final STOP and a break -> HALT, F0 = 1; under-supply (5 declared, 4 sent): no HALT, 1 word, R1 = 1. Outside the qualified +-3 %: -4 % and -5 % right; -6 %, -7 % HALT with wrong data and F0; +4 % to +7 % no HALT (6-7 words) and F0, identical to the model |
-| uart_rx_packed | generator -> uio0, 115200 | PASS. 32 bytes unattended: 8 words = the bytes; 30 bytes: 7 words (the last 2 stay in ISR, no flush, as documented); a low STOP on byte 5 of 16: F0 = 1, all 4 words kept; 160 random bytes back to back (14.9 ms) drained by the host while arriving: all right, F0 = 0 |
-| uart_rx_capture_peer | generator -> uio1, core 1 (F6), alongside uart_rx_capture on core 0 | PASS. Overlapping: core 0 32 bytes at 115200 (F0 = 0) and core 1 7 bytes at 57600 with a low final STOP (F6 = 1, data kept). Then core 0 capturing 32 bytes at 19200 (17.7 ms) while core 1 took a 4-byte message at 115200, was drained and rearmed by `uartcapture_peer.capture_plan` (core 0's enable kept, CTRL read 0x3) and took a second: all right, F0 = F6 = 0. Live two-core operation, which docs/uart-capture-host.md lists as not qualified by its native test |
+| uart_rx_capture (earlier image) | generator -> uio0, core 0, 115200 | PASS. The native test's pair on one load: 32 bytes with a low final STOP -> HALT, all 32 bytes kept, F0 = 1, the extra frame not taken; FCLR/rearm, `39 d3 81` -> `0x81d33900`, F0 = 0. Lengths 1, 4, 5, 31 right; 32 bytes at the model test's corners (-3 % / +3 % baud, 51-clock phase, 2-clock jitter) right; 3 and 4 bytes with a low final STOP and a break -> HALT, F0 = 1; under-supply (5 declared, 4 sent): no HALT, 1 word, R1 = 1. Outside the qualified +-3 %: -4 % and -5 % right; -6 %, -7 % HALT with wrong data and F0; +4 % to +7 % no HALT (6-7 words) and F0, identical to the model |
+| uart_rx_packed (earlier image) | generator -> uio0, 115200 | PASS. 32 bytes unattended: 8 words = the bytes; 30 bytes: 7 words (the last 2 stay in ISR, no flush, as documented); a low STOP on byte 5 of 16: F0 = 1, all 4 words kept; 160 random bytes back to back (14.9 ms) drained by the host while arriving: all right, F0 = 0 |
+| uart_rx_capture_peer (earlier image) | generator -> uio1, core 1 (F6), alongside uart_rx_capture on core 0 | PASS. Overlapping: core 0 32 bytes at 115200 (F0 = 0) and core 1 7 bytes at 57600 with a low final STOP (F6 = 1, data kept). Then core 0 capturing 32 bytes at 19200 (17.7 ms) while core 1 took a 4-byte message at 115200, was drained and rearmed by `uartcapture_peer.capture_plan` (core 0's enable kept, CTRL read 0x3) and took a second: all right, F0 = F6 = 0. Live two-core operation, which docs/uart-capture-host.md lists as not qualified by its native test |
 | uart_rx_mailbox | generator -> uio1, core 1, READY uo0, byte on V24..V31; the host clears F7 as usb_uart_byte's core 0 does after a valid DATA ACK | PASS. 6 frames 4 ms apart, frame 3 with a low STOP: the 5 good bytes published with F7, READY low whenever F7 was seen and high again after FCLR F7; the bad frame discarded with F6 = 1 |
 
 **Not run.** `usb_uart_byte`, `usb_uart_batch4`, `usb_uart_overlap4` and
