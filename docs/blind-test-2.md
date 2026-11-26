@@ -100,8 +100,19 @@ Every page lists its own. The ones met more than once:
 * How a far-end model's step relates to the model's `outputs()`, and that
   `ModelHost.pop_all` steps the chip, had to be read from the tools' source.
 
-These are recorded here as found. Fixing them is a change to the docs and
-tools made after the test, not part of it.
+These are recorded here as found, and the pages under [blind2/](blind2/) are
+left as the agents wrote them. The documentation gaps were closed after the
+test, not as part of it: [isa.md](isa.md) §2 (the pads after reset, `PIN_OUT`
+before `OD_MASK`, the round trip in clocks and what a slower chip clock does
+to the input sample point), §4.2 and §4.3 (the delay after a jump that is
+not taken; side-set on a stalled instruction), §4.5 (the CRC tap as a parity
+register); [asm.md](asm.md) (`assemble_all`, the profile `host.load_program`
+checks against, what loading a program does not write);
+[first-program.md](first-program.md#5-test-it-against-a-model-of-the-far-end)
+(writing a far end: a model step against `outputs()`, the host calls that
+step the chip). The tool gap is still open: no assembler directive and no
+option of `pe.run` or `pe.export` sets CRCCTRL, so a program that uses the
+CRC tap still cannot be run by `pe.run`.
 
 ## Gate level
 
