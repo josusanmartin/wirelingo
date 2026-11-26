@@ -3,7 +3,9 @@ still assembles to the words recorded in firmware_words.json, under each of a
 fixed list of define sets. The record was made with the assembler as it was
 before the strict checks of test_asm_strict.py and before the firmware header
 comments were rewritten, so it shows that neither changed one word, wrap,
-label or pin directive of an existing program.
+label or pin directive of an existing program. The five eth10_48 programs
+came later and were recorded with the strict assembler: for them the record
+only pins the words from then on.
 
 After a deliberate firmware change: PYTHONPATH=tools python3 test/model/test_firmware_words.py --write
 """

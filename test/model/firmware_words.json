@@ -39,6 +39,31 @@
   1,
   59
  ],
+ "eth10_48_echo_rx.pasm": [
+  "019c2bd19bdcb8a2cd1dd369d47702843d9ab2044a8eb664a950348c3818fa9c",
+  3,
+  768
+ ],
+ "eth10_48_echo_tx.pasm": [
+  "ba8f9de8a8f81897548e0158dd05cbee72c08e39d3299ced1b29177372bf5837",
+  3,
+  738
+ ],
+ "eth10_48_rx.pasm": [
+  "a75e4621e1c98eb82d8ae52123e9fd6007f6f35526d77891aa046186c5c54697",
+  5,
+  200
+ ],
+ "eth10_48_tx.pasm": [
+  "777d43c0d32742f31c32fea699916f78fb4e712749c576f9919df8262fd0be39",
+  3,
+  198
+ ],
+ "eth10_48_tx_fcs.pasm": [
+  "4ddad980c65a1fc88466f2c841bd25cdec1a6313597df50f16a7706ee885e058",
+  3,
+  540
+ ],
  "eth10_match.pasm": [
   "1de474e561a7a14361cdc34108ed08a69af5dceb50ba759dd2882fae58563806",
   4,
