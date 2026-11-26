@@ -250,7 +250,17 @@ let () =
             (py_hex c.clkdiv)
             (py_hex c.pinctrl0)
             (py_hex c.pinctrl1);
-          Printf.printf "        shiftctrl=%s, wrap=0x%x)\n" (py_hex c.shiftctrl) wrap)))
+          (* `.data` table words by index: the board's loader would otherwise
+             check them as jumps (as python -m pe.export prints them) *)
+          let tables =
+            if prog.data = []
+            then ""
+            else
+              Printf.sprintf
+                ", data=[%s]"
+                (String.concat ", " (List.map string_of_int (List.sort compare prog.data)))
+          in
+          Printf.printf "        shiftctrl=%s, wrap=0x%x%s)\n" (py_hex c.shiftctrl) wrap tables)))
   in
   let fail m =
     Printf.eprintf "wl_export: error: %s\n" m;
