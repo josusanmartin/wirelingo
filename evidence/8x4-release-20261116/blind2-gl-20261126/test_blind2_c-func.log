@@ -1,0 +1,33 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_blind2_c  functional  outputs ~/protoemu-flow/w5-improve/out2/test_blind2_c-func
+03:23:11Z started tm_display_and_key
+03:23:11Z started tm_nack_and_absent
+03:23:11Z started mbus_snd_nke
+03:23:11Z started mbus_req_ud2_bad_checksum
+03:24:01Z finished tm_nack_and_absent: exit 0 after 50 s
+03:24:06Z started mbus_req_ud2
+03:24:36Z finished tm_display_and_key: exit 0 after 85 s
+03:24:41Z started rdm_get
+03:26:21Z finished mbus_snd_nke: exit 0 after 190 s
+03:26:26Z started rdm_bad_checksum
+03:29:06Z finished mbus_req_ud2_bad_checksum: exit 0 after 355 s
+03:29:06Z finished rdm_get: exit 0 after 265 s
+03:29:11Z started rdm_discovery
+03:29:11Z started psi5_three_slots_parity
+03:29:51Z finished rdm_bad_checksum: exit 0 after 205 s
+03:29:56Z started psi5_crc_frames
+03:30:01Z finished mbus_req_ud2: exit 0 after 355 s
+03:31:16Z finished psi5_three_slots_parity: exit 0 after 125 s
+03:32:21Z finished psi5_crc_frames: exit 0 after 145 s
+03:36:01Z finished rdm_discovery: exit 0 after 410 s
+[tm_display_and_key] PASS (85 s)
+[tm_nack_and_absent] PASS (50 s)
+[mbus_snd_nke] PASS (190 s)
+[mbus_req_ud2_bad_checksum] PASS (355 s)
+[mbus_req_ud2] PASS (355 s)
+[rdm_get] PASS (265 s)
+[rdm_bad_checksum] PASS (205 s)
+[rdm_discovery] PASS (410 s)
+[psi5_three_slots_parity] PASS (125 s)
+[psi5_crc_frames] PASS (145 s)
+gl_module_test: 10/10 passed
+receipt: ~/protoemu-flow/w5-improve/out2/test_blind2_c-func/receipt.json

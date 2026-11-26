@@ -1,0 +1,39 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_blind2_b  functional  outputs ~/protoemu-flow/w5-improve/out2/test_blind2_b-func
+03:43:23Z started mb_read_register_115200
+03:43:23Z started mb_bad_lrc_is_reported
+03:43:23Z started mb_silence_is_reported
+03:43:23Z started biss_cycles_8mhz_with_line_delay
+03:43:53Z finished biss_cycles_8mhz_with_line_delay: exit 0 after 30 s
+03:43:58Z started biss_faults_are_reported
+03:44:28Z finished biss_faults_are_reported: exit 0 after 30 s
+03:44:33Z started biss_1mhz_36_bits
+03:44:58Z finished biss_1mhz_36_bits: exit 0 after 25 s
+03:45:03Z started sirc_carrier_real_divider
+03:45:33Z finished mb_read_register_115200: exit 0 after 130 s
+03:45:38Z started sirc_tx_to_rx_through_a_receiver_module
+03:45:38Z finished mb_bad_lrc_is_reported: exit 0 after 135 s
+03:45:43Z started sirc_rx_reports_13_bits
+03:46:18Z finished mb_silence_is_reported: exit 0 after 175 s
+03:46:23Z started knx_send_and_be_acknowledged
+03:46:33Z finished sirc_rx_reports_13_bits: exit 0 after 50 s
+03:46:38Z started knx_receive_ack_then_nak
+03:47:23Z finished sirc_tx_to_rx_through_a_receiver_module: exit 0 after 105 s
+03:47:28Z started knx_arbitration_lost
+03:47:58Z finished sirc_carrier_real_divider: exit 0 after 175 s
+03:47:58Z finished knx_send_and_be_acknowledged: exit 0 after 95 s
+03:48:48Z finished knx_receive_ack_then_nak: exit 0 after 130 s
+03:48:53Z finished knx_arbitration_lost: exit 0 after 85 s
+[mb_read_register_115200] PASS (130 s)
+[mb_bad_lrc_is_reported] PASS (135 s)
+[mb_silence_is_reported] PASS (175 s)
+[biss_cycles_8mhz_with_line_delay] PASS (30 s)
+[biss_faults_are_reported] PASS (30 s)
+[biss_1mhz_36_bits] PASS (25 s)
+[sirc_carrier_real_divider] PASS (175 s)
+[sirc_tx_to_rx_through_a_receiver_module] PASS (105 s)
+[sirc_rx_reports_13_bits] PASS (50 s)
+[knx_send_and_be_acknowledged] PASS (95 s)
+[knx_receive_ack_then_nak] PASS (130 s)
+[knx_arbitration_lost] PASS (85 s)
+gl_module_test: 12/12 passed
+receipt: ~/protoemu-flow/w5-improve/out2/test_blind2_b-func/receipt.json

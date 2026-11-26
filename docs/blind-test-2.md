@@ -14,7 +14,8 @@ docs failed to say.
 models written from each protocol's specification. Nothing in round 2 has run
 in an FPGA or against a real device, no analog front end exists, and several
 specifications were read from secondary sources (each page says which).
-Gate level: see [the end of this page](#gate-level).
+The RTL tests also pass at gate level on the release netlist, functionally
+([the end of this page](#gate-level)).
 
 ## Conditions
 
@@ -116,6 +117,8 @@ CRC tap still cannot be run by `pe.run`.
 
 ## Gate level
 
-Not run when this page was written. The RTL tests were written to run
-unchanged on the release netlist with `flow/gl_module_test.py`; any such run
-is recorded below with its date and receipt.
+The agents ran nothing at gate level. Afterwards, on 2026-11-26, the four RTL
+test modules ran unchanged on the 3-core release netlist with
+`flow/gl_module_test.py`: **44 of 44 pass**, functionally (no SDF delays, so
+this shows the netlist's logic and not its timing), at the tests' own 48 MHz
+clock ([receipts and conditions](../evidence/8x4-release-20261116/blind2-gl-20261126/README.md)).

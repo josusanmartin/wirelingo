@@ -1,0 +1,12 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_eth10_48  functional  outputs ~/protoemu-flow/w5-improve/out2/test_eth10_48-func
+03:48:53Z started test_tx_schedule_rtl
+03:48:53Z started test_loopback_rtl
+03:48:53Z started test_usb_and_ethernet_rtl
+03:49:53Z finished test_tx_schedule_rtl: exit 0 after 60 s
+03:52:48Z finished test_loopback_rtl: exit 0 after 235 s
+03:53:13Z finished test_usb_and_ethernet_rtl: exit 0 after 260 s
+[test_tx_schedule_rtl] PASS (60 s)
+[test_loopback_rtl] PASS (235 s)
+[test_usb_and_ethernet_rtl] PASS (260 s)
+gl_module_test: 3/3 passed
+receipt: ~/protoemu-flow/w5-improve/out2/test_eth10_48-func/receipt.json

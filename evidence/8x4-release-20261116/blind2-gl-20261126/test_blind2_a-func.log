@@ -1,0 +1,30 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_blind2_a  functional  outputs ~/protoemu-flow/w5-improve/out2/test_blind2_a-func
+03:17:51Z started mw_write_read_figures
+03:17:51Z started mw_stuck_busy_and_empty_socket
+03:17:51Z started mw_read_sample_point
+03:17:51Z started sdi_break_command_response
+03:18:31Z finished mw_stuck_busy_and_empty_socket: exit 0 after 40 s
+03:18:36Z started sdi_parity_fault_and_no_response
+03:18:41Z finished mw_read_sample_point: exit 0 after 50 s
+03:18:46Z started asi_requests_and_figures
+03:19:21Z finished mw_write_read_figures: exit 0 after 90 s
+03:19:26Z started asi_faulty_responses
+03:19:31Z finished sdi_break_command_response: exit 0 after 100 s
+03:19:36Z started spc_synchronous_frames_and_figures
+03:20:11Z finished asi_requests_and_figures: exit 0 after 85 s
+03:20:16Z started spc_bus_of_two_and_faults
+03:20:21Z finished sdi_parity_fault_and_no_response: exit 0 after 105 s
+03:21:26Z finished spc_synchronous_frames_and_figures: exit 0 after 110 s
+03:21:31Z finished asi_faulty_responses: exit 0 after 125 s
+03:23:11Z finished spc_bus_of_two_and_faults: exit 0 after 175 s
+[mw_write_read_figures] PASS (90 s)
+[mw_stuck_busy_and_empty_socket] PASS (40 s)
+[mw_read_sample_point] PASS (50 s)
+[sdi_break_command_response] PASS (100 s)
+[sdi_parity_fault_and_no_response] PASS (105 s)
+[asi_requests_and_figures] PASS (85 s)
+[asi_faulty_responses] PASS (125 s)
+[spc_synchronous_frames_and_figures] PASS (110 s)
+[spc_bus_of_two_and_faults] PASS (175 s)
+gl_module_test: 9/9 passed
+receipt: ~/protoemu-flow/w5-improve/out2/test_blind2_a-func/receipt.json

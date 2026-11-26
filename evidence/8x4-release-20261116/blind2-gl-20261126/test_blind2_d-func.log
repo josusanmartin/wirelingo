@@ -1,0 +1,42 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_blind2_d  functional  outputs ~/protoemu-flow/w5-improve/out2/test_blind2_d-func
+03:36:02Z started max_read_and_figures
+03:36:02Z started max_sample_point
+03:36:02Z started max_no_device
+03:36:02Z started nrf_registers_and_figures
+03:36:22Z finished max_no_device: exit 0 after 20 s
+03:36:27Z started nrf_transmit_ce_pulse_irq
+03:36:32Z finished max_sample_point: exit 0 after 30 s
+03:36:32Z finished nrf_registers_and_figures: exit 0 after 30 s
+03:36:37Z started nrf_receive_on_irq
+03:36:37Z started nrf_irq_timeout_and_no_device
+03:36:52Z finished max_read_and_figures: exit 0 after 50 s
+03:36:57Z started pb_cycles_and_timing_1m5
+03:36:57Z finished nrf_transmit_ce_pulse_irq: exit 0 after 30 s
+03:37:02Z started pb_faults_reported
+03:37:12Z finished nrf_receive_on_irq: exit 0 after 35 s
+03:37:17Z started pb_500k
+03:38:02Z finished pb_cycles_and_timing_1m5: exit 0 after 65 s
+03:38:07Z started hart_frames_behind_a_modem
+03:38:17Z finished pb_500k: exit 0 after 60 s
+03:38:22Z started hart_tones_true_speed
+03:38:52Z finished nrf_irq_timeout_and_no_device: exit 0 after 135 s
+03:38:57Z started hart_fsk_three_cores
+03:39:02Z finished pb_faults_reported: exit 0 after 120 s
+03:40:02Z finished hart_frames_behind_a_modem: exit 0 after 115 s
+03:40:37Z finished hart_tones_true_speed: exit 0 after 135 s
+03:43:22Z finished hart_fsk_three_cores: exit 0 after 265 s
+[max_read_and_figures] PASS (50 s)
+[max_sample_point] PASS (30 s)
+[max_no_device] PASS (20 s)
+[nrf_registers_and_figures] PASS (30 s)
+[nrf_transmit_ce_pulse_irq] PASS (30 s)
+[nrf_receive_on_irq] PASS (35 s)
+[nrf_irq_timeout_and_no_device] PASS (135 s)
+[pb_cycles_and_timing_1m5] PASS (65 s)
+[pb_faults_reported] PASS (120 s)
+[pb_500k] PASS (60 s)
+[hart_frames_behind_a_modem] PASS (115 s)
+[hart_tones_true_speed] PASS (135 s)
+[hart_fsk_three_cores] PASS (265 s)
+gl_module_test: 13/13 passed
+receipt: ~/protoemu-flow/w5-improve/out2/test_blind2_d-func/receipt.json
