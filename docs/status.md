@@ -34,9 +34,13 @@ Columns: **M** model (cycle-accurate, lockstep-checked against the RTL),
 fo6's signed-off netlist (the historical 6x4, 2-core v0.2 chip) unless the
 row says "3-core", **F** RTL in FPGA fabric (Kria KV260) against the
 other core, a pattern generator or, where it says so, Linux. Column F's
-results are for the v0.2 two-core RTL: the 3-core v0.3 RTL that ships has one
-board run, a smoke test on 2026-11-10 (bring-up, a UART ring over the three
-cores, CRC32 on each, the quad host port), made before the CRC retime of
+results are for the v0.2 two-core RTL: the 3-core v0.3 RTL that ships has
+passed board smoke tests only, on 2026-11-17 at 50 MHz, at 48 MHz and at
+50 MHz with 12 mA pins (bring-up, a UART ring over the three cores, CRC32 on
+each, the quad host port at 199.9 Mbit/s at 50 MHz, and the call, logic
+analyzer, SPI and I2C demos between cores in the fabric). No protocol in
+the table ran there and nothing reached a real far end
+([kv260-3core-bench.md](kv260-3core-bench.md#board-smoke-tests-of-the-three-apps-2026-11-17-rtl-in-fpga-fabric)); an earlier smoke run, 2026-11-10, predates the CRC retime of
 2026-11-12 ([fpga/kv260](../fpga/kv260/README.md)). A **\*** means
 that level was reached by an earlier version of that firmware, and the
 current one needs a rerun there. "Suppl." marks a gate-level run outside the
@@ -170,7 +174,8 @@ yet, so neither archive is published ([docs/release-evidence.md](release-evidenc
   net to 11 loads against the IHP cells' fanout limit of 8), is removed by a
   flow step that buffers such nets after routing ([docs/physical.md](physical.md)).
 * Running on a Kria KV260 FPGA at 50 MHz (the v0.2 RTL; the 3-core v0.3 RTL
-  has one smoke run there, 2026-11-10, before the CRC retime): firmware loads and runs, UART
+  has passed smoke tests there, 2026-11-17, at 50 and 48 MHz, with no far end:
+  [kv260-3core-bench.md](kv260-3core-bench.md#board-smoke-tests-of-the-three-apps-2026-11-17-rtl-in-fpga-fabric)): firmware loads and runs, UART
   crosses real pins in both directions, and the quad host port moves
   193.6 Mbit/s, matching simulation ([fpga/kv260](../fpga/kv260/README.md)).
   That is against the FPGA's own fabric SPI master on the chip's clock; the

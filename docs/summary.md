@@ -167,8 +167,10 @@ a device only. Host-port reads at SCK = clk assume a faster path through the
 pads than Tiny Tapeout's estimate for this process; reads at half the clock
 have margin ([isa.md §6.1](isa.md#61-host-port-spi-1-bit-or-quad)). FPGA runs used 3.3 V FPGA
 pins and, apart from the Linux USB host, far ends that are our own models or
-replayed waveforms; they ran the v0.2 two-core RTL, apart from one smoke run of
-the 3-core v0.3 RTL on 2026-11-10, made before the CRC retime. Seven programs
+replayed waveforms; they ran the v0.2 two-core RTL. The 3-core v0.3 RTL that
+ships has passed board smoke tests only (2026-11-17, at 50 and 48 MHz:
+bring-up, CRC32 on all three cores, the quad host port, demos between cores;
+[kv260-3core-bench.md](kv260-3core-bench.md#board-smoke-tests-of-the-three-apps-2026-11-17-rtl-in-fpga-fabric)). None of the protocols ran on the 3-core RTL against a far end. Seven programs
 have changed since software `5457d8e`, the software of fo6's gate-level
 receipts (`uart_rx`, `i2c_master`, `can_rx`, `usb_enum`, `usb_fs_dev`,
 `usb_ls_dev`, `usb_ls_tx`). The 3-core release run's gate-level suite

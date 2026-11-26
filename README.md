@@ -76,6 +76,9 @@ controller, target and sniffer; USB is a device only.
 **Gate level** is the 3-core release netlist unless it says fo6, the earlier 6x4 chip. **FPGA** runs
 used the earlier two-core RTL. † marks a run of an earlier version of that firmware. **Any**: the
 bit rate is a divider setting; most RTL results were simulated at 50 MHz, the suite's default.
+The 3-core RTL that ships has passed board smoke tests in FPGA fabric (2026-11-17: bring-up, CRC32
+on all three cores, the quad host port, demos between cores) but none of these rows' protocols
+against a far end yet ([docs/kv260-3core-bench.md](docs/kv260-3core-bench.md)).
 
 | Protocol | Firmware | Clock | Evidence |
 |---|---|---|---|

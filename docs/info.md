@@ -66,8 +66,9 @@ checked on the cycle model, which is lockstep-checked against the RTL. An SWD
 debug probe exists on the model only, and is parked.
 Most of these programs have also run on an FPGA build of the v0.2 two-core
 RTL (Kria KV260) against pins-only device models or the other core (the 3-core
-v0.3 RTL that ships has one board smoke run, 2026-11-10, made before the CRC
-retime): not SWD, the two-core USB
+v0.3 RTL that ships has board smoke tests only: bring-up, CRC32 on all three
+cores, the quad host port and demos between cores, 2026-11-17, at 50 and
+48 MHz): not SWD, the two-core USB
 device or the UART-over-USB pairs, and none of the bench firmware (MDIO,
 QSFP-style, PMBus), `pps_capture`, `eth10_reply`, the blind-test firmware or
 v0.3's three programs.
@@ -151,7 +152,7 @@ demo board.
   at 48 MHz, or 192 Mbit/s on the wire in quad mode. The rates were shown at
   a 50 MHz clock in RTL simulation (a quad burst moves 193 Mbit/s of
   payload) and in FPGA fabric (the v0.2 RTL, and the v0.3 RTL in its
-  2026-11-10 smoke run), where the KV260's own fabric SPI master runs on the
+  smoke runs of 2026-11-17), where the KV260's own fabric SPI master runs on the
   chip's 50 MHz clock: 199.9 Mbit/s for 4096-word quad bursts, 193.6 Mbit/s
   for a 64-word write, and 183.6 Mbit/s from a separate 45.93 MHz clock
   (`fpga/kv260/README.md`).
