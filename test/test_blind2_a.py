@@ -25,6 +25,7 @@ from pe import asm, sim
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "model"))
+import asi_device as ad
 import microwire_device as mw
 import sdi12_device as sd
 
@@ -294,3 +295,85 @@ async def sdi_parity_fault_and_no_response(dut):
     assert recs == [SDI_END | SDI_NORESP], recs
     fe.stop()
     assert not dev.errors, dev.errors
+
+
+# ------------------------------------------------------------------ AS-Interface
+
+ASI_TX, ASI_RX = 0, 16                              # uio0 with a pull-up, ui0
+ASI_END, ASI_PARITY, ASI_CODE, ASI_LENGTH, ASI_NORESP = 0x100, 0x400, 0x800, 0x1000, 0x2000
+
+
+def asi_req(cb, addr, info):
+    return (cb << 31) | (addr << 26) | (info << 21)
+
+
+async def asi_start(dut, bus):
+    spi = await T.setup(dut, clock_ns=CLK)
+    dut.pull_up.value = 1 << ASI_TX
+    spi.set_low_inputs(1)
+
+    def feed(t, uo, uio_out, uio_oe):
+        bus.feed(t, (uio_out >> ASI_TX) & 1 if (uio_oe >> ASI_TX) & 1 else 1)
+
+    state = [1]
+
+    def apply(t):
+        v = bus.drive(t)[0]
+        if v != state[0]:
+            state[0] = v
+            spi.set_low_inputs(v)
+
+    fe = FarEnd(dut, bus, feed, apply)
+    prog = asm.assemble((FW / "asi_master.pasm").read_text(), {"TX": ASI_TX, "RX": ASI_RX})
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [0x100001])
+    await T.run_program(spi, 0, prog, out_pins=(ASI_TX, 1), in_pins=ASI_RX)
+    return spi, fe
+
+
+async def asi_ask(spi, *reqs):
+    await spi.write(sim.core_reg(0, sim.C_FIFO), [asi_req(*r) for r in reqs], fixed=True)
+    return [(w & 15, w & 0x3F00, w >> 16) for w in await reply(spi, 0, len(reqs))]
+
+
+@cocotb.test()
+async def asi_requests_and_figures(dut):
+    """Data_Exchange, Read_Status and the broadcast reset, bit for bit on the
+    line; then three requests queued in one SPI burst for the figures: every
+    edge on the 3 us grid, an 84 us request, the next start bit 20 us after
+    the response."""
+    bus = ad.AsiBus(address=1, inputs=0x9, status=0x1)
+    spi, fe = await asi_start(dut, bus)
+    assert not bus.edges                               # idle high since reset: the pull-up
+    assert await asi_ask(spi, (0, 1, 0x06)) == [(0x9, 0, 31)]
+    assert bus.outputs == 0x6 and bus.telegrams[-1] == [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1]
+    assert await asi_ask(spi, (1, 1, ad.READ_STATUS)) == [(0x1, 0, 31)]
+    assert bus.telegrams[-1] == [0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1]
+    assert await asi_ask(spi, (1, 31, 0b10101)) == [(0, ASI_NORESP, 127)]
+    assert bus.telegrams[-1] == [0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1]
+    bus.seen.clear()
+    assert await asi_ask(spi, (0, 1, 1), (0, 1, 2), (0, 1, 3)) == [(0x9, 0, 31)] * 3
+    fe.stop()
+    assert not bus.errors, bus.errors
+    dut._log.info(f"B2 AS-i: figures at the pads {bus.seen}")
+    assert bus.seen["edge_err_ns"] < 5                 # the 20.834 ns clock against 20.8333
+    assert clocks(bus.seen["request_ns"]) == 4032      # 84 us
+    assert clocks(bus.seen["cycle_ns"]) == 7872        # 164 us
+    assert abs(bus.seen["pause_after_response_bits"] - 40 / 12) < 0.01
+
+
+@cocotb.test()
+async def asi_faulty_responses(dut):
+    """A response with a wrong parity bit, one with a bit that has no
+    transition in its middle, one with no end bit, one a bit too long, and
+    none at all: each is reported, and the next exchange is clean."""
+    bus = ad.AsiBus(address=1)
+    spi, fe = await asi_start(dut, bus)
+    for fault, flags in (("parity", ASI_PARITY), ("code", ASI_CODE | ASI_PARITY), ("end", ASI_END | ASI_PARITY),
+                         ("long", ASI_LENGTH), ("none", ASI_NORESP)):
+        bus.fault = fault
+        got = (await asi_ask(spi, (0, 1, 0)))[0][1]
+        assert got == flags, (fault, hex(got))
+        bus.fault = None
+        assert await asi_ask(spi, (0, 1, 0)) == [(5, 0, 31)]
+    fe.stop()
+    assert not bus.errors, bus.errors
