@@ -7,11 +7,19 @@ Sources and measurements are kept apart, and the page says where PIO is better.
 For the ISA-level differences see [isa.md §1](isa.md). For the program
 occupancy table see [guide.md](guide.md).
 
-**Scope: the 2-core 6x4 chip.** This comparison was made on the earlier 6x4
-design with two cores (runs g4 and fo6), and its clock, engine and area rows
-are that chip's. The current design is the 3-core 8x4 release candidate at a
-48 MHz release clock ([physical.md](physical.md#the-3-core-release-candidate-2026-11-15)),
-which this page does not compare with PIO.
+**Scope.** The firmware rows are measured on the cycle model with today's
+firmware and apply to the 3-core 8x4 release build: program sizes, ticks per
+bit, host accesses, I2C bus times and SCL timing at the Standard-mode
+preset's tick rate, and behaviour under faults
+(`test/model/test_pio_comparison.py`, part of the model suite, asserts each
+of them). That test runs the model at a 50 MHz clock with the dividers set
+for the same tick rates (63.5 clocks per I2C tick, against 61 at 48 MHz).
+Three kinds of row are the earlier 2-core 6x4 chip's (runs g4 and fo6): the
+clock, the engine count and the area. The absolute rates (maximum baud, SCK
+in MHz, the host link) are arithmetic or measurements at 50 MHz. The release
+build has three cores and closes 48 MHz at every corner, 50 MHz at the
+typical and fast corners only ([release.md](release.md)); at 48 MHz the same
+programs give 6.0 Mbaud and a 12 MHz SCK.
 
 **Short version.** protoemu is not faster than PIO, and its programs are not
 smaller. Per state-machine cycle the two match on UART and SPI. PIO runs on a
@@ -82,7 +90,7 @@ each high phase is timed from the WAIT that sees SCL high,
 | | RP2040 PIO (pico-examples) | protoemu (firmware/) | Better |
 |---|---|---|---|
 | **Clock, process** | 133 MHz max (200 MHz at 1.15 V), 40 nm (datasheet) | 50 MHz met at signoff at all three corners (run fo6, slow-corner setup slack +0.010 ns; the demos run at 48 MHz; earlier runs reached about 44-46 MHz at the slow corner); IHP 130 nm ([physical.md](physical.md)) | PIO |
-| **Engines** | 2 blocks × 4 SMs, 32 instruction slots per block, shared by its 4 SMs | 2 cores, 256-word private bank each | PIO on engine count; protoemu on per-engine program space |
+| **Engines** | 2 blocks × 4 SMs, 32 instruction slots per block, shared by its 4 SMs | 2 cores, 256-word private bank each (the 6x4 chip; the release build has 3) | PIO on engine count; protoemu on per-engine program space |
 | **UART TX** program | 4 instr = 8 B | 4 instr = 16 B | PIO (bytes) |
 | UART TX timing | 8 SM clocks per bit; max 16.6 Mbaud at 133 MHz | 8 ticks per bit; max 6.25 Mbaud at 50 MHz | equal per cycle; PIO in absolute rate |
 | **UART RX** program | 9 instr = 18 B | 14 instr = 56 B | PIO |
@@ -419,8 +427,11 @@ for ([isa.md](isa.md) is normative):
   or from the demo board. STA at the tile's pins (not silicon) closes 50 MHz
   SCK only while the pads and board add at most about 6.8 ns for SCK in plus
   data back, 3.4 ns each way if equal (an earlier 3-core layout,
-  GRT-estimated; about 3.6 ns each way at 48 MHz, an estimate;
-  [isa.md §6.1](isa.md)).
+  GRT-estimated; about 3.6 ns each way at 48 MHz, an estimate). Tiny
+  Tapeout's estimate for this process is about 10 ns round trip through the
+  pads and mux, with no silicon behind it, which bounds reads at about
+  38 MHz SCK; reads at SCK = clk/2 have margin and writes are unaffected
+  ([isa.md §6.1](isa.md)).
 
 ## Where PIO wins
 
@@ -432,13 +443,13 @@ for ([isa.md](isa.md) is normative):
    SCK. v2's `SYNC_BYPASS` matches the 4 clocks (12.5 MHz at 50 MHz); the
    absolute rate is the clock's.
 3. **Code density.** 16-bit instructions, and smaller programs where the PIO
-   design pushes work to the CPU: I2C uses 36 B against 284 B, UART RX 18 B
-   against 52 B.
+   design pushes work to the CPU: I2C uses 36 B against 360 B, UART RX 18 B
+   against 56 B.
 4. **I2C bus efficiency.** 28 % less bus time per byte (100 kHz against
    protoemu's 87.43), and no command decode between bytes.
 5. **Host link.** An on-chip bus and DMA against an external SPI link (193
    Mbit/s, simulated and FPGA-measured, not yet on a board).
-6. **Engine count.** 8 state machines against 2 cores.
+6. **Engine count.** 8 state machines against 2 cores (3 in the release build).
 7. **Safer defaults in two cases.** UART RX drops a badly framed byte instead
    of delivering it, and I2C stops by itself on an unexpected NACK.
 8. **No false timeouts.** PIO waits out any legal clock stretch. protoemu's
