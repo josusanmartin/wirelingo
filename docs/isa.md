@@ -94,6 +94,24 @@ Cores see a 32-entry **logical pin space**:
 * **Output registers:** one global `pin_out[31:0]` and `pin_oe[31:0]`.
   Writes take effect at the end of the cycle in which the writing instruction
   executes, so the pad changes one cycle later.
+* **After reset** `pin_out`, `pin_oe` and `OD_MASK` are all 0: the
+  bidirectional pads P0–P7 are released (not driven) and the output-only pads
+  P8–P14 drive 0, until a core or the host writes them. A signal that idles
+  high therefore belongs on a bidirectional pad with a pull-up, or it is low
+  from reset to its first write; an active-low select on P8–P14 is asserted
+  from reset.
+* **Round trip, in clocks.** The two rules above add up: if an instruction
+  writes a pad in cycle *t* and another reads a pad input in cycle *t + d*,
+  the reader sees the pad as it was *d − 2* clocks after the written pad
+  changed. A far end that answers within one clock is first seen at *d* = 3.
+  These are chip clocks, not ticks. With CLKDIV 1 that is three instructions
+  later; with a tick of three clocks or more it is the next tick. So a
+  program moved to a slower chip clock with a smaller divider keeps every
+  output edge on the same tick, but **its input sample point moves**, by up
+  to two ticks at CLKDIV 1.
+* **Pins without a synchroniser.** P8–P14 and V0–V7 read the output register
+  itself: a write in cycle *t* is read in cycle *t + 1*, by any core. A
+  signal between two cores on a virtual pin has that one clock of latency.
 * **Ownership:** each logical pin has a 2-bit owner (`PIN_OWNER`). A write by
   core *c* to a pin whose owner is not *c* is silently discarded. Reset: every
   pin is owned by core 0.
@@ -102,6 +120,11 @@ Cores see a 32-entry **logical pin space**:
   `uio_out = 0` and `uio_oe = ~pin_out`. Writing 1 releases the line; writing
   0 pulls it low. `pin_oe` is ignored for OD pins. For P8–P14 the pad always
   drives `pin_out`.
+  **Write `PIN_OUT` before `OD_MASK`.** `pin_out` resets to 0, and 0 means
+  "pull low" from the moment a pin's `OD_MASK` bit is set. The host must
+  write 1 to the pin's `PIN_OUT` bit first (with `pin_oe` 0 that drives
+  nothing) and set `OD_MASK` after it; in the other order the line is pulled
+  low from the `OD_MASK` write until the `PIN_OUT` write.
 * **Priority** inside one core in one cycle: side-set beats any other write to
   the same pin. Different pins combine.
 
@@ -205,7 +228,10 @@ On each tick, a core is in one of these states:
   instruction is retried on the next tick.
 * **HALTED / FAULT**: nothing happens until the host restarts the core.
 
-An instruction with delay *d* takes at least 1 + *d* ticks. A table read
+An instruction with delay *d* takes at least 1 + *d* ticks. The delay follows
+every instruction that completes, whatever it did: a conditional JMP or CALL
+that is **not taken** completes too, so its delay is spent on both paths, and
+so is the delay of a WAIT that ends by its timeout. A table read
 (§5.2) also takes the clock after its tick: if that clock is a tick, the core
 spends it on the read (no instruction, no delay countdown).
 
@@ -233,6 +259,12 @@ Without `SIDE_OPT`, every instruction drives its side-set pins. With
 `SIDE_OPT`, it drives them only when `en = 1`. Side-set drives `SIDE_COUNT`
 pins starting at `SIDE_BASE` (mod 32). If `SIDE_PINDIR` is set, it writes
 `pin_oe` instead of `pin_out`.
+
+A stalled instruction applies its side-set on every attempt (§4.2), and it
+is the same value each time: the pins hold that level for as long as the
+instruction waits. A core cannot toggle a pin while it is stalled, so one
+that waits for an edge cannot make a clock at the same time; that takes a
+second core, or a WAIT timeout as the time base.
 
 ### 4.4 Shifting
 
@@ -263,6 +295,9 @@ pins starting at `SIDE_BASE` (mod 32). If `SIDE_PINDIR` is set, it writes
   enabled. Change `FJOIN_TX` only with both FIFOs empty (or clear them).
 * Thresholds are 5-bit fields where 0 means 32. `OUT_COUNT` > 32 behaves as
   32, and `SET_COUNT` 6–7 behave as 5.
+* No operand reads `ISR_CNT` or `OSR_CNT` (§5.1). A program sees them only
+  through `push iffull`, `pull ifempty`, `jmp !osre` and the automatic push
+  and pull; one that must know how full a last word is counts in a register.
 
 ### 4.5 CRC tap
 
@@ -286,7 +321,10 @@ CRC = ((CRC << 1) & CRC_MASK) ^ (fb ? POLY & CRC_MASK : 0)      CRC_MASK = 2^W -
 ```
 
 This is the non-reflected LFSR over bits in time order (for USB and
-Ethernet, the order they appear on the wire). `MOV crc, ~null` presets all
+Ethernet, the order they appear on the wire). Its smallest case is a parity
+register: with W = 1 and POLY = 1 each fed bit does `CRC = CRC ^ b`, so the
+register is the parity of the bits fed since it was 0, or its complement
+after the preset below (odd parity; `ps2_device` and `mbus_master` use it). `MOV crc, ~null` presets all
 ones, and `MOV r, crc` reads the CRC back for a compare (`MOV isr, crc` or
 `IN crc, 32` all 32 bits). Over a correct USB DATA packet (payload plus its
 inverted CRC16) the register ends at the residue 0x800D; over a correct
@@ -639,6 +677,9 @@ where the WAIT attempts but its condition doesn't hold:
 
 If the condition holds, the WAIT completes with `T = 0`. So `ldi r3, N`
 followed by `wait … timeout r3` gives up after N + 1 unsuccessful ticks.
+On a pin that never meets the condition this is a delay whose length is
+computed at run time: P15 always reads 0 (§2), so `wait 1 pin 15 timeout rN`
+takes `R[N]` + 1 ticks and leaves the register at 0.
 
 **IN src, n.** Shift *n* bits of `src` into ISR (§4.4).
 
@@ -660,6 +701,9 @@ happens and `data` is discarded, as for NULL. The assembler rejects them.
 2. Otherwise, if TXF is empty: stall if `block`; else `OSR = R0` and
    `OSR_CNT = 0`.
 3. Otherwise `OSR = pop(TXF)` and `OSR_CNT = 0`.
+
+After a `pull noblock` the OSR looks full either way, so it cannot answer
+"was a word waiting?": test `jmp txne` before the pull.
 
 **MOV dst, op src.** `value = op(src)`, where op 0 = none, 1 = invert (`~`,
 32-bit) and 2 = bit-reverse (`::`, 32-bit). The value is then written to
