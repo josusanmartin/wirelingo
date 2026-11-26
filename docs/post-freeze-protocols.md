@@ -110,7 +110,17 @@ locally with sigrok as well) and 72 more model tests
 `test_post_freeze_timing.py`). None of these six has run on silicon; on the
 FPGA, see below.
 
-**Gate level** (run fo6's signed-off netlist, 2026-10-14; supplementary
+**Gate level on the 3-core release netlist** (2026-11-26; supplementary
+evidence, not part of the release check). All 16 tests of `test_post_freeze`,
+unchanged, on the netlist of the shipping commit's clean harden: **16/16
+pass** functionally, and **16/16 pass with typical-corner SDF delays**, at
+the runner's 20 ns clock (50 MHz, which static timing closes at that corner;
+not the 48 MHz release clock). sigrok-cli was not installed for these runs,
+so the tests' own pin checks decided and the decoder checks did not run
+([receipts and conditions](../evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)). Slow- and fast-corner SDF were not run
+on this netlist.
+
+**Gate level on the earlier chip** (run fo6's signed-off netlist, 2026-10-14; supplementary
 evidence, not part of the release gate). All 16 tests of
 `test_post_freeze`, unchanged, on runner1 with `flow/gl_module_test.py`,
 validation commit `9254b9e` (`main` ee3dd25 plus that runner; its `test/`,

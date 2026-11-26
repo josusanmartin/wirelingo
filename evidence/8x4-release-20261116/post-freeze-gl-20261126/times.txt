@@ -1,0 +1,6 @@
+2026-11-25T23:46:14Z start test_post_freeze func
+2026-11-25T23:53:44Z done test_post_freeze func rc=0
+2026-11-25T23:53:44Z start test_blind func
+2026-11-26T00:14:25Z done test_blind func rc=0
+2026-11-26T00:14:25Z start test_post_freeze typ
+2026-11-26T02:12:03Z done test_post_freeze typ rc=0

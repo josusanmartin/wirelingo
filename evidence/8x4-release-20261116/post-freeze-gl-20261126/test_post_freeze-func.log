@@ -1,0 +1,51 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_post_freeze  functional  outputs ~/protoemu-flow/w5-improve/out/test_post_freeze-func
+23:46:14Z started pf_dmx512
+23:46:14Z started pf_dmx512_universe
+23:46:14Z started pf_i2s
+23:46:14Z started pf_dshot600
+23:46:14Z started pf_nec
+23:46:39Z finished pf_dshot600: exit 0 after 25 s
+23:46:44Z started pf_wiegand
+23:46:59Z finished pf_i2s: exit 0 after 45 s
+23:47:04Z started pf_lin
+23:47:44Z finished pf_wiegand: exit 0 after 60 s
+23:47:49Z started pf_dshot_bidir
+23:47:54Z finished pf_dmx512: exit 0 after 100 s
+23:47:59Z started pf_dali
+23:48:19Z finished pf_dmx512_universe: exit 0 after 125 s
+23:48:24Z started pf_modbus
+23:48:29Z finished pf_dshot_bidir: exit 0 after 40 s
+23:48:34Z started pf_midi
+23:49:34Z finished pf_dali: exit 0 after 95 s
+23:49:39Z started pf_quad_enc
+23:49:44Z finished pf_nec: exit 0 after 210 s
+23:49:49Z started pf_cec
+23:49:59Z finished pf_lin: exit 0 after 175 s
+23:50:04Z started pf_iso7816
+23:50:14Z finished pf_modbus: exit 0 after 110 s
+23:50:19Z started pf_smbus
+23:50:29Z finished pf_midi: exit 0 after 115 s
+23:50:34Z started pf_rc5
+23:50:54Z finished pf_quad_enc: exit 0 after 75 s
+23:51:19Z finished pf_smbus: exit 0 after 60 s
+23:51:34Z finished pf_cec: exit 0 after 105 s
+23:52:04Z finished pf_rc5: exit 0 after 90 s
+23:53:44Z finished pf_iso7816: exit 0 after 220 s
+[pf_dmx512] PASS (100 s)
+[pf_dmx512_universe] PASS (125 s)
+[pf_i2s] PASS (45 s)
+[pf_dshot600] PASS (25 s)
+[pf_nec] PASS (210 s)
+[pf_wiegand] PASS (60 s)
+[pf_lin] PASS (175 s)
+[pf_dshot_bidir] PASS (40 s)
+[pf_dali] PASS (95 s)
+[pf_modbus] PASS (110 s)
+[pf_midi] PASS (115 s)
+[pf_quad_enc] PASS (75 s)
+[pf_cec] PASS (105 s)
+[pf_iso7816] PASS (220 s)
+[pf_smbus] PASS (60 s)
+[pf_rc5] PASS (90 s)
+gl_module_test: 16/16 passed
+receipt: ~/protoemu-flow/w5-improve/out/test_post_freeze-func/receipt.json

@@ -46,13 +46,14 @@ protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/
   Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI, a quadrature encoder, HDMI-CEC,
   ISO 7816-3 T=0 and SMBus with PEC: 21 programs, checked by sigrok's decoders where one exists.
   Their 16 tests pass in RTL simulation and on that chip's gate-level netlist (also with SDF delays),
-  all three rounds ran on that RTL in FPGA fabric, and on today's 3-core RTL the 16 pass in GitHub's
-  CI (RTL simulation). The rounds recorded 25 limits of the instruction set; v0.3 answers the ones
+  all three rounds ran on that RTL in FPGA fabric, and on today's 3-core chip the 16 pass in RTL
+  simulation (GitHub's CI) and on the release netlist at gate level, also with typical-corner SDF
+  delays ([receipts](evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)). The rounds recorded 25 limits of the instruction set; v0.3 answers the ones
   that fit its area and verification budget (a third core, a tick counter, a table read, `jmp !t`,
   a 16-bit compare) and the rest stand ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md#what-v03-did-about-the-limits)).
 * **Two protocols drawn by a rule, given to a fresh agent:** HD44780 fits. ATA PIO does not fit as
-  specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model and RTL
-  simulation ([docs/blind-test.md](docs/blind-test.md)).
+  specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model, RTL
+  simulation and gate level on the release netlist ([docs/blind-test.md](docs/blind-test.md)).
 * **SENT, after the 3-core release:** a 77-word SENT (SAE J2716) receiver, written with `src/`
   unchanged, runs in gate-level simulation of the release netlist, also with slow-corner delays
   ([docs/live-reload.md](docs/live-reload.md)). A timing shortfall in the release's I2C controller
@@ -90,7 +91,7 @@ against a far end yet ([docs/kv260-3core-bench.md](docs/kv260-3core-bench.md)).
 | 10BASE-T: transmit, receive, FCS in the engine, carrier sense, match and reply | `eth10_tx`, `eth10_rx`, `eth10_*_fcs`, `eth10_tx_cs`, `eth10_match`, `eth10_reply` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model; RTL (not `eth10_match`); gate level (transmit, receive, FCS; carrier sense on fo6); FPGA (transmit, receive, `eth10_match`; ARP, ping and UDP echo against Linux, one frame at a time) |
 | 10BASE-T in firmware alone, at the USB clock, on any core | `eth10_48_tx`, `eth10_48_tx_fcs`, `eth10_48_rx`, `eth10_48_echo_*` | 48 MHz exactly | model, RTL; jitter margins below 802.3's ([docs/eth10-48.md](docs/eth10-48.md)) |
 | CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (all five; `can_rx`†) |
-| The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (fo6, with SDF), FPGA |
+| The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (also with typical-corner SDF; fo6 at all corners), FPGA |
 | MDIO, a QSFP-style module map, PMBus; pulse timestamps | `mdio_*`, `smbus_host`, `pps_capture` | any | model, RTL |
 | UART to a PC over USB | `usb_uart_*` | 48 MHz exactly | model; RTL and gate level (fo6) for three of four |
 

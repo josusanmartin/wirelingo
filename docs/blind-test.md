@@ -11,8 +11,10 @@ what kind of chip and tests to expect. What it read is listed under "What the do
 did not say".
 
 Evidence level throughout: **cycle model and RTL simulation**. Nothing here ran
-at gate level, on an FPGA or against a real LCD or disk, and no electrical
-property was examined.
+on an FPGA or against a real LCD or disk, and no electrical property was
+examined. Added 2026-11-26: the RTL tests, unchanged, also pass at gate level
+on the 3-core release netlist, 17 of 17, functionally (no SDF delays, a
+50 MHz clock; [receipt](../evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)).
 
 ## The draw
 

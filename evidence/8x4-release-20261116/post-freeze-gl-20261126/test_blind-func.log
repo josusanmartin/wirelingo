@@ -1,0 +1,54 @@
+netlist 453d0af7bea77dd5  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_blind  functional  outputs ~/protoemu-flow/w5-improve/out/test_blind-func
+23:53:45Z started hd_init_text_readback
+23:53:45Z started hd_bus_figures_50mhz
+23:53:45Z started hd_bf_ac_read_50mhz
+23:53:45Z started hd_stuck_busy_times_out
+23:53:45Z started hd_warm_restart_mid_nibble
+23:54:15Z finished hd_bf_ac_read_50mhz: exit 0 after 30 s
+23:54:20Z started ata_identify_read_write
+23:54:30Z finished hd_stuck_busy_times_out: exit 0 after 45 s
+23:54:35Z started ata_iordy_extends
+23:55:25Z finished hd_bus_figures_50mhz: exit 0 after 100 s
+23:55:30Z started ata_iordy_stuck_and_bsy_stuck
+23:57:10Z finished ata_iordy_stuck_and_bsy_stuck: exit 0 after 100 s
+23:57:15Z started ata_status_window_and_refusal
+23:57:45Z finished ata_iordy_extends: exit 0 after 190 s
+23:57:50Z started ata_16bit_device_is_the_no_fit
+00:00:30Z finished ata_status_window_and_refusal: exit 0 after 195 s
+00:00:35Z started ata_read_sample_point
+00:01:00Z finished ata_identify_read_write: exit 0 after 400 s
+00:01:05Z started hd_read_sample_point
+00:01:35Z finished ata_read_sample_point: exit 0 after 60 s
+00:01:40Z started ata_reset_window_is_a_real_limit
+00:02:10Z finished hd_read_sample_point: exit 0 after 65 s
+00:02:15Z started ata_mode1
+00:02:30Z finished ata_16bit_device_is_the_no_fit: exit 0 after 280 s
+00:02:30Z finished ata_reset_window_is_a_real_limit: exit 0 after 50 s
+00:02:35Z started ata_mode2
+00:02:35Z started ata_mode3
+00:05:40Z finished hd_warm_restart_mid_nibble: exit 0 after 715 s
+00:05:45Z started ata_mode4
+00:08:45Z finished hd_init_text_readback: exit 0 after 900 s
+00:10:40Z finished ata_mode1: exit 0 after 505 s
+00:12:25Z finished ata_mode2: exit 0 after 590 s
+00:12:50Z finished ata_mode3: exit 0 after 615 s
+00:14:25Z finished ata_mode4: exit 0 after 520 s
+[hd_init_text_readback] PASS (900 s)
+[hd_bus_figures_50mhz] PASS (100 s)
+[hd_bf_ac_read_50mhz] PASS (30 s)
+[hd_stuck_busy_times_out] PASS (45 s)
+[hd_warm_restart_mid_nibble] PASS (715 s)
+[ata_identify_read_write] PASS (400 s)
+[ata_iordy_extends] PASS (190 s)
+[ata_iordy_stuck_and_bsy_stuck] PASS (100 s)
+[ata_status_window_and_refusal] PASS (195 s)
+[ata_16bit_device_is_the_no_fit] PASS (280 s)
+[ata_read_sample_point] PASS (60 s)
+[hd_read_sample_point] PASS (65 s)
+[ata_reset_window_is_a_real_limit] PASS (50 s)
+[ata_mode1] PASS (505 s)
+[ata_mode2] PASS (590 s)
+[ata_mode3] PASS (615 s)
+[ata_mode4] PASS (520 s)
+gl_module_test: 17/17 passed
+receipt: ~/protoemu-flow/w5-improve/out/test_blind-func/receipt.json
