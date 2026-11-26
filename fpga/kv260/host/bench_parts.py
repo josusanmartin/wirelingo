@@ -22,13 +22,17 @@ Firmware, all on core 0, CLKDIVs from the app's clock (50 or 48 MHz):
 flash   firmware/spi_master_modes.pasm (mode 0, MSB first, 4 ticks per bit;
         --spi-div clocks per tick, default f_clk / 4 MHz rounded: SCK about 1 MHz),
         /CS held by the host through PIN_OUT, as tools/micropython/bringup.py does;
-eeprom  firmware/i2c_master.pasm (open drain, SCL --khz, default 100: CLKDIV =
-        f_clk / (8 x f_scl), rounded to an integer);
+eeprom  firmware/i2c_master.pasm as pe.i2c_controller's preset, --rate 100
+        (Standard-mode, default) or 400 (Fast-mode): the preset's ticks per bit
+        (4 + 5 or 5 + 4), and the smallest whole CLKDIV that keeps docs/guide.md's
+        rule at the app's clock (i2c_clkdiv): 61 and 15 at 48 MHz, the presets' own
+        (SCL 87.43 and 355.56 kHz); 63 and 16 at 50 MHz (88.18 and 347.22 kHz);
 onewire firmware/onewire.pasm (open drain, 1 us ticks: CLKDIV = f_clk / 1 MHz).
 """
 import pathlib
 import random
 import sys
+from fractions import Fraction
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -39,7 +43,7 @@ from bench_run import Step  # noqa: E402
 # part's output on a pin the chip drives) costs several times the current at 12 mA,
 # so protoemu3c12ma (the 10BASE-T app) is refused here.
 APPS = ("protoemu3c", "protoemu3c48")
-from pe import asm, host, sim  # noqa: E402
+from pe import asm, host, i2c_controller, sim  # noqa: E402
 from pe.parts import crc8_maxim  # noqa: E402
 
 FW = bench_run.ROOT / "firmware"
@@ -222,21 +226,74 @@ W, R = lambda b: (b & 0xFF) << 24, lambda nack: 1 | (int(nack) << 2)
 TIMEOUT_BIT, FAULT_BIT = 0x100, 0x200
 
 
-class I2c:
-    """i2c_master on core 0 (open drain, clock stretching with a timeout)."""
+# The divider rule of docs/guide.md ("I2C controller presets at 48 MHz"), for any
+# clock. UM10204 rev. 7, Table 11, in ns: the minima the divider decides, and the
+# largest SCL rise time of each mode; every interval that follows a stretched clock
+# must beat its minimum plus that rise time by I2C_SPARE_NS.
+I2C_MIN_NS = {100: {"tLOW": 4700, "tHIGH": 4000, "tHD;STA": 4000, "tSU;STA": 4700, "tSU;STO": 4000},
+              400: {"tLOW": 1300, "tHIGH": 600, "tHD;STA": 600, "tSU;STA": 600, "tSU;STO": 600}}
+I2C_RISE_NS = {100: 1000, 400: 300}
+I2C_SPARE_NS = 50
+I2C_SYNC_CLOCKS = 2                 # the input synchroniser, between SCL's rise and the tick the WAIT sees it on
 
-    def __init__(self, rig, khz):
-        self.rig = rig
-        self.div = max(3, round(rig.f_clk / (8 * khz * 1e3)))
+
+def i2c_rate(rate):
+    """The preset a rate names (100: Standard-mode, 400: Fast-mode), or PartError."""
+    need(type(rate) is int and rate in i2c_controller.PRESETS,
+         f"--rate is the i2c_master preset, {' or '.join(map(str, i2c_controller.PRESETS))}, not {rate!r}")
+    return rate
+
+
+def i2c_intervals(rate, div):
+    """The shortest intervals of firmware/i2c_master.pasm in project clocks at a whole
+    CLKDIV `div`, from the preset's LOW_EXTRA and HIGH_EXTRA (its header gives the tick
+    counts): (clocks, needs the rise time). tLOW and the START hold are counted in
+    ticks alone. tHIGH, tSU;STA and tSU;STO are the shortest after a stretched clock,
+    measured from SCL's rise: the ticks after the WAIT saw SCL high, plus the
+    synchroniser's 2 clocks. test/model/test_bench_parts.py measures all five on the
+    cycle model, so a change to the firmware's ticks fails there."""
+    _, low_extra, high_extra = i2c_controller.PRESETS[i2c_rate(rate)]
+    after_wait = lambda ticks: ((ticks + high_extra) * div + I2C_SYNC_CLOCKS, True)   # noqa: E731
+    return {"tLOW": ((4 + low_extra) * div, False), "tHD;STA": (4 * div, False),
+            "tHIGH": after_wait(3), "tSU;STA": after_wait(4), "tSU;STO": after_wait(3)}
+
+
+def i2c_margins_ns(f_clk, rate, div):
+    """Each interval of i2c_intervals less what the rule asks of it, in ns (exact)."""
+    f = Fraction(f_clk)
+    return {name: Fraction(clocks * 10**9) / f - I2C_MIN_NS[rate][name]
+            - ((I2C_RISE_NS[rate] + I2C_SPARE_NS) if rise else 0)
+            for name, (clocks, rise) in i2c_intervals(rate, div).items()}
+
+
+def i2c_clkdiv(f_clk, rate):
+    """The smallest whole CLKDIV at f_clk that keeps the rule: at 48 MHz the presets'
+    own 61 and 15, at 50 MHz 63 and 16. A whole divider, so every SCL period is a
+    fixed number of clocks and scl_hz below is exact."""
+    div = 3                          # the firmware's floor (its header: the SCL read-back WAIT)
+    while min(i2c_margins_ns(f_clk, rate, div).values()) < 0:
+        div += 1
+    return div
+
+
+class I2c:
+    """i2c_master on core 0 (open drain, clock stretching with a timeout): the
+    pe.i2c_controller preset `rate` (100 or 400), at i2c_clkdiv's divider."""
+
+    def __init__(self, rig, rate=100):
+        self.rig, self.rate = rig, i2c_rate(rate)
+        self.div = i2c_clkdiv(rig.f_clk, rate)
+        self.ticks_per_bit = i2c_controller.ticks_per_bit(rate)
         stop_core0(rig)
         pins(rig, {SDA: 0, SCL: 0}, od=(1 << SDA) | (1 << SCL), pout=(1 << SDA) | (1 << SCL))
-        prog = asm.assemble((FW / "i2c_master.pasm").read_text(), {"SDA": SDA, "SCL": SCL})
+        prog = i2c_controller.assemble(rate, sda=SDA, scl=SCL)     # the preset's image; its own .clkdiv is for 48 MHz
         load0(rig, prog, out_pins=(SDA, 1), in_pins=SDA, clkdiv=self.div << 8)
         start_core0(rig)
         self.flagged = []                           # every reply with bit 8 (timeout) or 9 (bus fault)
 
     def scl_hz(self):
-        return self.rig.f_clk / (8 * self.div)
+        """SCL of a data bit with ideal edges: the firmware's ticks per bit, not a constant here."""
+        return self.rig.f_clk / (self.ticks_per_bit * self.div)
 
     def run(self, words, nreplies):
         got = pump(self.rig, words, nreplies, 2.0, "I2C")
@@ -265,10 +322,13 @@ class I2c:
 def act_eeprom(ctx):
     rig, p, say = ctx.rig, ctx.params, ctx.say
     npages = max(1, p.get("pages") or 3)
-    bus = I2c(rig, p.get("khz") or 100)
+    bus = I2c(rig, i2c_rate(p.get("rate") or 100))
     ctx.spim.pmod({4: SDA, 5: SCL})                   # both released (open drain, PIN_OUT high)
-    res = {"scl_hz": bus.scl_hz(), "pages": []}
-    say(f"I2C, CLKDIV {bus.div}: SCL {bus.scl_hz() / 1e3:.1f} kHz")
+    name = i2c_controller.NAMES[bus.rate]
+    res = {"rate": bus.rate, "preset": name, "clkdiv": bus.div, "ticks_per_bit": bus.ticks_per_bit,
+           "scl_hz": bus.scl_hz(), "pages": []}
+    say(f"I2C, {name} preset ({bus.ticks_per_bit} ticks per bit), CLKDIV {bus.div}: "
+        f"SCL {bus.scl_hz() / 1e3:.2f} kHz")
     a50, a51 = bus.probe(EEPROM_ADDR), bus.probe(EEPROM_ADDR + 1)
     res.update(ack_0x50=a50, ack_0x51=a51)
     say(f"address 0x50: {'ACK' if a50 else 'NACK'}; 0x51: {'ACK' if a51 else 'NACK'}")
@@ -410,7 +470,8 @@ STEPS = [
 ]
 PARAMS = (("spi_div", int, None, "flash: protoemu clocks per SPI tick (>= 3; default f_clk / 4 MHz)"),
           ("sectors", int, 3, "flash: test sectors (1-3)"),
-          ("khz", float, 100, "eeprom: SCL kHz"), ("pages", int, 3, "eeprom: 64-byte pages"),
+          ("rate", int, 100, "eeprom: the i2c_master preset, 100 (Standard-mode) or 400 (Fast-mode)"),
+          ("pages", int, 3, "eeprom: 64-byte pages"),
           ("conversions", int, 10, "onewire: conversions"),
           ("interval", float, None, "onewire: seconds between conversions (default 1 on the board)"))
 

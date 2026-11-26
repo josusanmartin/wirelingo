@@ -20,7 +20,7 @@ sys.path.insert(0, str(HOST))
 import bench_parts as bp  # noqa: E402
 import bench_run as br  # noqa: E402
 import fabric_guard  # noqa: E402
-from pe import parts  # noqa: E402
+from pe import i2c_controller, parts  # noqa: E402
 
 STEP = {s.name: s for s in bp.STEPS}
 
@@ -69,7 +69,7 @@ def test_flash_step_on_the_model(tmp_path, mhz):
 
 @pytest.mark.parametrize("mhz", [50, 48])
 def test_eeprom_step_on_the_model(tmp_path, mhz):
-    status, rig, out, rec = model_run(tmp_path, "eeprom", mhz, {"pages": 1, "khz": 400})
+    status, rig, out, rec = model_run(tmp_path, "eeprom", mhz, {"pages": 1, "rate": 400})
     assert status == br.EXIT_OK and rec["pass"], "\n".join(out)
     r = rec["result"]
     assert r["ack_0x50"] and not r["ack_0x51"] and r["flagged"] == []
@@ -92,10 +92,127 @@ def test_onewire_step_on_the_model(tmp_path, mhz):
     pins_on_then_off(rig, "onewire")
 
 
-def test_the_i2c_and_1_wire_dividers_follow_the_clock():
-    for mhz, want in ((50, 62), (48, 60)):
-        rig = br.PadModelRig(mhz * 1e6)
-        assert bp.I2c(rig, 100).div == want and bp.OneWire(rig).div == mhz
+def test_the_1_wire_divider_follows_the_clock():
+    for mhz in (50, 48):
+        assert bp.OneWire(br.PadModelRig(mhz * 1e6)).div == mhz
+
+
+# ---------------------------------------------------------------- the EEPROM step's I2C rate
+
+class PadProbe:
+    """A far end that only watches: (chip clock, pads) at every change of the two I2C pads."""
+
+    def __init__(self, f_clk, mask):
+        self.f_clk, self.mask, self.edges, self.last = f_clk, mask, [], None
+
+    def tick(self, t, pads):
+        if pads & self.mask != self.last:
+            self.last = pads & self.mask
+            self.edges.append((round(t * self.f_clk), self.last))
+        return 0
+
+
+def pad_bus(probe):
+    """The probe's record as test_i2c_presets' edges: (clock, SDA | SCL << 1)."""
+    (sda_pad,), (scl_pad,) = ([p for p, t in bp.EEPROM_PADS.items() if t == pin] for pin in (bp.SDA, bp.SCL))
+    return [(c, ((v >> sda_pad) & 1) | (((v >> scl_pad) & 1) << 1)) for c, v in probe.edges]
+
+
+@pytest.mark.parametrize("mhz,rate,div,khz", [(48, 100, 61, 87.43), (48, 400, 15, 355.56),
+                                               (50, 100, 63, 88.18), (50, 400, 16, 347.22)])
+def test_the_eeprom_steps_recorded_scl_rate_is_the_one_on_the_pads(tmp_path, mhz, rate, div, khz):
+    """The rate the step prints and saves, against SCL as a far end sees it on the pads of
+    the wiring table: the shortest SCL period (a data bit) in project clocks. The step's
+    figure comes from the firmware's ticks per bit (pe.i2c_controller), so a firmware
+    whose bit is a tick longer or shorter than the script believes fails here. (It did,
+    silently, when the script divided by a constant 8 and the bit became 9 ticks: the
+    step ran at 89.6 kHz and recorded 100.8 kHz.)"""
+    import test_i2c_presets as tp
+    f_clk = mhz * 1e6
+    rig = bp.model_rig(STEP["eeprom"], f_clk, {})
+    probe = PadProbe(f_clk, sum(1 << p for p in bp.EEPROM_PADS))
+    rig.mh.devices.append(probe)
+    out, save = [], tmp_path / "eeprom.json"
+    status = br.run_step(STEP["eeprom"], bp, make_rig=lambda: rig, guard=lambda: "protoemu3c48" if mhz == 48 else "protoemu3c",
+                         params={"pages": 1, "rate": rate}, save=str(save), model=True, out=out.append,
+                         lock=str(tmp_path / "lock"))
+    assert status == br.EXIT_OK, "\n".join(out)
+    r = json.loads(save.read_text())["result"]
+    timings = tp.TIMING.pin_timings(pad_bus(probe))
+    period = min(timings["period"])
+    assert period == i2c_controller.ticks_per_bit(rate) * div                     # the firmware's bit, on the pads
+    assert r["scl_hz"] == pytest.approx(f_clk / period, rel=1e-12)               # what the record says
+    assert (r["rate"], r["clkdiv"], r["ticks_per_bit"]) == (rate, div, period // div)
+    assert r["preset"] == i2c_controller.NAMES[rate] and round(r["scl_hz"] / 1e3, 2) == khz
+    assert any(f"CLKDIV {div}: SCL {khz:.2f} kHz" in ln for ln in out), out
+    # the low phase and the START hold are the script's own model of the firmware (i2c_intervals)
+    want = bp.i2c_intervals(rate, div)
+    assert min(timings["tLOW"]) == want["tLOW"][0] and min(timings["tHD;STA"]) == want["tHD;STA"][0]
+    # and no UM10204 minimum is missed on the pads (ideal edges, exact arithmetic)
+    for name, ps in tp.TIMING.MINIMUM_PS[rate].items():
+        assert min(timings[name]) * 10**12 >= ps * f_clk, name
+
+
+@pytest.mark.parametrize("rate", [100, 400])
+def test_the_i2c_divider_at_48_mhz_is_the_presets_own(rate, monkeypatch):
+    """At the release clock the step loads exactly pe.i2c_controller's preset: same
+    words, same divider, same SCL rate; and the script's model of the firmware's
+    intervals gives the clocks test_i2c_presets pins from its measurements."""
+    import test_i2c_presets as tp
+    preset = i2c_controller.assemble(rate, sda=bp.SDA, scl=bp.SCL)
+    div = bp.i2c_clkdiv(48e6, rate)
+    assert (div, 0) == preset.config["clkdiv"] and div == tp.TICK[rate]
+    loads, real = [], bp.host.load_program
+    monkeypatch.setattr(bp.host, "load_program", lambda core, prog, bank, **cfg: (
+        loads.append((prog.words, cfg["clkdiv"])), real(core, prog, bank, **cfg))[1])
+    bus = bp.I2c(br.PadModelRig(48e6), rate)
+    assert loads == [(preset.words, div << 8)]
+    assert bus.scl_hz() == pytest.approx(i2c_controller.scl_hz(rate), rel=1e-12)
+    got = {name: clocks for name, (clocks, _) in bp.i2c_intervals(rate, div).items()}
+    assert got == dict({k: tp.STRETCHED[rate][k] - tp.ALIGN for k in tp.STRETCHED[rate]},
+                       **{k: tp.IDEAL[rate][k] for k in ("tLOW", "tHD;STA")})
+    # the rule's constants are the presets' test's and UM10204's
+    assert (bp.I2C_RISE_NS, bp.I2C_SPARE_NS) == (tp.RISE_NS, tp.SPARE_NS)
+    assert all(ns * 1000 == tp.TIMING.MINIMUM_PS[rate][k] for k, ns in bp.I2C_MIN_NS[rate].items())
+    # the guide's figures: 125 and 79 ns beyond minimum + rise; one divider less leaves 42 and 17 ns
+    spare = lambda d: float(min(bp.i2c_margins_ns(48e6, rate, d).values())) + bp.I2C_SPARE_NS   # noqa: E731
+    assert (round(spare(div)), round(spare(div - 1))) == {100: (125, 42), 400: (79, 17)}[rate]
+
+
+@pytest.mark.parametrize("rate,div,spare_ns", [(100, 63, 80), (400, 16, 100)])
+def test_the_i2c_divider_at_50_mhz_keeps_the_rule_on_the_model(rate, div, spare_ns, monkeypatch):
+    """The 50 MHz app's divider, measured as the presets are at 48 MHz
+    (test_i2c_presets): a target stretches SCL past every phase of the tick at every
+    kind of release; less the one-clock alignment, tHIGH, tSU;STA and tSU;STO must
+    equal the script's model of them and beat the UM10204 minimum plus the mode's
+    largest rise time by 50 ns. One divider less does not, and the release's own
+    dividers (61, 15), loaded unchanged at 50 MHz, do not either."""
+    import test_i2c_presets as tp
+    f_clk = 50_000_000
+    assert bp.i2c_clkdiv(f_clk, rate) == div
+    monkeypatch.setitem(tp.TICK, rate, div)             # stretched_commands: one release per phase of this tick
+    prog = i2c_controller.assemble(rate)
+    prog.config["clkdiv"] = (div, 0)
+    commands = tp.stretched_commands(rate)
+    edges, replies, f1 = tp.run(prog, commands, stretch=lambda k: 2 * div + k % div)
+    assert not f1 and len(replies) == sum(1 for c in commands if c & 3 in (0, 1))
+    timings = tp.TIMING.pin_timings(edges)
+    assert len(timings["tSU;STA"]) >= div and len(timings["tSU;STO"]) >= div and len(timings["tHIGH"]) >= 4 * div
+    model = bp.i2c_intervals(rate, div)
+    for name in ("tHIGH", "tSU;STA", "tSU;STO"):
+        honest = min(timings[name]) - tp.ALIGN
+        assert honest == model[name][0], name
+        assert honest * 10**9 >= (bp.I2C_MIN_NS[rate][name] + bp.I2C_RISE_NS[rate] + bp.I2C_SPARE_NS) * f_clk, name
+    margins = bp.i2c_margins_ns(f_clk, rate, div)
+    assert min(margins.values()) + bp.I2C_SPARE_NS == spare_ns and min(margins, key=margins.get) in ("tHIGH", "tSU;STO")
+    assert min(bp.i2c_margins_ns(f_clk, rate, div - 1).values()) < 0
+    assert min(bp.i2c_margins_ns(f_clk, rate, int(i2c_controller.PRESETS[rate][0])).values()) < 0
+
+
+def test_the_eeprom_step_refuses_a_rate_that_is_no_preset(tmp_path):
+    status, rig, out, rec = model_run(tmp_path, "eeprom", 50, {"pages": 1, "rate": 200})
+    assert status == br.EXIT_FAILED and "--rate is the i2c_master preset, 100 or 400, not 200" in rec["result"]["error"]
+    assert not any(rig.spim.history) and rig.closed         # no pin was enabled
 
 
 # ---------------------------------------------------------------- failure paths on the model
@@ -103,7 +220,7 @@ def test_the_i2c_and_1_wire_dividers_follow_the_clock():
 @pytest.mark.parametrize("name,params,part,why", [
     ("flash", {"sectors": 1}, dict(jedec=(0xC2, 0x20, 0x17)), "JEDEC ID c2 20 17"),
     ("onewire", {"conversions": 1}, dict(present=False), "no presence pulse"),
-    ("eeprom", {"pages": 1, "khz": 400}, dict(addr=0x57), "no ACK at 0x50"),
+    ("eeprom", {"pages": 1, "rate": 400}, dict(addr=0x57), "no ACK at 0x50"),
 ])
 def test_a_wrong_or_missing_part_fails_with_the_pins_off(tmp_path, name, params, part, why):
     status, rig, out, rec = model_run(tmp_path, name, 50, params, **part)

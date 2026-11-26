@@ -74,8 +74,9 @@ ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/pmod_state.py
 ```
 
 Options: `--spi-div N` (flash: protoemu clocks per SPI tick, at least 3; the
-default f_clk / 4 MHz gives SCK about 1 MHz), `--sectors`, `--khz` (EEPROM SCL,
-default 100), `--pages`, `--conversions`, `--interval` (seconds between
+default f_clk / 4 MHz gives SCK about 1 MHz), `--sectors`, `--rate` (the EEPROM
+step's `i2c_master` preset: 100, Standard-mode, the default, or 400, Fast-mode;
+the name of the mode, not the SCL rate), `--pages`, `--conversions`, `--interval` (seconds between
 conversions, default 1, time to hold the sensor). `bench_parts.py off` turns
 every PMOD pin off. On any machine, no board: `python3
 fpga/kv260/host/bench_parts.py run flash --model [--mhz 48] --sectors 1`.
@@ -90,12 +91,34 @@ status polling until WIP clears, 512 of 512 bytes read 0xFF, write enable, page
 program (0x02) of 256 seeded bytes, polling, read (0x03): 256 of 256 equal and
 the next page still 0xFF. The test sectors keep the pattern afterwards.
 
-**eeprom** (`firmware/i2c_master.pasm`): ACK at 0x50, NACK at 0x51; for three
+**eeprom** (`firmware/i2c_master.pasm`, the preset `pe.i2c_controller` assembles;
+SCL in the table below): ACK at 0x50, NACK at 0x51; for three
 64-byte pages from word address 0x0100: a page write (two address bytes, 67 of
 67 bytes ACKed), ACK polling until the write cycle ends (at most 50 ms; 5 ms is
 the datasheet's), a sequential read of the page from a random address (64 of
 64 equal) and three single-byte random reads (3 of 3). Any reply with bit 8
 (clock-stretch timeout) or bit 9 (bus fault) fails the step.
+
+The step takes its SCL rate from the firmware's own ticks per bit (9 in both
+presets: 4 + 5 and 5 + 4) and loads the smallest whole divider that keeps
+[guide.md's rule](guide.md#i2c-controller-presets-at-48-mhz) at the app's clock:
+after a stretched clock, tHIGH, tSU;STA and tSU;STO beat their UM10204 minimum
+plus the mode's largest rise time by at least 50 ns. A whole divider makes every
+SCL period a fixed number of clocks, so the rate the step prints and saves is
+exact for the nominal clock.
+
+| App clock | `--rate 100`: CLKDIV, SCL, closest margin | `--rate 400`: CLKDIV, SCL, closest margin |
+|---|---|---|
+| 48 MHz (`protoemu3c48`) | 61, 87.43 kHz, 125 ns | 15, 355.56 kHz, 79 ns |
+| 50 MHz (`protoemu3c`) | 63, 88.18 kHz, 80 ns | 16, 347.22 kHz, 100 ns |
+
+At 48 MHz these are the release's presets. At 50 MHz the presets' dividers
+loaded unchanged (61, 15) would miss the rule (tHIGH after a stretch: 80 ns
+short of minimum plus rise at Standard-mode, 40 ns over at Fast-mode), so the
+step does not use them. Evidence: cycle model
+(`test/model/test_bench_parts.py` measures the rate on the pads and the
+stretched intervals at 50 MHz); digital only, so rise and fall times on the
+breadboard are not in it.
 
 **onewire** (`firmware/onewire.pasm`, 1 us ticks): presence; READ ROM (0x33):
 family 0x28, CRC-8 good; ten times: SKIP ROM + CONVERT T (0xCC 0x44), read slots
