@@ -49,8 +49,8 @@ Sources, all secondary: SB-Projects, *Sony SIRC Protocol*
   answers from 7 carrier cycles, the data sheet asks for 10: no test relies on
   it.
 * Frame periods are 45 ms, 2.16 million clocks, so most model tests and all
-  RTL receive tests run both dividers 60 (model) or 20 (RTL) times faster with
-  the far ends' times scaled the same. The real dividers are run for: one
+  RTL receive tests run both dividers 60 times faster with the far ends'
+  times scaled the same. The real dividers are run for: one
   transmitted frame and the frame period (model), one received frame (model),
   the start of a frame (RTL).
 

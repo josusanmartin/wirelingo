@@ -15,7 +15,7 @@ are short and directed, a few milliseconds of simulated time each, so that
 the file can also run on the gate-level netlist.
 
 SIRC (45 ms per frame) and KNX TP1 (20 ms per exchange) run with their
-dividers scaled down (20 and 13 times) and the far ends' times scaled the
+dividers scaled down (60 and 13 times) and the far ends' times scaled the
 same: the programs count ticks, so the pins do the same thing in ticks.
 sirc_carrier_real_divider, the Modbus tests (115200 baud) and the BiSS-C
 tests use the real dividers. The model tests cover the real KNX divider.
@@ -266,7 +266,7 @@ async def biss_1mhz_36_bits(dut):
 # ------------------------------------------------------------------ Sony SIRC
 
 SIRC_LED, SIRC_RXD = 8, 16
-SIRC_FAST = 20
+SIRC_FAST = 60
 
 
 def sirc_prog(name, pin):
@@ -275,14 +275,14 @@ def sirc_prog(name, pin):
 
 @cocotb.test()
 async def sirc_carrier_real_divider(dut):
-    """CLKDIV 300: the start burst and the first bits of a frame, in
-    nanoseconds: 40 kHz, 25 % duty, 96 carrier periods, 0.6 ms spaces."""
+    """CLKDIV 300: the start burst and the first two bits of a frame (5.7 ms), in
+    nanoseconds: 40 kHz, 25 % duty, 96, 48 and 24 carrier periods, 0.6 ms spaces."""
     spi = await T.setup(dut, clock_ns=CLK)
     mon = sd.Monitor()
     fe = FarEnd(dut, spi, lambda t, uo: mon.feed(t, uo & 1))
     await T.run_program(spi, 0, sirc_prog("sirc_tx", SIRC_LED), clkdiv=sd.TX_CLKDIV << 8)
     await spi.write(sim.core_reg(0, sim.C_FIFO), [sd.tx_word(12, 0xA95)], fixed=True)
-    await PF.wait_ns(dut, 4.4e6, CLK)
+    await PF.wait_ns(dut, 5.7e6, CLK)
     fe.stop()
     bursts = mon.bursts()
     mon.frames()
@@ -299,7 +299,7 @@ async def sirc_carrier_real_divider(dut):
 
 @cocotb.test()
 async def sirc_tx_to_rx_through_a_receiver_module(dut):
-    """sirc_tx on core 0, a TSOP4840 model, sirc_rx on core 1, 20 times faster
+    """sirc_tx on core 0, a TSOP4840 model, sirc_rx on core 1, 60 times faster
     than life: a 12-bit frame sent twice, and a 20-bit one."""
     spi = await T.setup(dut, clock_ns=CLK)
     mon, tsop = sd.Monitor(SIRC_FAST), sd.Tsop(11.5, 80e3, SIRC_FAST)
