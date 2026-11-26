@@ -304,11 +304,10 @@ end_word:
     in flags, 8
     mov r1, r0
     shr r1, 1
-    in r1, 8
-    push block
+    in r1, 8                          ; the end word is ready
     mov r1, r0                        ; a frame we lost or could not send: forget the rest of it
-    shr r1, 9
-    jmp z, quiet
+    shr r1, 9                         ; (before the host hears of it and pushes the frame again)
+    jmp z, tell
 drain:
     sub r1, 1
     jmp z, drained                    ; the last one would have been the check octet
@@ -317,6 +316,8 @@ drain:
     jmp drain
 drained:
     out null, 32
+tell:
+    push block
     jmp quiet
 ; ---------------------------------------------------------------- rare paths
 noise:                                ; no pulse 17 us after a start: not a character
