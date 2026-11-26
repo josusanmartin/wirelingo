@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE / "model"))
 import asi_device as ad
 import microwire_device as mw
 import sdi12_device as sd
+import spc_device as sp
 
 _spec = importlib.util.spec_from_file_location("pe_post_freeze", HERE / "test_post_freeze.py")
 PF = importlib.util.module_from_spec(_spec)
@@ -377,3 +378,87 @@ async def asi_faulty_responses(dut):
         assert await asi_ask(spi, (0, 1, 0)) == [(5, 0, 31)]
     fe.stop()
     assert not bus.errors, bus.errors
+
+
+# ------------------------------------------------------------------ SPC
+
+SPC_PIN = 0                                         # uio0: open drain, pulled up
+SPC_TICK = 8 * CLK
+SPC_GOOD, SPC_NORESP, SPC_CRC = 0, 2, 6
+
+
+def spc_low_ticks(ut_count):
+    return round(ut_count * 3000 / SPC_TICK) - 2
+
+
+async def spc_start(dut, sensors):
+    spi = await T.setup(dut, clock_ns=CLK)
+    dut.pull_up.value = 1 << SPC_PIN
+    await spi.write(sim.A_OD, [1 << SPC_PIN])
+    await spi.write(sim.A_POUT, [1 << SPC_PIN])     # released
+
+    class All:
+        def next_change(self, t):
+            c = [x for x in (s.next_change(t) for s in sensors) if x is not None]
+            return min(c) if c else None
+
+    def feed(t, uo, uio_out, uio_oe):
+        low = 1 if (uio_oe >> SPC_PIN) & 1 and not (uio_out >> SPC_PIN) & 1 else 0
+        for s in sensors:
+            s.feed(t, low)
+
+    def apply(t):
+        T.EXT.set(SPC_PIN, any(s.drive(t)[1] for s in sensors), 0)
+
+    fe = FarEnd(dut, All(), feed, apply)
+    prog = asm.assemble((FW / "spc_master.pasm").read_text(), {"SPC": SPC_PIN, "SMIN": 756, "SMAX": 1260})
+    await spi.write(sim.core_reg(0, sim.C_CRCCTRL), [0x13000D])
+    await T.run_program(spi, 0, prog, in_pins=SPC_PIN)
+    return spi, fe
+
+
+async def spc_trigger(spi, L, n=5, count=1):
+    await spi.write(sim.core_reg(0, sim.C_FIFO), [L | (n << 16)] * count, fixed=True)
+    w = await reply(spi, 0, 2 * count)
+    return [([(a >> (4 * (n - 1 - i))) & 15 for i in range(n)], (b >> 16) & 15, b & 0xFFFF)
+            for a, b in zip(w[::2], w[1::2])]
+
+
+@cocotb.test()
+async def spc_synchronous_frames_and_figures(dut):
+    """Two triggers queued in one SPI burst to a sensor in synchronous mode:
+    the nibbles, the synchronisation period in ticks, the low time the sensor
+    measured (2.75 unit times asked for) and the idle time before the second
+    trigger (the data sheet asks for 90 us after the end pulse's edge)."""
+    s = sp.SpcSensor(data=(0xA, 0x5, 0xF))
+    spi, fe = await spc_start(dut, [s])
+    L = spc_low_ticks(2.75)
+    out = await spc_trigger(spi, L, count=2)
+    fe.stop()
+    assert out == [(s.nibbles(), SPC_GOOD, 1008)] * 2, out
+    assert not s.errors, s.errors
+    dut._log.info(f"B2 SPC: sensor saw {s.seen}")
+    assert clocks(s.seen["low_ns"]) == 8 * (L + 2) and abs(s.seen["low_ut"] - 2.75) < 0.05
+    assert 100e3 <= s.seen["idle_before_trigger_ns"] < 112e3
+
+
+@cocotb.test()
+async def spc_bus_of_two_and_faults(dut):
+    """ID selection on a line with two sensors (one 15 % fast), then a frame
+    with a wrong CRC nibble, then a sensor that does not answer."""
+    s1 = sp.SpcSensor(mode="id", ident=1, data=(1, 2, 3))
+    s2 = sp.SpcSensor(mode="id", ident=2, data=(13, 14, 15), ut_ns=2850.0)
+    spi, fe = await spc_start(dut, [s1, s2])
+    (nib, res, sync), = await spc_trigger(spi, spc_low_ticks(21.0))
+    assert (nib, res, sync) == (s1.nibbles(), SPC_GOOD, 1008) and nib[0] == 1
+    (nib, res, sync), = await spc_trigger(spi, spc_low_ticks(38.0 * 0.95))
+    assert (nib, res) == (s2.nibbles(), SPC_GOOD) and nib[0] == 2 and abs(sync - 1008 * 0.95) <= 1
+    assert (len(s1.frames), len(s2.frames)) == (1, 1)
+    s1.bad_crc = True
+    (nib, res, sync), = await spc_trigger(spi, spc_low_ticks(21.0))
+    assert res == SPC_CRC and nib[:4] == s1.nibbles()[:4]
+    s1.mute = True
+    (nib, res, sync), = await spc_trigger(spi, spc_low_ticks(21.0))
+    assert (res, sync) == (SPC_NORESP, 0)
+    fe.stop()
+    assert not s1.errors and not s2.errors, (s1.errors, s2.errors)
