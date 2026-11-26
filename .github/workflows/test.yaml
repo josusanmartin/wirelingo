@@ -183,7 +183,11 @@ jobs:
 
       # FIFOs, host port (safety, and against the reference model:
       # docs/formal-hostport.md), core and line unit (docs/verification.md §3)
+      # bash with pipefail (GitHub's `shell: bash`): without it `tee` hides
+      # make's exit status, and a task that crashed before its DONE line
+      # would pass the two greps below
       - name: Formal proofs and covers
+        shell: bash
         run: |
           make -C formal 2>&1 | tee formal.log
           ! grep -E "DONE \((FAIL|ERROR|UNKNOWN)" formal.log
