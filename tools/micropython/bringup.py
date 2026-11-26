@@ -9,6 +9,7 @@ Copy protoemu.py, protoemu_fw.py and this file to the board, then:
     bringup.spi_transfer(pe, b"\\x9f\\0\\0\\0", mode=0)   # SPI master, CS on uio5
     data, framing_error = bringup.uart_capture(pe, 16)  # 16 bytes 8N1 on uio6
     bringup.usb_uart(pe, "overlap4")  # UART on uio6 (READY uo0) -> USB on uio0/1 -> PC
+    bringup.three_cores(pe)       # no wiring, 3-core chip: UART on cores 0 and 1, SPI on core 2
 
 setup() needs the TT SDK; the other functions only need a ProtoEmu, so they
 also run against the model (test/model/test_micropython_driver.py). The SPI
@@ -128,6 +129,52 @@ def uart_loopback(pe, msg=b"Hello, protoemu!", timeout=2000):
     return bytes(got)
 
 
+def three_cores(pe, uart=b"three cores", spi=b"\x9f\x00\xa5\x5a", timeout=4000):
+    """All three cores of the release chip at once, with no wiring: core 0
+    sends `uart` as 115200 8N1 on virtual pin 24, core 1 receives it there,
+    and core 2 runs the SPI master (mode 0) with MOSI looped to MISO on
+    virtual pin 25, clocking `spi` out and back, while the UART bytes are in
+    flight. The host only feeds and drains the three FIFOs. Returns (the
+    UART bytes received, the SPI bytes read back); RuntimeError if either
+    differs or a core halts or faults. Needs protoemu_fw3.py on the board
+    and a 3-core chip. Tested on the cycle model only.
+    """
+    import protoemu_fw3 as fw3
+    uart, spi = bytes(uart), bytes(spi)
+    if pe.ncores < 3 or pe.nbanks < 3:
+        raise ValueError("three_cores needs a chip with 3 cores and banks (this driver has %d and %d)"
+                         % (pe.ncores, pe.nbanks))
+    pe.stop(0b111)
+    pe.clear_fifos(0b111)
+    pe.own_pins(0, [24])
+    pe.own_pins(2, [25, 26])
+    load(pe, fw.UART_RX_V24)            # core 1
+    load(pe, fw.UART_TX_V24)            # core 0
+    load(pe, fw3.SPI_LOOP_C2)           # core 2
+    got, back, sent, clocked = bytearray(), bytearray(), 0, 0
+    try:
+        for _ in range(timeout):
+            got.extend([w & 0xFF for w in pe.pop_all(1)])
+            back.extend([w & 0xFF for w in pe.pop_all(2)])
+            if len(got) >= len(uart) and len(back) >= len(spi):
+                break
+            st = [pe.status(c) for c in range(3)]
+            if (st[0] | st[1] | st[2]) & (ST_HALTED | ST_FAULT):
+                raise RuntimeError("three_cores: a core halted or faulted (STATUS %r)" % (st,))
+            if sent < len(uart) and (st[0] & 15) < pe.depth:
+                pe.push(0, uart[sent])
+                sent += 1
+            if clocked < len(spi) and (st[2] & 15) < pe.depth:
+                pe.push(2, spi[clocked] << 24)
+                clocked += 1
+    finally:
+        pe.stop(0b111)
+        pe.own_pins(0, [25, 26])
+    if bytes(got) != uart or bytes(back) != spi:
+        raise RuntimeError("three_cores: UART got %r, SPI got %r" % (bytes(got), bytes(back)))
+    return bytes(got), bytes(back)
+
+
 def uart_tx(pe, data):
     """Send bytes at 115200 8N1 on uo0 (logical pin 8)."""
     pe.own_pins(0, [8])
@@ -162,17 +209,32 @@ def usb_setup(pe, variant="line"):
     return usb_device.DeviceSoftware(pe, rx, usb_device.DESCRIPTORS, tx_core=tx)
 
 
-def usb_enum(pe, speed="low"):
+def usb_enum(pe, speed="low", ep1=False):
     """The autonomous USB device: after this load the chip enumerates on its own,
     with no further host-port traffic. 48 MHz project clock. Low speed: D+ on
     uio0, D- on uio1, 1.5k from D- to 3.3 V. Full speed: D- on uio0, D+ on
     uio1, 1.5k from D+ to 3.3 V. 27 ohm in series with each line. Connect the
     pull-up (or plug the cable in) after this call returns; read the outcome
     with usb_enum_state(pe).
+
+    ep1=True loads firmware/usb_enum_ep1.pasm instead (v0.3 chips only; needs
+    protoemu_fw3.py on the board): the same device plus an interrupt IN
+    endpoint 1 whose 2-byte report is ui[4:0] and the virtual pins V0-V7. The
+    RP2350 then stops driving ui[4:0] (release_inputs), so the report shows
+    what is wired to them. Tested on the cycle model only.
     """
-    image = {"low": fw.USB_ENUM_LOW, "full": fw.USB_ENUM_FULL}.get(speed)
-    if image is None:
+    if speed not in ("low", "full"):
         raise ValueError("USB speed must be low or full")
+    if ep1:
+        import protoemu_fw3 as fw3
+        got = pe.read(A_ID)
+        if not known_id(got) or got & 0xFF != 3:
+            raise ValueError("usb_enum_ep1 needs a v0.3 chip (ID 0x5045BC03), this one reads %08x" % got)
+        image = fw3.USB_ENUM_EP1_LOW if speed == "low" else fw3.USB_ENUM_EP1_FULL
+        if hasattr(pe.tt, "pins"):      # the SDK's board; the model's stand-in tt has no pin objects
+            release_inputs(pe)
+    else:
+        image = fw.USB_ENUM_LOW if speed == "low" else fw.USB_ENUM_FULL
     pe.stop(3)
     pe.clear_fifos(3)
     pe.write(A_FCLR, 0x7F)
