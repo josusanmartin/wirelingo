@@ -58,8 +58,8 @@ the sender's phase, while a core sees one sample per clock; this is the
 mechanism, not a measured comparison). [line-unit-settings.md](line-unit-settings.md) lists
 each setting a test uses, the protocols it serves and the firmware.
 
-**This was rehearsed on v0.2.** With that Verilog frozen at tag
-`rc-01ce16d-t48ba` for the rehearsal (v0.3 changes the RTL), three rounds of protocols the chip was
+**Tested after the freeze, first on v0.2.** With that chip's Verilog frozen at tag
+`rc-01ce16d-t48ba` (v0.3 changes the RTL), three rounds of protocols the chip was
 not designed for were added in firmware only: DMX512, LIN, NEC and RC-5
 infrared, I2S, Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI,
 a quadrature encoder counter, HDMI-CEC, ISO 7816-3 T=0 and SMBus with PEC:
