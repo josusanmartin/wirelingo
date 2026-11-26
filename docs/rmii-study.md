@@ -220,7 +220,7 @@ TX at this rate, unless SCK can run on fewer PIO instructions. Its sampling marg
   has no 10-clock word: TX over 189 bytes needs a change there, such as a word pause.
 * These are fpga/ changes. The chip's RTL stays as it is.
 
-**Next step that needs no wiring (not done; orchestrator only).** pe_lab's pattern
+**Next step that needs no wiring (not done; it needs the board).** pe_lab's pattern
 generator drives all uio pads on protoemu's own clock, 1024 entries, so a 64-byte frame
 (288 dibits) fits, with uio0 = uio2 and uio1 = uio3. That would be RX on RTL in fabric,
 with a fabric master reading it.

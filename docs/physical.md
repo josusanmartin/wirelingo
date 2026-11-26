@@ -194,7 +194,7 @@ placements of one configuration ("Slow corner: useful skew", below) in mind:
 
 ### 8x4 settings searches (2026-11-11)
 
-The searches that pick the 8x4 release netlist (backlog item AQ), on the
+The searches that pick the 8x4 release netlist, on the
 real RTL of `next-8x4` (the package: bundle, any-width CRC, tick counter),
 one harden at a time on the compute runner. Per-run records:
 [evidence/8x4-search-20261111/](../evidence/8x4-search-20261111/README.md).

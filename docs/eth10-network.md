@@ -350,7 +350,7 @@ What that leaves out, against the stack on a cable:
   CLKDIV 1.25 divider then (4 ticks in 5 clocks), which the host's timing since the
   core's restart sets. The model gives 4 different waveforms over the 5 phases.
 
-Commands (the runbook the orchestrator uses starts with `sudo xmutil listapps`):
+Commands (the board runbook starts with `sudo xmutil listapps`):
 
     python3 -B fpga/kv260/host/eth_tap.py --backend fpga-model --probe --save m.json     # the model, no root
     sudo python3 -B fpga/kv260/host/eth_tap.py --backend fpga --probe --save b.json      # the board, no network
@@ -419,7 +419,7 @@ own code in the fake) is not injected into: a signal handled there ends the same
 `try` and is given back by the same holder, but no test injects it there. [Verifier
 report 034](../evidence/verifier/034-fabric-ping-fix2.report.md)'s own cases (a Ctrl-C or SIGTERM at the first `eth.mac` or `eth.Station`
 call after `FabricEth`) are tests too. On the Kria, Python is 3.12.3 (GCC 13.3.0), on
-Ubuntu 24.04.2 LTS, kernel 6.8.0-1036-xilinx: the orchestrator's reading of the board at
+Ubuntu 24.04.2 LTS, kernel 6.8.0-1036-xilinx: read from the board at
 2026-11-04 06:35Z, [`evidence/fabric-ping-20261103/kria-python-os.txt`](../evidence/fabric-ping-20261103/kria-python-os.txt). The tests ran on
 runner1's Python 3.12.3 too. Verifier reports
 [029](../evidence/verifier/029-fabric-ping.report.md),

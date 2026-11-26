@@ -1818,7 +1818,7 @@ The AMD, Raspberry Pi and Xilinx pages and the gist were opened. UG1089, the ele
 post, the datasheet listings and the Tenda listings were read only as a search tool's
 excerpts, because the pages timed out or weren't fetched: treat those as weaker.
 
-* The Kria itself, read-only, 2026-11-03, by the orchestrator: the load error's text, `xmutil listapps`' header and slot fields, the boot log's `/fpga-region/firmware-name`, `/lib/firmware/xilinx/`, and the journal of the boot that froze.
+* The Kria itself, read-only, 2026-11-03: the load error's text, `xmutil listapps`' header and slot fields, the boot log's `/fpga-region/firmware-name`, `/lib/firmware/xilinx/`, and the journal of the boot that froze.
 * [Linux sysfs-class-fpga-manager ABI](https://gbmc.googlesource.com/linux/+/7b2e57c26d45d55aa00d9f2904db12633596ffdb/Documentation/ABI/testing/sysfs-class-fpga-manager): the `state` values, from a search excerpt. [dfx-mgr, a mirror](https://gitee.com/mirrors_Xilinx/dfx-mgr).
 * [DS925, absolute maximum ratings](https://docs.amd.com/r/en-US/ds925-zynq-ultrascale-plus/Absolute-Maximum-Ratings): HD I/O VIN -0.55 V to VCCO + 0.55 V, VCCO 3.4 V maximum.
 * [DS925, overshoot and undershoot](https://docs.amd.com/r/en-US/ds925-zynq-ultrascale-plus/VIN-Maximum-Allowed-AC-Voltage-Overshoot-and-Undershoot): the -0.30 V and -0.45 V figures.

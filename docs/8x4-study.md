@@ -648,11 +648,11 @@ exists at the end of week 2. Weeks run Monday to Sunday.
 
 | Week | Dates | Work | Gate at the end of the week |
 |---|---|---|---|
-| 1 | Nov 9–15 | Author picks. The orchestrator allows the `flow/` edits AN needs (`gen_config.py`'s 8x4 corner and 3-bank layout, `fpga_profile.py`'s gate conversion), which RULES.md forbids today. Spec text in `docs/isa.md` for every addition; model, assembler and checker (port the v3 work, add the any-width CRC and the tick counter); model tests | Model suite green; spec reviewed by the verifier |
+| 1 | Nov 9–15 | Author picks. The `flow/` edits this work needs are allowed (`gen_config.py`'s 8x4 corner and 3-bank layout, `fpga_profile.py`'s gate conversion), which RULES.md forbids today. Spec text in `docs/isa.md` for every addition; model, assembler and checker (port the v3 work, add the any-width CRC and the tick counter); model tests | Model suite green; spec reviewed by the verifier |
 | 2 | Nov 16–22 | RTL: `PE_NCORES` 3, the core additions, a new ID value. Lockstep coverage goals per instruction, the 3-core SRAM lockstep in the regression, formal properties (the table read's late write), mutants for each addition. Decide the OCaml port: port the additions, or date its equivalence claim to v2 | Lockstep (2-, 3-, 4-core), formal, mutants green |
 | 3 | Nov 23–29 | **Days 1–2: the fallback's search** (two cores with the additions, 25–30 runs at 43–49 min, 18–25 h; target 50 MHz at every corner, else 48 MHz, below), then its receipts start. **Days 3–7: the package's search** (25–30 runs at about 3.1 h, 78–93 h, inside the 120 h left). The receipts are simulations and checks, not hardens, so they can run beside the one harden. Firmware: `eth10_rx_fcs`, an FCS-appending `eth10_tx`, `usb_enum` with table reads, `usb_enum_ep1`; host tools for three cores | Fallback netlist with its receipts under way; a package candidate; firmware on the model and RTL |
 | 4 | Nov 30–Dec 6 | The package's receipts: gate-level functional suite, netlist-to-RTL equivalence, SDF standard and v2 sets at three corners, autonomous USB with delays, precheck, `release_check.py`. The fallback's receipts finish | **Go / fallback decision** (below): either way a netlist with complete receipts exists |
-| 5 | Dec 7–13 | KV260 bitstream (3 cores, or 2 after a fallback), orchestrator board runs (smoke, USB with Linux, Ethernet); concurrency demo: three protocols at once on model, RTL and FPGA | Board smoke passes |
+| 5 | Dec 7–13 | KV260 bitstream (3 cores, or 2 after a fallback), board runs (smoke, USB with Linux, Ethernet); concurrency demo: three protocols at once on model, RTL and FPGA | Board smoke passes |
 | 6 | Dec 14–20 | Write-up: README, summary, physical.md, isa.md §7 defaults, explain-wirelingo.md: `git grep -l -i -E "6x4|two cores"` finds 41 tracked files besides this study's own (38 outside `evidence/`; 23 in `docs/`, README and info.yaml); verifier rounds | Docs verified |
 | 7–8 | Dec 21–Jan 3 | Buffer (holidays), verifier FAILs, re-harden only if a bug is found | — |
 | 9 | Jan 4–10 | Release candidate tag, receipts, record copies (item AL); **freeze Jan 11**; deadline Jan 18 | Freeze |
@@ -723,11 +723,11 @@ package it needs:
   clock's crossings met with +0.196 to +0.474 ns at 400 MHz (the domain
   itself +0.520 ns; fpga/kv260/README.md), so 480 MHz may
   not meet timing. Not tried.
-* **Board runs** stay the orchestrator's: the smoke, USB and Ethernet runs
+* **Board runs** stay with whoever operates the board: the smoke, USB and Ethernet runs
   of [fpga/kv260/README.md](../fpga/kv260/README.md) on the new bitstream,
   plus a concurrency demo (three cores on three protocols, the pattern
-  generator and `la_capture` as far ends). Builders write the scripts and
-  prove them on the model.
+  generator and `la_capture` as far ends). The scripts are written and
+  proved on the model first.
 
 ## Reproduce
 
@@ -767,7 +767,7 @@ PROTO="$B V3_CRC32 V8_CRCW V8_TICK" syn/8x4-study/harden8x4.sh pkg3 3 -- --layou
 The runs above were made at commits `a91f85c` (base) and `6f8242f` (the
 rest) of this branch; the later commits change only `budget.py`, a label in
 `harden8x4.sh`'s summary, `run_all.sh`'s last row and this page.
-Since backlog item AP, `flow/` supports 8x4 itself (`gen_config.py` reads
+Since then `flow/` supports 8x4 itself (`gen_config.py` reads
 the tile from `info.yaml` and has the `spread` layout), and `harden8x4.sh`
 refuses to run on such a commit: there, `flow/harden.sh NAME` gives the
 base run, and `flow/harden.sh NAME 3` the 3-bank ones (on 8x4, `spread`

@@ -9,7 +9,7 @@ Passing tests do not override a failed physical check.
 ## One command
 
 On the compute runner, make a real git clone of the commit to certify (not an
-rsync copy) and run the orchestrator from it:
+rsync copy) and run `flow/release_evidence.py` from it:
 
 ```sh
 git clone -q --no-checkout "$REPO" "$V" && git -C "$V" checkout -q --detach "$REV"
@@ -41,7 +41,7 @@ a missing or stale receipt, or a failed gate exits 1 and builds no archive.
 The work directory and archive must not exist; nothing is overwritten.
 
 The physical run is only read. `gl_test.sh` writes its output under the run
-worktree it is given, so the orchestrator hands the runners a view: a
+worktree it is given, so the script hands the runners a view: a
 directory of symlinks to the run's entries with a private `test/`. It checks
 that the view yields exactly the run's candidate file hashes before starting.
 Precheck defaults: `--tt-root RUN/tt`, `--flow-python
