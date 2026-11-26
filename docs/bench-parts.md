@@ -20,7 +20,7 @@ against the real parts.
   app's. The firmware dividers follow the app's clock. `protoemu3c12ma` (12 mA,
   the 10BASE-T app) is refused: a wiring slip on this breadboard costs several
   times the current at 12 mA.
-* No PMOD pin is enabled before the step's phrase (`wired flash`, `wired eeprom`,
+* No PMOD pin is enabled before the step's phrase (`wired flash`, the EEPROM overwrite range,
   `wired onewire`): typed at the prompt, or passed with `--confirm` by the
   orchestrator only after the author has said the bench matches `show`.
 * A step enables only its own part's pins; anything else turns every pin off.
@@ -68,7 +68,7 @@ works too, at 48 MHz; `protoemu3c12ma` is refused), one command at a time:
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/pmod_state.py
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py show flash
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run flash --confirm 'wired flash' --save flash.json
-ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run eeprom --confirm 'wired eeprom' --save eeprom.json
+ssh "$WL_KRIA" 'sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run eeprom --confirm "wired eeprom overwrite 0x0100-0x01bf" --save eeprom.json'
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run onewire --confirm 'wired onewire' --save onewire.json
 ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/pmod_state.py
 ```
@@ -76,7 +76,7 @@ ssh "$WL_KRIA" sudo python3 protoemu3c/fpga/kv260/host/pmod_state.py
 Options: `--spi-div N` (flash: protoemu clocks per SPI tick, at least 3; the
 default f_clk / 4 MHz gives SCK about 1 MHz), `--sectors`, `--rate` (the EEPROM
 step's `i2c_master` preset: 100, Standard-mode, the default, or 400, Fast-mode;
-the name of the mode, not the SCL rate), `--pages`, `--conversions`, `--interval` (seconds between
+the name of the mode, not the SCL rate), `--pages` (1-508), `--conversions`, `--interval` (seconds between
 conversions, default 1, time to hold the sensor). `bench_parts.py off` turns
 every PMOD pin off. On any machine, no board: `python3
 fpga/kv260/host/bench_parts.py run flash --model [--mhz 48] --sectors 1`.
@@ -98,6 +98,12 @@ SCL in the table below): ACK at 0x50, NACK at 0x51; for three
 the datasheet's), a sequential read of the page from a random address (64 of
 64 equal) and three single-byte random reads (3 of 3). Any reply with bit 8
 (clock-stretch timeout) or bit 9 (bus fault) fails the step.
+
+Use a scratch EEPROM. The default run overwrites `0x0100-0x01bf` and leaves
+the test data in place. If you change `--pages`, the runner asks for a phrase
+that names the new inclusive range. A page count that would pass the part's
+last byte (`0x7fff`), or a `--rate` that is not a preset, is refused before
+the rig is opened.
 
 The step takes its SCL rate from the firmware's own ticks per bit (9 in both
 presets: 4 + 5 and 5 + 4) and loads the smallest whole divider that keeps

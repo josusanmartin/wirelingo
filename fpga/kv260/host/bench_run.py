@@ -31,6 +31,7 @@ import pathlib
 import sys
 import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -67,11 +68,13 @@ class Step:
     wires: tuple = ()                 # (from, to), in the order to place them
     off: tuple = ()                   # what must stay disconnected
     host: tuple = ()                  # commands for another computer (PC, laptop), printed
-    phrase: str = ""                  # default "wired <name>"
+    phrase: str | Callable[[dict], str] = ""   # a per-run phrase may validate parameters
     ok: str = ""
     fail: str = ""
 
-    def typed(self):
+    def typed(self, params=None):
+        if callable(self.phrase):
+            return self.phrase({} if params is None else params)
         return self.phrase or f"wired {self.name}"
 
 
@@ -335,8 +338,10 @@ def run_step(step, actions, *, make_rig=BoardRig, guard=guard_app, read=input, o
              params=None, save=None, state_path=STATE, lock=LOCK, proc="/proc", model=False):
     """One step, start to end. Returns the exit status; the result goes to `save` (JSON)."""
     import fabric_guard
+    params = dict(params or {})
     if not step.apps:                   # a step must name its apps; none means it runs on none
         raise Refused(f"step {step.name} names no app, so it runs on none: nothing was opened")
+    phrase = step.typed(params)
     state = load_state(state_path) if not model else {}
     missing = [n for n in step.needs if not passed(state, n)]
     if missing and not model:
@@ -348,14 +353,14 @@ def run_step(step, actions, *, make_rig=BoardRig, guard=guard_app, read=input, o
         describe(step, out)
         if step.pins and not model:
             if confirm is None:
-                out(f"\nType exactly `{step.typed()}` if the wiring above is what is on the bench. "
+                out(f"\nType exactly `{phrase}` if the wiring above is what is on the bench. "
                     "Anything else stops here, with no pin enabled.")
                 typed = prompt(read, "> ")
             else:
                 typed = confirm.strip()
                 out(f"\n--confirm `{typed}`")
-            if typed != step.typed():
-                raise Refused(f"not confirmed (`{step.typed()}` expected): nothing was enabled")
+            if typed != phrase:
+                raise Refused(f"not confirmed (`{phrase}` expected): nothing was enabled")
         app = guard()
         if app not in step.apps:
             raise Refused(f"step {step.name} needs {' or '.join(step.apps)}, and {app} is active. "
@@ -367,7 +372,7 @@ def run_step(step, actions, *, make_rig=BoardRig, guard=guard_app, read=input, o
                 rig.close()
             finally:
                 raise Refused(f"{app} should have clk_div {want}, the fabric says {rig.ident['clk_div']}")
-        ctx = Ctx(step, rig, out, app, dict(params or {}))
+        ctx = Ctx(step, rig, out, app, params)
         status, result = EXIT_OK, {}
         out(f"[{step.name}] app {app}, clk_div {rig.ident['clk_div']}, clock {rig.f_meas / 1e6:.4f} MHz "
             f"(RTL revision {str(rig.ident['rtl_rev'])[:12]})")

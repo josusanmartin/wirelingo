@@ -10,7 +10,7 @@ On the Kria (the orchestrator, one command at a time, app loaded the three-comma
     sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py list
     sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py show flash
     sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run flash --confirm 'wired flash' --save flash.json
-    sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run eeprom --confirm 'wired eeprom' --save eeprom.json
+    sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run eeprom --confirm 'wired eeprom overwrite 0x0100-0x01bf' --save eeprom.json
     sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py run onewire --confirm 'wired onewire' --save onewire.json
     sudo python3 protoemu3c/fpga/kv260/host/bench_parts.py off
 
@@ -62,6 +62,8 @@ ONEWIRE_PADS = {6: DQ}
 FLASH_IDS = {(0xEF, 0x40, 0x16): "W25Q32", (0xEF, 0x40, 0x17): "W25Q64", (0xEF, 0x40, 0x18): "W25Q128"}
 FLASH_SECTORS = (0x100000, 0x101000, 0x102000)     # 4 kB test sectors at 1 MB: inside every listed part
 EEPROM_ADDR, EEPROM_BASE = 0x50, 0x0100
+EEPROM_SIZE, EEPROM_PAGE_SIZE, EEPROM_DEFAULT_PAGES = 32768, 64, 3
+EEPROM_MAX_PAGES = (EEPROM_SIZE - EEPROM_BASE) // EEPROM_PAGE_SIZE
 SEED = 5
 
 
@@ -319,10 +321,33 @@ class I2c:
         stop_core0(self.rig)
 
 
+def eeprom_pages(params):
+    pages = params.get("pages", EEPROM_DEFAULT_PAGES)
+    if type(pages) is not int or not 1 <= pages <= EEPROM_MAX_PAGES:
+        raise bench_run.Refused(f"EEPROM pages must be in 1..{EEPROM_MAX_PAGES} from 0x{EEPROM_BASE:04x}")
+    return pages
+
+
+def eeprom_rate(params):
+    rate = params.get("rate", 100)
+    if type(rate) is not int or rate not in i2c_controller.PRESETS:
+        raise bench_run.Refused(f"EEPROM --rate is the i2c_master preset, "
+                                f"{' or '.join(map(str, i2c_controller.PRESETS))}, not {rate!r}")
+    return rate
+
+
+def eeprom_confirmation(params):
+    """The phrase for this run's parameters. The runner asks for it before the lock,
+    the guard and the rig, so a page count or a rate it refuses opens nothing."""
+    eeprom_rate(params)
+    end = EEPROM_BASE + eeprom_pages(params) * EEPROM_PAGE_SIZE - 1
+    return f"wired eeprom overwrite 0x{EEPROM_BASE:04x}-0x{end:04x}"
+
+
 def act_eeprom(ctx):
     rig, p, say = ctx.rig, ctx.params, ctx.say
-    npages = max(1, p.get("pages") or 3)
-    bus = I2c(rig, i2c_rate(p.get("rate") or 100))
+    npages, rate = eeprom_pages(p), eeprom_rate(p)
+    bus = I2c(rig, rate)
     ctx.spim.pmod({4: SDA, 5: SCL})                   # both released (open drain, PIN_OUT high)
     name = i2c_controller.NAMES[bus.rate]
     res = {"rate": bus.rate, "preset": name, "clkdiv": bus.div, "ticks_per_bit": bus.ticks_per_bit,
@@ -336,8 +361,8 @@ def act_eeprom(ctx):
     need(not a51, "0x51 ACKed too: A0 isn't tied to GND, or another part is on the bus")
     ok = True
     for i in range(npages):
-        a = EEPROM_BASE + 64 * i
-        data = random.Random(f"{SEED}-{a}").randbytes(64)
+        a = EEPROM_BASE + EEPROM_PAGE_SIZE * i
+        data = random.Random(f"{SEED}-{a}").randbytes(EEPROM_PAGE_SIZE)
         acks = bus.write(EEPROM_ADDR, [a >> 8, a & 0xFF] + list(data))
         t0, polls = rig.now(), 0
         while True:                                    # ACK polling: NACKed during the write cycle
@@ -449,9 +474,10 @@ STEPS = [
          ok="JEDEC EF 40 16/17/18, SFDP header, 3 sectors: 512 of 512 0xFF after erase, 256 of 256 equal, next page 0xFF",
          fail="FF FF FF: MISO, /CS or power. 00 00 00: MISO held low. WEL not set: /WP low"),
     Step("eeprom", "I2C EEPROM: ACK at 0x50, page writes, ACK polling, reads", pins={p: {t} for p, t in EEPROM_PADS.items()},
-         action="eeprom", apps=APPS,
+         action="eeprom", apps=APPS, phrase=eeprom_confirmation,
          checks=("Microchip 24LC256 / 24AA256 (DIP-8, 2.5-5.5 V), or an AT24C256 module powered at 3.3 V",
-                 "A module: its pull-ups go to its own VCC pin (3.3 V here), never to an on-board 5 V"),
+                 "A module: its pull-ups go to its own VCC pin (3.3 V here), never to an on-board 5 V",
+                 "Use a scratch part. This step overwrites the entire address range in the confirmation phrase"),
          wires=(("J2 silkscreen 2 (uio0 SDA)", "24LC256 pin 5 SDA, and 4.7 kohm from it to 3.3 V"),
                 ("J2 silkscreen 4 (uio1 SCL)", "24LC256 pin 6 SCL, and 4.7 kohm from it to 3.3 V"),
                 ("3.3 V", "24LC256 pin 8 VCC"), ("GND", "24LC256 pins 1, 2, 3 (A0-A2), 4 (VSS) and 7 (WP)")) + POWER,
@@ -471,7 +497,7 @@ STEPS = [
 PARAMS = (("spi_div", int, None, "flash: protoemu clocks per SPI tick (>= 3; default f_clk / 4 MHz)"),
           ("sectors", int, 3, "flash: test sectors (1-3)"),
           ("rate", int, 100, "eeprom: the i2c_master preset, 100 (Standard-mode) or 400 (Fast-mode)"),
-          ("pages", int, 3, "eeprom: 64-byte pages"),
+          ("pages", int, EEPROM_DEFAULT_PAGES, f"eeprom: 64-byte scratch pages (1-{EEPROM_MAX_PAGES})"),
           ("conversions", int, 10, "onewire: conversions"),
           ("interval", float, None, "onewire: seconds between conversions (default 1 on the board)"))
 

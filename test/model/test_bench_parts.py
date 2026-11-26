@@ -209,10 +209,20 @@ def test_the_i2c_divider_at_50_mhz_keeps_the_rule_on_the_model(rate, div, spare_
     assert min(bp.i2c_margins_ns(f_clk, rate, int(i2c_controller.PRESETS[rate][0])).values()) < 0
 
 
-def test_the_eeprom_step_refuses_a_rate_that_is_no_preset(tmp_path):
-    status, rig, out, rec = model_run(tmp_path, "eeprom", 50, {"pages": 1, "rate": 200})
-    assert status == br.EXIT_FAILED and "--rate is the i2c_master preset, 100 or 400, not 200" in rec["result"]["error"]
-    assert not any(rig.spim.history) and rig.closed         # no pin was enabled
+@pytest.mark.parametrize("rate", [200, 0, 100.0, True, None])
+@pytest.mark.parametrize("model", [False, True])
+def test_the_eeprom_step_refuses_a_rate_that_is_no_preset_before_the_rig(tmp_path, rate, model):
+    def unexpected(*args, **kwargs):
+        pytest.fail("a rate that is no preset reached the confirmation, the guard or the rig")
+
+    lock = tmp_path / "lock"
+    with pytest.raises(br.Refused, match="EEPROM --rate is the i2c_master preset, 100 or 400, not"):
+        br.run_step(STEP["eeprom"], bp, make_rig=unexpected, guard=unexpected, read=unexpected,
+                    params={"pages": 1, "rate": rate}, lock=str(lock), state_path=str(tmp_path / "state"),
+                    proc=str(tmp_path), model=model)
+    assert not lock.exists()
+    with pytest.raises(bp.PartError, match="--rate is the i2c_master preset"):
+        bp.I2c(None, 200)                                   # the class refuses too, before it touches the rig
 
 
 # ---------------------------------------------------------------- failure paths on the model
@@ -339,6 +349,37 @@ def test_a_step_that_names_no_app_is_refused_cleanly(tmp_path, model):
         br.run_step(step, actions(lambda ctx: pytest.fail("ran")), make_rig=lambda: pytest.fail("mapped"),
                     guard=lambda: pytest.fail("guard"), read=lambda _: pytest.fail("asked"), out=lambda *_: None,
                     state_path=str(tmp_path / "s"), lock=str(tmp_path / "l"), proc=str(tmp_path), model=model)
+
+
+@pytest.mark.parametrize("pages", [-1, 0, 509, 1024, True])
+@pytest.mark.parametrize("model", [False, True])
+def test_eeprom_rejects_invalid_page_range_before_rig(tmp_path, pages, model):
+    def unexpected(*args, **kwargs):
+        pytest.fail("invalid EEPROM range reached board setup or confirmation")
+
+    lock = tmp_path / "lock"
+    with pytest.raises(br.Refused, match=r"EEPROM pages must be in 1\.\.508"):
+        br.run_step(STEP["eeprom"], bp, make_rig=unexpected, guard=unexpected,
+                    read=unexpected, params={"pages": pages}, lock=str(lock),
+                    state_path=str(tmp_path / "state"), proc=str(tmp_path), model=model)
+    assert not lock.exists()
+
+
+@pytest.mark.parametrize("params, end", [({}, "01bf"), ({"pages": 1}, "013f"), ({"pages": 508}, "7fff")])
+def test_eeprom_phrase_names_range(params, end):
+    assert STEP["eeprom"].typed(params) == f"wired eeprom overwrite 0x0100-0x{end}"
+
+
+def test_eeprom_confirmation_for_different_range_is_refused(tmp_path):
+    def unexpected(*args, **kwargs):
+        pytest.fail("incorrect EEPROM confirmation reached board setup")
+
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    with pytest.raises(br.Refused, match="wired eeprom overwrite 0x0100-0x017f"):
+        br.run_step(STEP["eeprom"], bp, make_rig=unexpected, guard=unexpected,
+                    params={"pages": 2}, confirm="wired eeprom overwrite 0x0100-0x013f",
+                    state_path=str(tmp_path / "state"), lock=str(tmp_path / "lock"), proc=str(proc))
 
 
 def test_the_real_guard_off_the_board_refuses_before_any_map(tmp_path, monkeypatch):
