@@ -1,0 +1,200 @@
+"""Blind protocol test, round 2 (docs/blind2/): four protocols from the public
+candidate list, firmware only on the frozen chip, on the RTL through the real
+SPI host port at the release chip's 48 MHz.
+
+Each test loads the firmware over SPI, feeds its FIFO over SPI and runs a
+pins-only far end written from the public specification (test/model/
+microwire_device.py, sdi12_device.py, asi_device.py, spc_device.py). The far
+end reacts to value changes of the pads and drives back at the nanosecond its
+source says, not at a clock edge. Every test is short in simulated time so
+that the file can also run on the gate-level netlist (flow/gl_module_test.py
+--module test_blind2_a); nothing here has run there yet.
+
+    make COCOTB_TEST_MODULES=test_blind2_a
+    make COCOTB_TEST_MODULES=test_blind2_a COCOTB_TEST_FILTER=mw_
+"""
+import importlib.util
+import pathlib
+import sys
+
+import cocotb
+from cocotb.triggers import First, Timer, ValueChange
+from cocotb.utils import get_sim_time
+
+from pe import asm, sim
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "model"))
+import microwire_device as mw
+
+_spec = importlib.util.spec_from_file_location("pe_post_freeze", HERE / "test_post_freeze.py")
+PF = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(PF)
+T = PF.T
+FW = HERE.parent / "firmware"
+CLK = 20.834                          # 48 MHz within the simulator's 1 ps
+
+
+def bits(v):
+    """An integer from a logic value, with x/z read as 0."""
+    s = str(v)
+    return sum(1 << i for i, c in enumerate(reversed(s)) if c == "1")
+
+
+def clocks(ns):
+    """A time in whole 48 MHz clocks (the RTL's edges are on that grid)."""
+    return round(ns / CLK)
+
+
+class FarEnd:
+    """Runs a device against the pads. feed(t_ns, uo, uio_out, uio_oe) hands
+    it the levels; apply(t_ns) drives what it answers (ui bits through the SPI
+    object, uio bits through T.EXT); dev.next_change(t) says when to look
+    again without a pad change."""
+
+    def __init__(self, dut, dev, feed, apply):
+        self.dut, self.dev, self.feed, self.apply = dut, dev, feed, apply
+        self.task = cocotb.start_soon(self.run())
+
+    @staticmethod
+    def now():
+        return get_sim_time(unit="ps") / 1000
+
+    async def run(self):
+        d = self.dut
+        while True:
+            t = self.now()
+            self.feed(t, bits(d.uo_out.value), bits(d.uio_out.value), bits(d.uio_oe.value))
+            self.apply(t)
+            trig = [ValueChange(d.uo_out), ValueChange(d.uio_out), ValueChange(d.uio_oe)]
+            nc = self.dev.next_change(t)
+            if nc is not None:
+                trig.append(Timer(max(1, round((nc - t) * 1000)), unit="ps"))
+            await First(*trig)
+            await Timer(1, unit="ps")   # let every pad of this edge settle
+
+    def stop(self):
+        self.task.cancel()
+
+
+async def reply(spi, core=0, n=1, limit=20_000):
+    """n words from a core's RX FIFO, polling STATUS over SPI."""
+    out = []
+    for _ in range(limit):
+        out += await PF.drain(spi, core)
+        if len(out) >= n:
+            assert len(out) == n, out
+            return out
+    raise AssertionError(f"no reply over SPI: {out}")
+
+
+async def command(spi, word, n=1, core=0):
+    await spi.write(sim.core_reg(core, sim.C_FIFO), [word], fixed=True)
+    return await reply(spi, core, n)
+
+
+# ------------------------------------------------------------------ MicroWire
+
+MW_CS, MW_CLK, MW_DI, MW_DO = 9, 8, 10, 16          # uo1, uo0, uo2, ui0
+MW_NODUMMY, MW_TIMEOUT, MW_NOBUSY = 1 << 16, 1 << 17, 1 << 18
+MW_READ, MW_WRITE, MW_ERASE = 2, 1, 3
+
+
+def mw_ins(op, addr, data=0, count=1):
+    return (1 << 31) | (op << 29) | (addr << 23) | (data << 7) | (count - 1 if op == MW_READ else 0)
+
+
+MW_EWEN, MW_EWDS = mw_ins(0, 0x30), mw_ins(0, 0)
+
+
+def mw_prog(pn=2, pt=40000):
+    return asm.assemble((FW / "microwire_93c.pasm").read_text(),
+                        {"CS": MW_CS, "DO": MW_DO, "ABITS": 6, "DBITS": 16, "PN": pn, "PT": pt})
+
+
+def mw_farend(dut, spi, dev):
+    def feed(t, uo, uio_out, uio_oe):
+        dev.feed(t, (uo >> (MW_CS - 8)) & 1, (uo >> (MW_CLK - 8)) & 1, (uo >> (MW_DI - 8)) & 1)
+
+    state = [None]
+
+    def apply(t):
+        level, oe = dev.drive(t)
+        v = level if oe else 1                      # the board's pull-up on DO
+        if v != state[0]:
+            state[0] = v
+            spi.set_low_inputs(v)
+
+    return FarEnd(dut, dev, feed, apply)
+
+
+async def mw_start(dut, dev, **fw):
+    spi = await T.setup(dut, clock_ns=CLK)
+    spi.set_low_inputs(1)
+    fe = mw_farend(dut, spi, dev) if dev else None
+    await T.run_program(spi, 0, mw_prog(**fw), out_pins=(MW_DI, 1), in_pins=MW_DO, side_pins=MW_CLK)
+    return spi, fe
+
+
+@cocotb.test()
+async def mw_write_read_figures(dut):
+    """EWEN, two WRITEs with the ready/busy poll (a 150 us cycle), a
+    sequential READ, an ERASE; then every input time of the data sheet's
+    Table 1-2 as the far end measured it at the pads."""
+    dev = mw.Eeprom93(twc=150e3)
+    spi, fe = await mw_start(dut, dev)
+    assert await command(spi, mw_ins(MW_WRITE, 5, 0xA55A)) == [MW_NOBUSY]     # write-disabled after power-on
+    assert await command(spi, MW_EWEN) == [0]
+    assert await command(spi, mw_ins(MW_WRITE, 5, 0xA55A)) == [0]
+    assert await command(spi, mw_ins(MW_WRITE, 6, 0x1234)) == [0]
+    assert dev.mem[5:7] == [0xA55A, 0x1234]
+    assert await command(spi, mw_ins(MW_READ, 5, count=3), 3) == [0xA55A, 0x1234, 0xFFFF]
+    assert await command(spi, mw_ins(MW_ERASE, 5)) == [0]
+    assert await command(spi, mw_ins(MW_READ, 5)) == [0xFFFF]
+    fe.stop()
+    assert not dev.errors, dev.errors
+    assert dev.extra_clocks == 0
+    seen = {k: clocks(v) for k, v in dev.seen.items()}
+    dut._log.info(f"B2 MicroWire: smallest figures at the pads, ns {dev.seen}")
+    # in 48 MHz clocks: 750, 500, 500, 1000, 500, 500, 250, 500 ns
+    assert seen == {"tCSS": 36, "tCKH": 24, "tCKL": 24, "period": 48, "tDIS": 24, "tDIH": 24,
+                    "tCSH": 12, "tCSL": 24}, seen
+    tm = mw.LC_2V5
+    assert all(dev.seen[k] >= v for k, v in (("tCSS", tm.tcss), ("tCKH", tm.tckh), ("tCKL", tm.tckl),
+                                             ("period", tm.period), ("tDIS", tm.tdis), ("tDIH", tm.tdih),
+                                             ("tCSL", tm.tcsl)))
+
+
+@cocotb.test()
+async def mw_stuck_busy_and_empty_socket(dut):
+    """A device that never leaves busy: TIMEOUT after the build's 2 waits of
+    200 ticks, and the core goes on. Then no device at all: a READ reports the
+    missing dummy zero, a WRITE the missing busy."""
+    dev = mw.Eeprom93(stuck_busy=True)
+    spi, fe = await mw_start(dut, dev, pn=2, pt=199)
+    assert await command(spi, MW_EWEN) == [0]
+    t0 = FarEnd.now()
+    assert await command(spi, mw_ins(MW_WRITE, 3, 0xBEEF)) == [MW_TIMEOUT]
+    dut._log.info(f"B2 MicroWire: TIMEOUT reported {(FarEnd.now() - t0) / 1e3:.1f} us after the push")
+    dev.t_done = 0                                  # the device recovers
+    assert await command(spi, mw_ins(MW_READ, 3)) == [0xBEEF]
+    assert not dev.errors, dev.errors
+    fe.stop()
+    spi.set_low_inputs(1)                           # the socket is empty: only the pull-up
+    assert await command(spi, mw_ins(MW_READ, 3)) == [MW_NODUMMY | 0xFFFF]
+    assert await command(spi, mw_ins(MW_WRITE, 3, 0)) == [MW_NOBUSY]
+
+
+@cocotb.test()
+async def mw_read_sample_point(dut):
+    """DO is sampled 22 clocks (458 ns) after the CLK pad rises: a device with
+    tPD = 440 ns reads right, one with 480 ns reads the complement the far end
+    drives until its data is valid. The data sheet's maximum is 250 ns."""
+    dev = mw.Eeprom93(mem=[0xA5C3] * 64)
+    spi, fe = await mw_start(dut, dev)
+    assert await command(spi, mw_ins(MW_READ, 9)) == [0xA5C3]
+    dev.tm = dev.tm._replace(tpd=440)
+    assert await command(spi, mw_ins(MW_READ, 9)) == [0xA5C3]
+    dev.tm = dev.tm._replace(tpd=480)
+    assert await command(spi, mw_ins(MW_READ, 9)) == [0x5A3C]
+    fe.stop()
