@@ -1,6 +1,8 @@
 (* Host-side helpers: port of tools/pe/host.py and tools/pe/profile.py. Programs
    and pin assignments become (addr, data) register writes. [Value_error] stands
-   for Python's ValueError. Overrides use the same units as host.core_config. *)
+   for Python's ValueError. Overrides use the same units as host.core_config,
+   and one outside its register field is a [Value_error] with host.py's message:
+   it is never masked into another pin or count. *)
 
 exception Value_error of string
 
@@ -25,11 +27,20 @@ type overrides =
   ; set_pins : (int * int) option
   ; side_pins : int option
   ; in_pins : int option
+  ; shift_out : (bool * bool * int) option (* right, auto, threshold *)
+  ; shift_in : (bool * bool * int) option
   ; clkdiv : int option
   }
 
 let no_overrides =
-  { out_pins = None; set_pins = None; side_pins = None; in_pins = None; clkdiv = None }
+  { out_pins = None
+  ; set_pins = None
+  ; side_pins = None
+  ; in_pins = None
+  ; shift_out = None
+  ; shift_in = None
+  ; clkdiv = None
+  }
 ;;
 
 type config =
@@ -69,10 +80,13 @@ let core_config (prog : Asm.program) (o : overrides) =
        | Some (Asm.Num a) -> a
        | _ -> Z.zero)
   in
-  let shift k =
-    match cfg k with
-    | Some (Asm.Shift (r, a, n)) -> r, a, n
-    | _ -> false, false, z 32
+  let shift ovr k =
+    match ovr with
+    | Some (r, a, n) -> r, a, z n
+    | None ->
+      (match cfg k with
+       | Some (Asm.Shift (r, a, n)) -> r, a, n
+       | _ -> false, false, z 32)
   in
   let ( &. ) a m = Z.logand a (z m) in
   let ( <<. ) = Z.shift_left in
@@ -80,11 +94,53 @@ let core_config (prog : Asm.program) (o : overrides) =
   let bit b sh = if b then z (1 lsl sh) else Z.zero in
   let ob, oc = pair o.out_pins "out_pins" in
   let sb, scnt = pair o.set_pins "set_pins" in
+  let sideb = num o.side_pins "side_pins" in
+  let inb = num o.in_pins "in_pins" in
+  let osr_right, autopull, pull_th = shift o.shift_out "shift_out" in
+  let isr_right, autopush, push_th = shift o.shift_in "shift_in" in
+  (* host._check_config, in its order: pin bases 0..31, the OUT count 0..32, the
+     SET count 0..5, a shift threshold 1..32, CLKDIV a 16.8 value with INT >= 1 *)
+  let within v lo hi = Z.geq v (z lo) && Z.leq v (z hi) in
+  List.iter
+    (fun (k, b, c, most) ->
+       if not (within b 0 31 && within c 0 most)
+       then
+         value_error
+           (Printf.sprintf
+              "%s must be (base 0..31, count 0..%d), got (%s, %s)"
+              k
+              most
+              (Z.to_string b)
+              (Z.to_string c)))
+    [ "out_pins", ob, oc, 32; "set_pins", sb, scnt, 5 ];
+  List.iter
+    (fun (k, b) ->
+       if not (within b 0 31)
+       then value_error (Printf.sprintf "%s must be a pin base 0..31, got %s" k (Z.to_string b)))
+    [ "side_pins", sideb; "in_pins", inb ];
+  List.iter
+    (fun (k, (r, a, n)) ->
+       if not (within n 1 32)
+       then
+         value_error
+           (Printf.sprintf
+              "%s must be (right, auto, threshold 1..32), got (%s, %s, %s)"
+              k
+              (Asm.py_bool r)
+              (Asm.py_bool a)
+              (Z.to_string n)))
+    [ "shift_out", (osr_right, autopull, pull_th); "shift_in", (isr_right, autopush, push_th) ];
+  (match o.clkdiv with
+   | Some c when c < 0x100 || c > 0xFFFFFF ->
+     value_error
+       (Printf.sprintf
+          "clkdiv must be a CLKDIV register value 0x100..0xFFFFFF (INT << 8 | FRAC; \
+           host.clkdiv_for computes one), got %d"
+          c)
+   | _ -> ());
   let pinctrl0 =
     (ob &. 31) ||. ((oc &. 63) <<. 8) ||. ((sb &. 31) <<. 16) ||. ((scnt &. 7) <<. 24)
   in
-  let sideb = num o.side_pins "side_pins" in
-  let inb = num o.in_pins "in_pins" in
   let pinctrl1 =
     (sideb &. 31)
     ||. (prog.side_count <<. 8)
@@ -92,8 +148,6 @@ let core_config (prog : Asm.program) (o : overrides) =
     ||. z (prog.side_pindir lsl 13)
     ||. ((inb &. 31) <<. 16)
   in
-  let osr_right, autopull, pull_th = shift "shift_out" in
-  let isr_right, autopush, push_th = shift "shift_in" in
   let shiftctrl =
     bit osr_right 0
     ||. bit isr_right 1
