@@ -11,9 +11,6 @@ and its tests share:
     hand (`python3 -m pe.eth48 tx_fcs|echo_rx|echo_tx` prints the .pasm),
   * the receive records' decoder and the CRC constants for complemented bits,
   * the request and reply frames of the two-core echo.
-
-The transmitter with the FCS, the preamble calibration and the echo pair
-were first written on another branch of this project; they are ported here.
 """
 import zlib
 

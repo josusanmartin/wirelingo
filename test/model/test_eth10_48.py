@@ -333,29 +333,29 @@ def passes(r, nbytes, jitter, extreme, frames, ppm=100, seed0=1000):
 
 
 def test_rx_jitter_margin():
-    """The sweep behind the page's table (model): 64-byte frames, +-100 ppm,
-    uniform edge jitter of +-J, fixed seeds. Every frame passes up to 6.5 ns,
-    most at 8, and at 802.3's 13.5 ns none does: this receiver does NOT meet
-    the standard's jitter tolerance, and the test holds the page to that."""
+    """The sweep behind the page's table (model): 30 64-byte frames, +-100 ppm,
+    edge jitter of +-J, fixed seeds, so the counts are exact. Every frame
+    passes up to 6.5 ns, most at 8, and at 802.3's 13.5 ns none does: this
+    receiver does NOT meet the standard's jitter tolerance, and the test
+    holds the page to that. With every edge at +-J the cliff is at 6.25 ns,
+    where two neighbouring edges are 12.5 ns closer or further apart."""
     r = rx_rig()
     n = 30
-    got = {j: passes(r, 64, j, False, n) for j in (6.0, 6.5, 7.0, 8.0, 10.0, 13.5)}
+    got = {j: passes(r, 64, j, False, n) for j in (4.0, 6.0, 6.5, 7.0, 8.0, 10.0, 13.5)}
     print("64 bytes, uniform +-J ns: " + ", ".join(f"{j:g}: {k}/{n}" for j, k in got.items()))
-    assert got[6.0] == n and got[6.5] == n
-    assert got[8.0] < n and got[10.0] <= n // 4
-    assert got[13.5] == 0
+    assert got == {4.0: 30, 6.0: 30, 6.5: 30, 7.0: 29, 8.0: 23, 10.0: 2, 13.5: 0}
     ext = {j: passes(r, 64, j, True, n) for j in (6.0, 7.0, 8.0)}
     print("64 bytes, every edge at +-J ns: " + ", ".join(f"{j:g}: {k}/{n}" for j, k in ext.items()))
-    assert ext[6.0] == n and ext[8.0] < n // 2
+    assert ext == {6.0: 30, 7.0: 2, 8.0: 0}
 
 
 def test_rx_long_frames_lose_lock_sooner_with_jitter():
     """1518 bytes have 24 times the edges of 64: at +-7 ns, where 64-byte frames
-    nearly always pass, a maximum frame usually does not."""
+    nearly always pass, a maximum frame does not."""
     r = rx_rig()
     got = {j: passes(r, 1518, j, False, 4) for j in (6.0, 7.0, 8.0)}
     print("1518 bytes, uniform +-J ns: " + ", ".join(f"{j:g}: {k}/4" for j, k in got.items()))
-    assert got[6.0] == 4 and got[8.0] == 0
+    assert got == {6.0: 4, 7.0: 0, 8.0: 0}
 
 
 @pytest.mark.parametrize("ppm", [-10000, -1000, 1000, 10000])

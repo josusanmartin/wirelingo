@@ -6,10 +6,9 @@ a threshold, the FCS, the quiet line after it) and hands the field to
 firmware/eth10_48_echo_tx.pasm (core 2), which sends a 64-byte reply with
 the field and an FCS it computes. Core 0 and the line unit are not used.
 
-Both programs are generated (pe.eth48) and were ported from another branch
-of this project, where they ran on RTL and a netlist; here they run on the
-cycle model, against a sender in continuous time, and the grid of what the
-calibrated receiver does and does not tolerate is measured and asserted.
+Both programs are generated (pe.eth48). They run here on the cycle model,
+against a sender in continuous time, and what the calibrated receiver does
+and does not tolerate is measured and asserted.
 """
 import pathlib
 import random
@@ -123,28 +122,40 @@ def test_echo_accepts_and_rejects():
     assert e.request(ok)[0] == eth48.echo_reply(2000)                 # and it still answers
 
 
-PROFILES = ((0, 0.0), (-100, 4.0), (100, 4.0), (-100, 6.0), (100, 6.0), (-100, 8.0), (100, 8.0),
-            (-200, 13.5), (200, 13.5))
 OFFSETS_NS = (0.0, 4.0, 8.0, 12.0, 16.0, 20.0)
 
 
-def test_echo_tolerance_grid():
-    """What the calibrated receiver tolerates, measured (model): 64-byte
-    requests at six phases of the clock, per (ppm, uniform edge jitter). It
-    answers every request with up to +-4 ns of jitter at +-100 ppm, most at
-    +-8 ns, and few at 802.3's +-13.5 ns with +-200 ppm. A request it misses
-    gets no reply (never a wrong one: check in Echo.request)."""
-    e = Echo()
-    grid = {}
-    for ppm, jitter in PROFILES:
-        n = 0
-        for i, off in enumerate(OFFSETS_NS):
-            field = 0x45A0 + i
-            reply, _ = e.request(eth48.echo_request(field, fill=i), offset_ns=off, jitter=jitter, ppm=ppm, seed=810 + i)
-            assert reply in (None, eth48.echo_reply(field))
-            n += reply is not None
-        grid[ppm, jitter] = n
-    print("replies of 6, by (ppm, jitter ns): " + ", ".join(f"{k}: {v}" for k, v in grid.items()))
-    assert grid[0, 0.0] == 6 and grid[-100, 4.0] == 6 and grid[100, 4.0] == 6
-    assert grid[-100, 8.0] + grid[100, 8.0] >= 6
-    assert grid[-200, 13.5] + grid[200, 13.5] <= 6
+def answered(e, jitter, extreme=False, ppm=100, seeds=3):
+    """Requests at +ppm and -ppm, six phases of the clock and `seeds` jitter
+    seeds each: (answered, sent). A request the receiver misses gets no reply,
+    never a wrong one (Echo.request compares the reply with the schedule)."""
+    ok = n = 0
+    for p in (-ppm, ppm):
+        for s in range(seeds):
+            for i, off in enumerate(OFFSETS_NS):
+                field = 0x4000 + 64 * s + i
+                reply, _ = e.request(eth48.echo_request(field, fill=i + 7 * s), offset_ns=off, jitter=jitter,
+                                     ppm=p, seed=2000 + 10 * s + i, extreme=extreme)
+                assert reply in (None, eth48.echo_reply(field))
+                ok += reply is not None
+                n += 1
+    return ok, n
+
+
+@pytest.mark.parametrize("jitter,extreme,want", [
+    (4.0, False, 36), (6.0, False, 34), (8.0, False, 28), (13.5, False, 12), (8.0, True, 31), (13.5, True, 2)])
+def test_echo_jitter(jitter, extreme, want):
+    """What the calibrated receiver tolerates, measured (model): 36 64-byte
+    requests at +-100 ppm per row, fixed seeds, so the counts are exact. Every
+    request is answered up to +-4 ns of edge jitter; beyond that it loses a
+    few, and about a third still get through at 802.3's +-13.5 ns (uniform)."""
+    got = answered(Echo(), jitter, extreme)
+    print(f"+-{jitter:g} ns{', every edge at the extreme' if extreme else ''}: {got[0]}/{got[1]} answered")
+    assert got == (want, 36)
+
+
+def test_echo_at_200_ppm_and_full_jitter():
+    """+-200 ppm with +-13.5 ns, the line unit receiver's regression figure at
+    50 MHz: the fixed schedule drifts 11.6 ns over the frame on top of the
+    jitter, and nothing gets through."""
+    assert answered(Echo(), 13.5, ppm=200, seeds=1) == (0, 12)
