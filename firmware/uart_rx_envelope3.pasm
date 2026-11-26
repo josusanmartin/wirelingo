@@ -1,12 +1,12 @@
-; C35 PRIVATE SOURCE HYPOTHESIS: NOT ASSEMBLED OR EXECUTED.
+; UART receiver of the three-byte envelope pair (docs/usb-uart-envelope3.md); pair with usb_uart_envelope3.pasm.
 ; Wire report = b0,b1,b2,n; n=1..3, bytes at indices n..2 are zero padding.
 ; Fixed4 transport/ACK identity,24-clock leaf and CRC16 scratch.
-; Private image selects request2; shipping request1 sources remain unchanged.
+; The USB side returns this report to vendor request 2 (the overlap4 pair answers request 1).
 ; At most3 good UART bytes per pending group; idle flush is source-defined.
 ; READY closes before a3-clock synchronizer guard and final START recheck.
 ; A legal START already in flight wins over timeout; its whole frame is kept.
 ; Counts are retained IN the four-byte report, including across USB reset.
-; No RTL, cold helper or C33 source change is made by this prototype.
+; Tested on the cycle model (test/model/test_usb_uart_envelope3.py, test_micropython_usb_uart.py) and in RTL simulation (test/test_usb_uart_rtl.py).
 .program uart_rx_envelope3_source
 .shift_in right
 .shift_out right

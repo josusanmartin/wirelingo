@@ -1,9 +1,9 @@
-; C35 PRIVATE SOURCE HYPOTHESIS: NOT ASSEMBLED OR EXECUTED.
+; Low-speed USB device of the three-byte envelope pair (docs/usb-uart-envelope3.md); in the board bundle as USB_UART_ENVELOPE3.
 ; Request2 returns b0,b1,b2,n with n=1..3; request1 is unsupported here.
 ; One selector-immediate change from the source-pinned256-word consumer.
 ; Full mailbox+(4<<10) ACK identity, layout and pin handshake remain fixed.
-; Pair only with uart_rx_envelope3_source.pasm under its READY/flush contract.
-; Prior model results do not qualify this private program.
+; Pair only with uart_rx_envelope3.pasm under its READY/flush contract.
+; Tested on the cycle model (test/model/test_usb_uart_envelope3.py, test_micropython_usb_uart.py) and in RTL simulation (test/test_usb_uart_rtl.py).
 .program usb_uart_envelope3_source
 .origin 0                          ; `mov pc, r2` jumps to absolute table addresses
 .shift_in right

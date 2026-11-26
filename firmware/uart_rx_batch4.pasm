@@ -1,5 +1,5 @@
-; Cycle26 source candidate: encoded divider3333, 32ticks/UARTbit.
-; Optional fixed4 producer; no batch dynamic qualification yet.
+; UART receiver of the four-byte batch pair (docs/usb-uart-batch4.md): CLKDIV 3333 (13.02 clocks per tick), 32 ticks per UART bit.
+; Pair with usb_uart_batch4.pasm (tools/pe/usb_uart_batch4.py loads both). Run on the cycle model by test/model/test_usb_uart_batch4.py, one scenario.
 ; Core1 retains four GOOD UART bytes; STOP-error restores prior partial ISR.
 ; READY grants one frame at a time. RX16, READY8, sticky ERROR9 (extra uo1).
 ; F7=complete retained report, cleared only by core0's exact4 valid ACK.

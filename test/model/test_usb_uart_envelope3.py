@@ -17,8 +17,8 @@ from line_echo import EchoProbe
 NODE="test/model/test_usb_uart_envelope3.py::test_envelope3_admission_and_retention"
 RAW_NAME="envelope3-raw.json"
 MAX_STEPS,BIT,FINAL_DEADLINE=1000000,32,620000
-SOURCE_PAIR={"firmware/usb_uart_envelope3.pasm":"9c645b6b8cf9add98eaab15e732ea001066f45b365b704654c84b3d38f77d2a1",
-             "firmware/uart_rx_envelope3.pasm":"1b64c2e4ae592d70b10356b33661c425985c52e521f6e4621007300c4ff534af"}
+SOURCE_PAIR={"firmware/usb_uart_envelope3.pasm":"e31c7fcf55e22cb46e11d2aab6d29e06985d2ed46a70f8afe503eca35a7a94ae",
+             "firmware/uart_rx_envelope3.pasm":"18f4c57a52868c8c9e6a683d77e9f63d2ef852a6c5a66622903c25491ef42581"}
 
 def crc16(payload):
     value=0xffff

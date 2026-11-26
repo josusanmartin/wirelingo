@@ -1,8 +1,8 @@
-; Optional fixed4 UART/USB consumer, exact cycle25 instruction image.
+; Low-speed USB device that returns four retained UART bytes to a vendor request (docs/usb-uart-batch4.md).
 ; Pair with uart_rx_batch4.pasm (59 words), divider3333, ERROR pin9.
 ; F6 byte ready, F7 retained report. Exact wLength4 only, ACK cursor4133.
 ; Existing descriptor bytes/addresses and ACK/reset/controller checks retained.
-; Conditional source timing only; no batch protocol/model/native result yet.
+; Run on the cycle model by test/model/test_usb_uart_batch4.py, one scenario; evidence and limits in the page above.
 ; Common pin24 byte interface; producer must observe F6 clear before writing.
 ; Uninterrupted cores, fixed configuration and eventual supplier progress.
 .program usb_uart_batch4
