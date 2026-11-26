@@ -1,0 +1,352 @@
+{
+ "ata_pio.pasm": [
+  "e57da7c410638f9ee4d8e17d3cd4bc1d7e4ebd1083c278be4e2d4680c6509032",
+  3,
+  300
+ ],
+ "can_rx.pasm": [
+  "7bf98d0c28b0ce9e8dca0e6f5e4712bd3efd1cd755da0901e31a2062b4ea8ef9",
+  6,
+  600
+ ],
+ "can_tx.pasm": [
+  "457a2b22655bb9fd942e562dedee1b38f47b88cb30c3a1b5c0fc2f706bfadd84",
+  6,
+  732
+ ],
+ "cec.pasm": [
+  "3e3a3894679a7b78e67adbd56000da2e67e7d5a650efcc6f6dc87cfadc75f67e",
+  3,
+  732
+ ],
+ "dali_ctrl.pasm": [
+  "d95d8bd97a2c3c5d184f654fc70ec1b28c04fe9da61b9b7473b21221e0afef76",
+  2,
+  138
+ ],
+ "dmx512_tx.pasm": [
+  "6ca7a374972161cf4fe39095a9173dcc40af90725e504440928240ffe9d041ca",
+  5,
+  100
+ ],
+ "dshot600.pasm": [
+  "2f0bad0b0917c311c0fa32d82b568684918c078017146bfdda7a11d170a6adeb",
+  6,
+  150
+ ],
+ "dshot_bidir.pasm": [
+  "f863602e646b635164533d561c567fe82053367ceea097dabcbc5578490e0852",
+  1,
+  59
+ ],
+ "eth10_match.pasm": [
+  "1de474e561a7a14361cdc34108ed08a69af5dceb50ba759dd2882fae58563806",
+  4,
+  148
+ ],
+ "eth10_reply.pasm": [
+  "00215fd8cc933325024633becd136cee0e4ea2efcabedcba49ee5a878f57afb7",
+  6,
+  966
+ ],
+ "eth10_rx.pasm": [
+  "fd3f938e59926ae1d520a71f104a96b7dbd2551cbc02727e97ec93f7b178d427",
+  4,
+  40
+ ],
+ "eth10_rx_fcs.pasm": [
+  "cc8c05aad0aabea5a7c7bcfb0bac72fbc82f3d5e8693272d6177352a031574c8",
+  4,
+  108
+ ],
+ "eth10_tx.pasm": [
+  "1f34086d3300048ea64a9f6e40174d29dd6f1bbe41ac5e9890e3c3b37832d845",
+  3,
+  102
+ ],
+ "eth10_tx_cs.pasm": [
+  "d355f912cd08377bd80297461ec483b7db1c7b4e2ddd9b15d0699e4d3bcdc8b4",
+  3,
+  117
+ ],
+ "eth10_tx_fcs.pasm": [
+  "ce6038e8edb5c992c63fb4fcef670efd9ffad10a67a95d05959c33059f87480a",
+  3,
+  159
+ ],
+ "hd44780_4bit.pasm": [
+  "c54e53fc70744bf05d3e2e86dbbc1b21588392ee1b5cd5253abd1bac4454e6e3",
+  5,
+  495
+ ],
+ "i2c_device.pasm": [
+  "85a6bdbcdf564c7198c75203022fe128f2ac530b21f2b585a1f27c30ffb5edb6",
+  5,
+  440
+ ],
+ "i2c_master.pasm": [
+  "a5217d55d1a49fb1074039c44694377ec7477897aac508f496619f3add6e4049",
+  5,
+  450
+ ],
+ "i2c_sniff.pasm": [
+  "d1e249d7d8e8a696763554964578bbe24c3edda1db0f063ddba050a9862c56c4",
+  5,
+  165
+ ],
+ "i2s_tx.pasm": [
+  "77d71d8ccab945503df4cfee57c549e2b0bcecbad1ca12fbcbe5dee5ae9625e7",
+  4,
+  56
+ ],
+ "iso7816.pasm": [
+  "92bb14968de33d2eb043ae3b6476ab4a5ede566eaaeeabebde9e67dc89f46070",
+  1,
+  218
+ ],
+ "iso7816_clk.pasm": [
+  "370f2b6bf60c16d22bf67ae91af3e9d924510fce1ab66123913f9a104c512fe5",
+  4,
+  4
+ ],
+ "jtag.pasm": [
+  "518365c3d365f2f27d407bfe27988fd23fed2f5f90ec141ddfea89cebd7ac98a",
+  4,
+  52
+ ],
+ "la_capture.pasm": [
+  "7e8e567387b643dae27c636f23a3619557d411319cdeba66298f3273e6a560ed",
+  6,
+  120
+ ],
+ "lin_commander.pasm": [
+  "ad2c49094f78343b146313321b46d58058e17dbde16c36347ebcc6a84e9d7a2b",
+  3,
+  426
+ ],
+ "lin_responder.pasm": [
+  "4f19e19a98e5cda1a6df774e2331f8e8035925ee4714a03c70945ac5eb3c3eb4",
+  5,
+  955
+ ],
+ "mdio_master.pasm": [
+  "218480ed7a44f439a213bafbdfe6c80282184f46736a2b973bb1e6f1f41dda2f",
+  2,
+  64
+ ],
+ "mdio_phy.pasm": [
+  "35dcedce2125594a4c4b077082bd1be37a589c33779719da4264c8a0140168cb",
+  5,
+  620
+ ],
+ "midi_rx.pasm": [
+  "45ae40992d6e6717636407cd3bf27cabba025ea579338fda88134c98aac1e2e4",
+  1,
+  132
+ ],
+ "midi_tx.pasm": [
+  "8cb3c86a351cfd33442a2b8959bf182d35d6f0ee6255df450f18b44d4242c5b1",
+  3,
+  174
+ ],
+ "modbus_rtu.pasm": [
+  "eb4d56c765880e67955b486dc8ee2960fe7a2a89fbebc17dc882e5bb66b2c314",
+  1,
+  119
+ ],
+ "nec_rx.pasm": [
+  "26b4d8f63273b28892b9d42c7250075ae056ec677c6407501ed7cc89887b5a46",
+  4,
+  300
+ ],
+ "nec_tx.pasm": [
+  "df45f18bafbe972826f7b0c17c11ef84a472ab5f1c87aabc85beab29a162b69e",
+  4,
+  240
+ ],
+ "onewire.pasm": [
+  "3aa913d7627dcfc79111160b712bd5f5066ac0f35eeabf651ae523c238ac39bc",
+  5,
+  195
+ ],
+ "pps_capture.pasm": [
+  "7458e0aebba7925b030d7f250d93976b0f990bb37476e61e4513aa1876069a0e",
+  4,
+  136
+ ],
+ "ps2_device.pasm": [
+  "287a98b1b080f9839b7b8836c43eb0174fd3f472e9d1976d7b0f22a4b6519f87",
+  5,
+  95
+ ],
+ "quad_enc.pasm": [
+  "87199049c2c7690fad02ea503b34bd8105df621a9107e67d99410f576976fc45",
+  3,
+  60
+ ],
+ "rc5_rx.pasm": [
+  "55d39e3502bdea7436966161b19aab54c81a931d81bec42871df0434a86188ed",
+  1,
+  33
+ ],
+ "rc5_tx.pasm": [
+  "a38219fc7ee439f2f65e8c77329474d7fbc00e24b5354b6a9ec230c37b5895a2",
+  4,
+  196
+ ],
+ "rmii_match.pasm": [
+  "4626070e3efca4a225378a42b395fe52fd4cde1dd15ed22fe2200e565807482c",
+  4,
+  160
+ ],
+ "rmii_rx.pasm": [
+  "ad2fbadd973e2cdc3e8a239b32a8cadab76e02c8a06659b06cb12786495def28",
+  4,
+  220
+ ],
+ "rmii_tx.pasm": [
+  "218cb5db591a50279b80ec27c425c974be787aa2bbd144857220d6f613e5f231",
+  4,
+  4
+ ],
+ "smbus_host.pasm": [
+  "29fa0e744ffa8d286c41be7b83016ef5f0602bff7308eb349c9e94c0f659d143",
+  3,
+  567
+ ],
+ "spi_master.pasm": [
+  "48220ccb022e684c2b0d336cf2cb658cdfe0e6d196779e4323c3751cab738857",
+  4,
+  8
+ ],
+ "spi_master_fast.pasm": [
+  "8955e3aabfb1066e9e04b82f8194dbbab02eda3bd2df4813f7c2494bfeeb5a8f",
+  4,
+  12
+ ],
+ "spi_master_modes.pasm": [
+  "3892651c1ab26e663e38c1610c140b0cbbcac486940801a33889f0c94abb9faf",
+  1,
+  76
+ ],
+ "spi_master_packed.pasm": [
+  "f78df90e8f7a71da8287b263ee18312ee1ee31b1b1504d9e911781fc29bf1318",
+  2,
+  62
+ ],
+ "spi_master_preloaded_once.pasm": [
+  "fec706ebac1813e44103177d4e63ecd2e6317b019af61018741a505d2642d0ea",
+  2,
+  22
+ ],
+ "uart_rx.pasm": [
+  "24c3e5d02e693c6197408f47fd1408912e647bb6e038bef10d82c976f554e373",
+  5,
+  70
+ ],
+ "uart_rx_batch4.pasm": [
+  "8babeddba94d5d5a4bd4f725b03a0c861b778b43f78908312eacddc8b85e0bb0",
+  5,
+  295
+ ],
+ "uart_rx_capture.pasm": [
+  "7b0044bf811dc226cba747c1d3dc2199e7f5ebee52b448c408da84d4dd5694f1",
+  5,
+  95
+ ],
+ "uart_rx_capture_peer.pasm": [
+  "034f2fd9f24aaaa730b4823d74d2c8cf6858e9c2ce762aa90f9435b29cc8d6b1",
+  5,
+  95
+ ],
+ "uart_rx_envelope3.pasm": [
+  "1da377226a4b11635d5af626441593d7b608559d80cfc11f3038fe8b416def01",
+  5,
+  560
+ ],
+ "uart_rx_mailbox.pasm": [
+  "298bf91955910d1ccc104d4cbc9ce69369d8e96c96b86283d8af0ff156aa91fb",
+  5,
+  100
+ ],
+ "uart_rx_overlap4.pasm": [
+  "6c06eba16c456c387c38e8c6359da0a2775f8ae153c2f3f5b4b6df57d3a2c067",
+  5,
+  465
+ ],
+ "uart_rx_packed.pasm": [
+  "faa6e2487c8ad1ed002fd32b553860f6733894e4b41c4aaf7a09bf0f378b1612",
+  5,
+  65
+ ],
+ "uart_tx.pasm": [
+  "121e1d4d400a10466e25c378c8e8ed99e751d929b5835c41a66c75b807b41eec",
+  4,
+  16
+ ],
+ "usb_enum.pasm": [
+  "00a6bd46ac5fdfd8f8e4231762faf16dfb2b8c3846ac1568de5b830388aba7fc",
+  4,
+  1016
+ ],
+ "usb_enum_ep1.pasm": [
+  "63eb9936c0411f62280a673b412dc338c2cbfa5cd66cce1d97e98e234c9e2642",
+  3,
+  768
+ ],
+ "usb_fs_dev.pasm": [
+  "251c74676944fda514bf316e27d1d7cd0b7c3791b15316d702cbe5ea8b816fa0",
+  3,
+  477
+ ],
+ "usb_ls_dev.pasm": [
+  "f1ededcb96eb97e7f1c763b36cc583d740060ea6ceeff43d3ed30550ec646e40",
+  3,
+  390
+ ],
+ "usb_ls_rx.pasm": [
+  "7ef0b420c71228196f0183d33163ed62fe42bd44ab52662f6c83ad46ef122637",
+  3,
+  429
+ ],
+ "usb_ls_tx.pasm": [
+  "210a616d41d9c76a8fbfe45c954a93561c54f0209d54e95de612672ccde80a77",
+  3,
+  168
+ ],
+ "usb_uart_batch4.pasm": [
+  "1adbf2ec969767a4ceae4d5be06a5f88a3260c32e98554be1afef9bdaa9dc483",
+  5,
+  1280
+ ],
+ "usb_uart_byte.pasm": [
+  "febbf028e83de4eb9348101c83fbe613f6423cbd7cdc5c47f8ea2d3341c6c148",
+  5,
+  1280
+ ],
+ "usb_uart_envelope3.pasm": [
+  "f85c228ba07442e98115b3bdf124f5b58d89ca870dd9818f3125549bba33e6fa",
+  5,
+  1280
+ ],
+ "usb_uart_overlap4.pasm": [
+  "1448c6f90f84699efd14dc38185d31fa454da9ebd9fb05e0793c32b1ded26f2c",
+  5,
+  1280
+ ],
+ "wiegand_rx.pasm": [
+  "d9e00aa481e24013ed4c5670c14d306caf3a992b9a7a58958035a0a3060966ea",
+  6,
+  378
+ ],
+ "wiegand_tx.pasm": [
+  "fb636cda3d31b2a24d19371fa6908e9ac876ff34b6c25f20b9ffd033c55c95e6",
+  1,
+  48
+ ],
+ "ws2812.pasm": [
+  "ccf8f6ae59bebde20d4a18d63fce2a3f0e58934bfe1f2fea65b255af92cc1c25",
+  4,
+  16
+ ]
+}

@@ -3,6 +3,11 @@
     prog = assemble(open("uart_tx.pasm").read())
     prog.words            # list of 32-bit instruction words, relative to address 0
     prog.relocate(base)   # words with JMP/CALL targets offset by base
+
+`defines` (and --define NAME=value on the command lines) are the caller's
+constants. A caller's constant wins over a `.define` of the same name in the
+file: the file's value is then a default, and later `.define`s computed from
+it follow the caller's value.
 """
 import re
 from dataclasses import dataclass, field
@@ -110,8 +115,13 @@ def _eval(expr, defs, lineno):
         raise AsmError(f"line {lineno}: bad expression '{expr}': {ex}") from None
 
 
+_MIN_ARGS = {".side_set": 1, ".clkdiv": 1, ".out_pins": 2, ".set_pins": 2, ".side_pins": 1,
+             ".in_pins": 1}     # fewer is an error with a line number, not an IndexError
+
+
 def _assemble_block(name, lines, defs):
     prog = Program(name=name)
+    given = frozenset(defs)     # the caller's constants: a .define of one of these is only a default
     # pass 1: labels & directives that affect encoding
     items = []  # (lineno, text, raw) of instructions
     pc = 0
@@ -132,12 +142,15 @@ def _assemble_block(name, lines, defs):
         if line.startswith("."):
             parts = line.split()
             d, args = parts[0], parts[1:]
+            if len(args) < _MIN_ARGS.get(d, 0):
+                raise AsmError(f"line {lineno}: {d} needs {_MIN_ARGS[d]} argument(s): '{line}'")
             if d == ".define":
                 value = _eval(" ".join(args[1:]), defs, lineno)
                 name = args[0]
                 if name in prog.labels:
                     raise AsmError(f"line {lineno}: constant '{name}' conflicts with a label")
-                defs[name] = value
+                if name not in given:           # the caller's value wins (module docstring)
+                    defs[name] = value
             elif d == ".origin":
                 prog.origin = _eval(" ".join(args), defs, lineno)
             elif d == ".side_set":
@@ -245,6 +258,12 @@ class _Line:
         if len(self.args) != n:
             raise self.err(usage)
         return self.args
+
+    def bare(self, op, x):
+        """(op, x) for a mnemonic that takes no operands: anything after it is an error."""
+        if self.rest:
+            raise self.err(f"{self.mn} takes no operands")
+        return op, x
 
     def loc(self, s):
         s = s.strip().lower()
@@ -457,12 +476,12 @@ def _flag(ln):
 
 
 _ENCODERS = {
-    "nop": lambda ln: (isa.OP_MOV, (isa.NULL << 15) | (isa.NULL << 9)),
+    "nop": lambda ln: ln.bare(isa.OP_MOV, (isa.NULL << 15) | (isa.NULL << 9)),
     "jmp": _jmp, "call": _jmp, "wait": _wait,
-    "ret": lambda ln: (isa.OP_MOV, (isa.PC << 15) | (isa.LR << 9)),  # mov pc, lr
+    "ret": lambda ln: ln.bare(isa.OP_MOV, (isa.PC << 15) | (isa.LR << 9)),  # mov pc, lr
     "in": _in_out, "out": _in_out, "push": _push_pull, "pull": _push_pull,
     "mov": _mov, "set": _set, "ldi": _ldi, "pin": _pin, "flag": _flag,
-    "halt": lambda ln: (isa.OP_HALT, 0),
+    "halt": lambda ln: ln.bare(isa.OP_HALT, 0),
     **{name: _alu for name in isa.ALU_NAMES}, "cmpw": _alu,
 }
 

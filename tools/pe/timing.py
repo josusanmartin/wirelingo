@@ -1379,7 +1379,8 @@ def main(argv=None):
     import importlib
     ap = argparse.ArgumentParser(prog="python -m pe.timing", description=__doc__.split("\n")[0])
     ap.add_argument("file")
-    ap.add_argument("-D", action="append", default=[], help="NAME=VALUE assembler define")
+    ap.add_argument("-D", "--define", dest="D", action="append", default=[],
+                    help="NAME=VALUE assembler define (wins over a .define of NAME in the file)")
     ap.add_argument("--defs", help="MODULE:FUNC returning a defines dict (e.g. pe.usbdev:defines)")
     ap.add_argument("--timing", help="sidecar annotation file")
     ap.add_argument("--program")
@@ -1395,10 +1396,14 @@ def main(argv=None):
     for kv in a.D:
         k, _, v = kv.partition("=")
         defs[k] = int(v, 0)
-    text = open(a.file).read()
-    side = open(a.timing).read() if a.timing else None
-    chk, results = check_source(text, defs, a.program, side, clkdiv=a.clkdiv,
-                                fifo_stall=a.fifo_stall, line_stall=a.line_stall)
+    from .asm import AsmError
+    try:
+        text = open(a.file).read()
+        side = open(a.timing).read() if a.timing else None
+        chk, results = check_source(text, defs, a.program, side, clkdiv=a.clkdiv,
+                                    fifo_stall=a.fifo_stall, line_stall=a.line_stall)
+    except (AsmError, TimingError, OSError) as e:     # a source error is one line, not a traceback
+        ap.error(str(e))
     i, f = chk.clkdiv
     print(f"{chk.name}: {chk.n} words, CLKDIV {i}+{f}/256 (1 tick = {i + f / 256:g} clk)")
     for e in chk.errors:

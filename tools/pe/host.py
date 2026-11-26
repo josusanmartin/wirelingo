@@ -29,15 +29,41 @@ def clkdiv_for(f_clk, f_tick):
     return (i << 8) | f
 
 
+def _int(v, lo, hi):
+    return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+
+
+def _check_config(cfg, clkdiv):
+    """ValueError unless every pin base is 0..31, the OUT count 0..32, the SET
+    count 0..5, a shift threshold 1..32 and CLKDIV a 16.8 value with INT >= 1."""
+    for k, most in (("out_pins", 32), ("set_pins", 5)):
+        v = cfg.get(k, (0, 0))
+        if not (isinstance(v, (tuple, list)) and len(v) == 2 and _int(v[0], 0, 31) and _int(v[1], 0, most)):
+            raise ValueError(f"{k} must be (base 0..31, count 0..{most}), got {v!r}")
+    for k in ("side_pins", "in_pins"):
+        if not _int(cfg.get(k, 0), 0, 31):
+            raise ValueError(f"{k} must be a pin base 0..31, got {cfg[k]!r}")
+    for k in ("shift_out", "shift_in"):
+        v = cfg.get(k, (False, False, 32))
+        if not (isinstance(v, (tuple, list)) and len(v) == 3 and _int(v[2], 1, 32)):
+            raise ValueError(f"{k} must be (right, auto, threshold 1..32), got {v!r}")
+    if clkdiv is not None and not _int(clkdiv, 0x100, 0xFFFFFF):
+        raise ValueError(f"clkdiv must be a CLKDIV register value 0x100..0xFFFFFF (INT << 8 | FRAC; "
+                         f"host.clkdiv_for computes one), got {clkdiv!r}")
+
+
 def core_config(prog, *, out_pins=None, set_pins=None, side_pins=None, in_pins=None,
                 shift_out=None, shift_in=None, clkdiv=None):
     """Compute CLKDIV/PINCTRL0/PINCTRL1/SHIFTCTRL values for a program.
-    Keyword args override the program's own directives."""
+    Keyword args override the program's own directives. An override outside
+    its register field is a ValueError (the same ranges as the assembler's
+    directives, docs/asm.md): it is never masked into another pin or count."""
     cfg = dict(prog.config)
     for k, val in (("out_pins", out_pins), ("set_pins", set_pins), ("side_pins", side_pins),
                    ("in_pins", in_pins), ("shift_out", shift_out), ("shift_in", shift_in)):
         if val is not None:
             cfg[k] = val
+    _check_config(cfg, clkdiv)
     ob, oc = cfg.get("out_pins", (0, 0))
     sb, scnt = cfg.get("set_pins", (0, 0))
     pinctrl0 = (ob & 31) | ((oc & 63) << 8) | ((sb & 31) << 16) | ((scnt & 7) << 24)
