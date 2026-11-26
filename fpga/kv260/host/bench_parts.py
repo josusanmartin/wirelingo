@@ -64,7 +64,13 @@ FLASH_SECTORS = (0x100000, 0x101000, 0x102000)     # 4 kB test sectors at 1 MB: 
 EEPROM_ADDR, EEPROM_BASE = 0x50, 0x0100
 EEPROM_SIZE, EEPROM_PAGE_SIZE, EEPROM_DEFAULT_PAGES = 32768, 64, 3
 EEPROM_MAX_PAGES = (EEPROM_SIZE - EEPROM_BASE) // EEPROM_PAGE_SIZE
-SEED = 5
+SEED = 5                            # the bytes written at address a: pattern(SEED, a, n)
+
+
+def pattern(seed, addr, n):
+    """The test bytes for an address: anyone can regenerate them from a record's
+    seed and address and compare them with its read_hex (bench_collect.py does)."""
+    return random.Random(f"{seed}-{addr}").randbytes(n)
 
 
 class PartError(RuntimeError):
@@ -183,7 +189,7 @@ def act_flash(ctx):
     nsec = max(1, min(p.get("sectors") or 3, len(FLASH_SECTORS)))
     spi = Spi(rig, div)
     ctx.spim.pmod({0: SCK, 1: MOSI, 2: MISO, 3: CS})   # /CS already driven high
-    res = {"spi_div": div, "sck_hz": spi.sck_hz(), "sectors": []}
+    res = {"spi_div": div, "sck_hz": spi.sck_hz(), "seed": SEED, "sectors": []}
     say(f"SPI mode 0, CLKDIV {div}: SCK {spi.sck_hz() / 1e6:.3f} MHz (4 ticks per bit)")
     jedec = tuple(spi.xfer(bytes([0x9F, 0, 0, 0]))[1:])
     res["jedec"] = bytes(jedec).hex()
@@ -200,7 +206,7 @@ def act_flash(ctx):
     need(not s & 1, f"status 0x{s:02X}: WIP set before anything was written")
     ok = True
     for addr in FLASH_SECTORS[:nsec]:
-        data = random.Random(f"{SEED}-{addr}").randbytes(256)
+        data = pattern(SEED, addr, 256)
         flash_wren(spi)
         spi.xfer(bytes([0x20]) + addr.to_bytes(3, "big"))
         t_erase = flash_wait(spi, "sector erase", 1.0)
@@ -211,7 +217,7 @@ def act_flash(ctx):
         back = flash_read(spi, addr, 512)
         r = {"addr": f"0x{addr:06X}", "erase_ms": round(t_erase * 1e3, 3), "program_ms": round(t_prog * 1e3, 3),
              "erased_ff": sum(b == 0xFF for b in erased), "equal": sum(a == b for a, b in zip(back[:256], data)),
-             "next_page_ff": sum(b == 0xFF for b in back[256:])}
+             "next_page_ff": sum(b == 0xFF for b in back[256:]), "read_hex": back[:256].hex()}
         res["sectors"].append(r)
         good = r["erased_ff"] == 512 and r["equal"] == 256 and r["next_page_ff"] == 256
         ok &= good
@@ -351,7 +357,7 @@ def act_eeprom(ctx):
     ctx.spim.pmod({4: SDA, 5: SCL})                   # both released (open drain, PIN_OUT high)
     name = i2c_controller.NAMES[bus.rate]
     res = {"rate": bus.rate, "preset": name, "clkdiv": bus.div, "ticks_per_bit": bus.ticks_per_bit,
-           "scl_hz": bus.scl_hz(), "pages": []}
+           "scl_hz": bus.scl_hz(), "seed": SEED, "pages": []}
     say(f"I2C, {name} preset ({bus.ticks_per_bit} ticks per bit), CLKDIV {bus.div}: "
         f"SCL {bus.scl_hz() / 1e3:.2f} kHz")
     a50, a51 = bus.probe(EEPROM_ADDR), bus.probe(EEPROM_ADDR + 1)
@@ -362,7 +368,7 @@ def act_eeprom(ctx):
     ok = True
     for i in range(npages):
         a = EEPROM_BASE + EEPROM_PAGE_SIZE * i
-        data = random.Random(f"{SEED}-{a}").randbytes(EEPROM_PAGE_SIZE)
+        data = pattern(SEED, a, EEPROM_PAGE_SIZE)
         acks = bus.write(EEPROM_ADDR, [a >> 8, a & 0xFF] + list(data))
         t0, polls = rig.now(), 0
         while True:                                    # ACK polling: NACKed during the write cycle
@@ -375,7 +381,7 @@ def act_eeprom(ctx):
         singles = {o: bus.write_read(EEPROM_ADDR, [(a + o) >> 8, (a + o) & 0xFF], 1)[1][0] for o in (0, 31, 63)}
         r = {"addr": f"0x{a:04X}", "write_acks": sum(x == 0 for x in acks), "write_ms": round(t_wr * 1e3, 3),
              "polls": polls, "sequential_equal": sum(x == y for x, y in zip(seq, data)),
-             "random_equal": sum(singles[o] == data[o] for o in singles)}
+             "random_equal": sum(singles[o] == data[o] for o in singles), "read_hex": seq.hex()}
         res["pages"].append(r)
         good = r["write_acks"] == 67 and r["sequential_equal"] == 64 and r["random_equal"] == 3
         ok &= good
