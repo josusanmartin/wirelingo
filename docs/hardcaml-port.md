@@ -57,7 +57,7 @@ before the retime. For today's RTL the record is the formal equivalence only: th
 independent verifier's rerun of `ocaml/formal/equiv_port.sh -j 4 --mutants`, EQUIVALENT at
 3 cores (10763 of 10763 points, 10 of 10 planted bugs caught) and at 2 (7978 of 7978, 10
 of 10), in [evidence/hardcaml-equiv-20261112/](../evidence/hardcaml-equiv-20261112/README.md).
-Builder BI reran the 3-core proof on 2026-11-17 at the shipping commit `2c97c15`
+The 3-core proof was rerun on 2026-11-17 at the shipping commit `2c97c15`
 (`src/*.sv` and `ocaml/rtl/` unchanged since the retime) with the same result,
 on generated Verilog of sha256 `4f40aacf…`
 ([evidence/hardcaml-synth-20261117/](../evidence/hardcaml-synth-20261117/README.md)).
@@ -254,7 +254,7 @@ Limits of the claim:
 The question was whether the chip could be built from the Hardcaml Verilog with
 no change to the chip: if the release flow synthesized it to the release
 netlist, the build source could switch and every receipt would still hold. It
-does not. Builder BI ran LibreLane `--to Yosys.Synthesis` (synthesis only) on
+does not. A builder agent ran LibreLane `--to Yosys.Synthesis` (synthesis only) on
 two copies of the shipping commit `2c97c15`, in the release image
 (`ghcr.io/librelane/librelane:3.1.0.dev3`, digest `sha256:d109140b…`), with
 the release preset's config generation: one unchanged, one with `info.yaml`'s
