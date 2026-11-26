@@ -132,6 +132,13 @@ def dmesg_text(p):
         f"[ 1001.200001] usb 3-1: SerialNumber: {p.serial}",
         f"[ 1001.300000] input: Keyboard {p.kbd} as /devices/pci0000:00/usb3/3-1",
         f"[ 1002.000000] wlp2s0: associated with {p.mac}",
+        f"[ 1500.000000] usb 3-2: new high-speed USB device number 5 using xhci_hcd",       # a phone, earlier, same port
+        f"[ 1500.100000] usb 3-2: New USB device found, idVendor=05ac, idProduct=12a8, bcdDevice=14.04",
+        f"[ 1500.100001] usb 3-2: Product: {p.user}'s phone",
+        f"[ 1500.100002] usb 3-2: SerialNumber: {p.serial}",
+        f"[ 1600.000000] usb 3-2: USB disconnect, device number 5",
+        f"[ 1990.000000] usb 3-2: new full-speed USB device number 6 using xhci_hcd",       # ours, pulled up, core not started
+        f"[ 1990.500000] usb 3-2: device descriptor read/64, error -71",
         f"[ 2000.100000] usb 3-2: new full-speed USB device number 7 using xhci_hcd",
         f"[ 2000.250000] usb 3-2: New USB device found, idVendor=1209, idProduct=5634, bcdDevice= 0.01",
         f"[ 2000.250010] usb 3-2: New USB device strings: Mfr=0, Product=0, SerialNumber=0",
@@ -145,12 +152,15 @@ def test_the_pcs_kernel_log_keeps_only_our_devices_port():
     p = made_up()
     text, stats = bc.dmesg_filter(dmesg_text(p))
     assert text.splitlines() == [
+        "[ 1990.000000] usb 3-2: new full-speed USB device number 6 using xhci_hcd",   # a failed attempt names nobody: kept
+        "[ 1990.500000] usb 3-2: device descriptor read/64, error -71",
         "[ 2000.100000] usb 3-2: new full-speed USB device number 7 using xhci_hcd",
         "[ 2000.250000] usb 3-2: New USB device found, idVendor=1209, idProduct=5634, bcdDevice= 0.01",
         "[ 2000.250010] usb 3-2: New USB device strings: Mfr=0, Product=0, SerialNumber=0",
         "[ 2031.000000] usb 3-2: USB disconnect, device number 7",                  # journalctl's host column is gone
         "[ 2040.000000] usb usb3-port2: unable to enumerate USB device"]
-    assert stats == {"kept": 5, "dropped": 7, "ports": ["3-2"]}
+    assert stats == {"kept": 7, "dropped": 12, "ports": ["3-2"]}
+    assert "05ac" not in text and "phone" not in text          # the device that was on the port before is not in it
     clean_everywhere(text, p)
     # a device that never enumerated names no port: nothing is kept unless the author names one
     never = "[ 1.0] usb 1-4: device descriptor read/64, error -71\n[ 2.0] usb 1-5: other\n"
@@ -486,12 +496,12 @@ def test_a_usb_session_with_a_pc(tmp_path):
     assert texts["notes.txt"] == "J2 silkscreen 9 is GND by the meter (0.2 ohm to the USB shell). Typed on [name redacted].\n"
     assert "| `notes.txt` | author |" in texts["README.md"]
     assert texts["pc-uname.txt"] == "Linux 6.8.0-49-generic\n"
-    assert texts["pc-dmesg.txt"].count("usb 3-2:") == 4 and "3-1" not in texts["pc-dmesg.txt"]
+    assert texts["pc-dmesg.txt"].count("usb 3-2:") == 6 and "3-1" not in texts["pc-dmesg.txt"]
     assert texts["pc-usbmon.txt"].count("\n") == 10 and "1209:5634 at 1-1.4" in texts["pc-check.txt"]
     readme = texts["README.md"]
     assert "| App | `protoemu3c48` (3 cores, clk_div 25: 48 MHz; PMOD drive 4 mA) |" in readme
     assert f"| RTL revision | `{b['rtl_rev']}` |" in readme and "`pc-check.txt`: its verdict lines: `PASS: configured`" in readme
-    assert "| `pc-dmesg.txt` | PC |" in readme and "kept 5, dropped 7, ports ['3-2']" in readme
+    assert "| `pc-dmesg.txt` | PC |" in readme and "kept 7, dropped 12, ports ['3-2']" in readme
     assert "kept 10, dropped 8, devices ['3:007']" in readme and "`pmod_state.py` before and after: not recorded" in readme
 
 

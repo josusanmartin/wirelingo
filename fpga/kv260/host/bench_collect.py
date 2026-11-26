@@ -28,7 +28,8 @@ What leaves a file before anything is written:
   enx... interface names) other than the two demo addresses, IPv4 and IPv6
   addresses, home directories and serial numbers;
 * the PC's kernel log keeps only the lines of the port our device (1209:5634)
-  was on, with whatever stood before the kernel's own text (a host name, in
+  was on, without any other device the kernel identified on that port earlier,
+  and with whatever stood before the kernel's own text (a host name, in
   journalctl's format) cut off;
 * the usbmon text keeps only the transfers of the devices that answered with our
   device descriptor, and the default-address transfers that led to them: a
@@ -157,21 +158,31 @@ def as_text(raw):
 OUR_ID = f"idvendor={usb_pc.VID:04x}, idproduct={usb_pc.PID:04x}"
 KLINE = re.compile(r"(\[[^\]]*\]\s*)?(usb (\d+-\d+(?:\.\d+)*): .*)$")
 KROOT = re.compile(r"(\[[^\]]*\]\s*)?(usb usb(\d+)-port(\d+): .*)$")
+NEWDEV = re.compile(r": new [\w-]+ USB device number \d+")
 
 
 def dmesg_filter(text, ports=()):
     """The kernel's lines for the port(s) our device enumerated on (and --usb-port's),
-    each from its `[time]` on: (text, {"kept", "dropped", "ports"})."""
+    each from its `[time]` on: (text, {"kept", "dropped", "ports"}). A port's lines
+    run in sessions, each from a `new ... USB device number N` line: a session the
+    kernel identified as another device (an idVendor line that isn't ours: whatever
+    was plugged into that port before) is dropped whole, with its product name and
+    serial; one with no idVendor line (an enumeration that failed) is kept."""
     lines = text.splitlines()
-    keep = set(ports) | {m.group(3) for ln in lines if OUR_ID in ln.lower() and (m := KLINE.search(ln))}
-    out = []
+    rows, session, ours, foreign = [], {}, set(), set()
     for ln in lines:
         m = KLINE.search(ln)
-        port = m.group(3) if m else None
-        if not m and (m := KROOT.search(ln)):
-            port = f"{m.group(3)}-{m.group(4)}"
-        if m and port in keep:
-            out.append((m.group(1) or "") + m.group(2))
+        if m:
+            port = m.group(3)
+            if NEWDEV.search(m.group(2)) or port not in session:
+                session[port] = len(rows)                 # a new session's id: its first row
+            if "idvendor=" in ln.lower():
+                (ours if OUR_ID in ln.lower() else foreign).add(session[port])
+            rows.append(((m.group(1) or "") + m.group(2), port, session[port]))
+        elif m := KROOT.search(ln):
+            rows.append(((m.group(1) or "") + m.group(2), f"{m.group(3)}-{m.group(4)}", None))
+    keep = set(ports) | {port for _, port, sid in rows if sid in ours}
+    out = [line for line, port, sid in rows if port in keep and sid not in foreign]
     return "".join(ln + "\n" for ln in out), {"kept": len(out), "dropped": len(lines) - len(out), "ports": sorted(keep)}
 
 
