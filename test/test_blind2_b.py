@@ -83,6 +83,8 @@ class FarEnd:
             nc = self.next_change(t) if self.next_change else None
             if nc is not None:
                 trig.append(Timer(max(1, round((nc - t) * 1000)), unit="ps"))
+            elif self.next_change:
+                trig.append(Timer(5, unit="us"))    # the test may hand the device new work at any time
             await First(*trig)
             await Timer(1, unit="ps")       # let every pad of this edge settle
 
@@ -332,7 +334,7 @@ async def sirc_rx_reports_13_bits(dut):
     spi.set_low_inputs(1)
     fe = FarEnd(dut, spi, lambda t, uo: None, rem.out, rem.next_change)
     await T.run_program(spi, 1, sirc_prog("sirc_rx", SIRC_RXD), clkdiv=(sd.RX_CLKDIV // SIRC_FAST) << 8)
-    t0 = now() + 20e3
+    t0 = now() + 50e3
     end = rem.frame(t0, 13, 0x1A95)
     rem.frame(end + 10e6 / SIRC_FAST, 15, 0x5A5A, rate=1.05, stretch_ns=-90e3)
     words = await words_until(spi, 1, lambda w: len(w) == 2)
