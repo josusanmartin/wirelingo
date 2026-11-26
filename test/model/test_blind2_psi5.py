@@ -137,6 +137,18 @@ def test_edge_jitter():
     assert [(g[0], g[2]) for g in r.run(12.2)] == [(v, 0) for v in vals]
 
 
+@pytest.mark.parametrize("bit_us", [7.6, 8.0, 8.4])
+def test_shortest_gap_between_two_frames(bit_us):
+    """A second sensor starting 8.4 us after the first one's last bit ends
+    (the shortest gap of the far end's sources), after a last bit of either
+    value: both frames are read and neither is flagged."""
+    va, vb = [0x2AA, 0x155, 0x3FE, 0x001], [0x111, 0x222, 0x333, 0x0F0]
+    a = ps.Sensor(44.0, bit_us=bit_us, values=va)
+    b = ps.Sensor(44.0 + 13 * bit_us + 8.4, values=vb)
+    got = Rig([a, b]).run(4.2)
+    assert [(g[0], g[2]) for g in got] == [(v, 0) for pair in zip(va, vb) for v in pair], got
+
+
 def test_asynchronous_mode():
     """SYNC on a virtual pin: no pulse leaves the chip, the sensors send on
     their own every 250 us, and the frames are read."""
