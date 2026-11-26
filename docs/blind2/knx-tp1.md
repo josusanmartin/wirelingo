@@ -51,10 +51,10 @@ volume are secondary. All read as extracted text.
 
 | Figure | Source says | Got | Where |
 |---|---|---|---|
-| Bit time | 104 us (9600 bit/s) | 104.167 us (9599.9 bit/s); bit starts within 0.05 us of the grid | model, real divider |
+| Bit time | 104 us (9600 bit/s) | 104.168 us (9599.9 bit/s, 12.5 ppm long); bit starts within 0.05 us of the grid | model, real divider |
 | Active pulse | 35 us; no tolerance found | 34.72 us (16 ticks) | model, real divider |
 | Character to character | 13 bit times | 1354.2 us | model, real divider |
-| Our acknowledge | 15 bit times after the frame | 15.02 bit times (2.3 us late: the frame's end is known from RX) | model and RTL, scaled divider |
+| Our acknowledge | 15 bit times after the frame | 15.02 bit times on the model, 15.03 on the RTL (2 to 3 us late: the frame's end is known from RX) | model and RTL, scaled divider |
 | Bus access | 50 bit times of silence; 53 at normal and low priority | 50.3 and 53.1 bit times after the last character | model, scaled divider |
 | Collision | a sender reading a 0 it did not send withdraws | stops in that bit: no pulse of ours after it | model and RTL |
 

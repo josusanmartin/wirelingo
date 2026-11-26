@@ -47,7 +47,7 @@ encoders* (CRC, nE/nW, "the MA clock frequency must be constant", duty 1:1);
 | Line delay | 0 to 40 us, measured from MA's 2nd rising edge to SLO's fall (D2 Table 10) | 0 to 40 us read right, in quarter-clock steps from 0 to 250 ns, at 8 MHz | model `test_line_delay_is_followed_at_8mhz`; RTL at 333.3 ns |
 | Sample point | none given for the master ("not fixed", D2 p.5) | within one clock (20.8 ns) after the bit's middle: with each bit valid for only 2 clocks (41.8 ns) around its middle every delay phase reads; with 1 clock some do not | model `test_sample_point_window` |
 | ACK length (slave busy) | start bit 2 MA periods to 40 us after the latch (D2 Table 10) | 1 to 319 clocks of ACK at 8 MHz read right | model `test_ack_length` |
-| BiSS timeout | 12.5 to 40 us (D2 Table 10); the next cycle only after SLO is high (p.9) | slaves with 12.5, 20 and 40 us: the next cycle starts 0.6 us after SLO rises, never before; the measured length agrees within 0.4 us | model `test_timeout_is_waited_for`; RTL logs it |
+| BiSS timeout | 12.5 to 40 us (D2 Table 10); the next cycle only after SLO is high (p.9) | slaves with 12.5, 20 and 40 us: the next cycle starts 0.6 us after SLO rises, never before; the measured length agrees within 0.4 us (RTL: 20.38 us read for 20) | model `test_timeout_is_waited_for`; RTL |
 | CRC | x^6 + x + 1, start 0, inverted, MSB first, over position, nE, nW | AN21's vector (0x1C for 010011010101) in the far end; a wrong CRC bit and a wrong data bit are both reported | model, RTL |
 | CDM | MA level during the timeout, inverted (D2 Fig. 9) | 16 random bits arrive at the slave; 16 random CDS bits arrive at the host | model; RTL 4 cycles |
 
