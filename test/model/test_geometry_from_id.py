@@ -191,28 +191,37 @@ def run_export(monkeypatch, capsys, *args):
     return capsys.readouterr().out
 
 
-def test_export_two_core_default_unchanged(monkeypatch, capsys):
-    for core in ("0", "1"):
+def test_export_defaults_to_the_release_chip(monkeypatch, capsys):
+    """No --profile: the 3-core release chip (it was the 2-core profile, which
+    refused --core 2 with a traceback); --profile tapeout is still the 2-core one."""
+    for core in ("0", "1", "2"):
         out = run_export(monkeypatch, capsys, "--core", core)
-        assert out == run_export(monkeypatch, capsys, "--core", core, "--profile", "tapeout")
-        assert "profile fixed-bank-v1-2c2b8f" in out
-    with pytest.raises(ValueError, match="no instruction bank"):
-        run_export(monkeypatch, capsys, "--core", "2")
+        assert out == run_export(monkeypatch, capsys, "--core", core, "--profile", "pkg3")
+        assert "profile fixed-bank-v1-3c3b8f" in out
+    assert "profile fixed-bank-v1-2c2b8f" in run_export(monkeypatch, capsys, "--core", "1", "--profile", "tapeout")
+    with pytest.raises(SystemExit) as e:
+        run_export(monkeypatch, capsys, "--core", "2", "--profile", "tapeout")
+    err = capsys.readouterr().err
+    assert e.value.code == 2 and "Traceback" not in err
+    assert err.split("\n")[-2].endswith("error: core has no instruction bank in selected profile: --core 2 with "
+                                        "--profile tapeout (2 cores, numbered from 0; pkg3 is the release chip "
+                                        "with 3, full has 4)")
 
 
 def test_export_pkg3_reaches_core_2(monkeypatch, capsys):
-    out = run_export(monkeypatch, capsys, "--core", "2", "--profile", "pkg3")
+    out = run_export(monkeypatch, capsys, "--core", "2")
     assert out.startswith("# uart_tx: 4 words at 512, profile fixed-bank-v1-3c3b8f\n")
     mh = model(3)
     pe = protoemu.ProtoEmu(FakeTT(mh))
     pe.use_id(pe.read(protoemu.A_ID))
     exec(out, {"pe": pe})                                                # the snippet loads core 2
     assert mh.chip.imem[2 * 256: 2 * 256 + 4] != [0] * 4
-    two = run_export(monkeypatch, capsys, "--core", "0")
-    three = run_export(monkeypatch, capsys, "--core", "0", "--profile", "pkg3")
+    two = run_export(monkeypatch, capsys, "--core", "0", "--profile", "tapeout")
+    three = run_export(monkeypatch, capsys, "--core", "0")
     assert two.replace("2c2b8f", "3c3b8f") == three                      # only the profile line differs
-    with pytest.raises(ValueError, match="no instruction bank"):
-        run_export(monkeypatch, capsys, "--core", "3", "--profile", "pkg3")
+    with pytest.raises(SystemExit):
+        run_export(monkeypatch, capsys, "--core", "3")
+    assert "no instruction bank" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------- rmii.Bench (a chip: its ID)

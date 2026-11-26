@@ -49,11 +49,12 @@ def test_export_rejects_missing_or_ambiguous_program(monkeypatch, tmp_path, caps
     assert not output.out and "must match exactly one .program" in output.err
 
 
-def test_multi_program_export_requires_selection(monkeypatch):
+def test_multi_program_export_requires_selection(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["pe.export", str(FW / "spi_master_modes.pasm"),
                                       "--define", "CPOL=0"])
-    with pytest.raises(asm.AsmError, match="expected one .program"):
+    with pytest.raises(SystemExit) as error:            # the assembler's message, without a traceback
         export.main()
+    assert error.value.code == 2 and "error: expected one .program, got 4" in capsys.readouterr().err
 
 
 def test_single_program_export_preserves_default(monkeypatch, capsys):
