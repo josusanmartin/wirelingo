@@ -1,8 +1,18 @@
 {
+ "asi_master.pasm": [
+  "33be827fc8f12d8f0d97085a36a4c31371b5abc86444d088ff0529d0ced5117f",
+  6,
+  408
+ ],
  "ata_pio.pasm": [
   "e57da7c410638f9ee4d8e17d3cd4bc1d7e4ebd1083c278be4e2d4680c6509032",
   3,
   300
+ ],
+ "biss_c.pasm": [
+  "b86327655a5b4e9784463332e597cfde06af5acb9be34cee94d13e25057bdc33",
+  2,
+  104
  ],
  "can_rx.pasm": [
   "7bf98d0c28b0ce9e8dca0e6f5e4712bd3efd1cd755da0901e31a2062b4ea8ef9",
@@ -99,6 +109,21 @@
   3,
   159
  ],
+ "hart_fsk_rx.pasm": [
+  "63819a45a8f46be72da81a5bfe8f60a39ce11bfc29afc079af8960f037dd5ce6",
+  5,
+  120
+ ],
+ "hart_fsk_tx.pasm": [
+  "3d2097729405d97b916d56f6fe393f1ec551b52f5a226726e268d09a3c1341c6",
+  5,
+  65
+ ],
+ "hart_master.pasm": [
+  "f2c92a90061f7fd5adcee6927be27d026b735dd565ece9b4238d20b5d4522b3f",
+  1,
+  172
+ ],
  "hd44780_4bit.pasm": [
   "c54e53fc70744bf05d3e2e86dbbc1b21588392ee1b5cd5253abd1bac4454e6e3",
   5,
@@ -139,6 +164,11 @@
   4,
   52
  ],
+ "knx_tp1.pasm": [
+  "eebe28cc34091926865057ad1bb23c8d266e8c5500c39a3542b2fbdfaed61cf1",
+  5,
+  1125
+ ],
  "la_capture.pasm": [
   "7e8e567387b643dae27c636f23a3619557d411319cdeba66298f3273e6a560ed",
   6,
@@ -154,6 +184,16 @@
   5,
   955
  ],
+ "max6675.pasm": [
+  "9af11545d385557174bb9b5f525985f96c98d878a358a7c17fa6aafe460cc629",
+  5,
+  95
+ ],
+ "mbus_master.pasm": [
+  "1d0371dadad5da26b7b9c7b09b64b3dc2799ff6811e91233718a3a3f22adb99d",
+  5,
+  710
+ ],
  "mdio_master.pasm": [
   "218480ed7a44f439a213bafbdfe6c80282184f46736a2b973bb1e6f1f41dda2f",
   2,
@@ -164,6 +204,11 @@
   5,
   620
  ],
+ "microwire_93c.pasm": [
+  "3803ead4685ddbfe78c71d2d66237b32ca08fe467fa43ebd4ddae59df1243926",
+  5,
+  275
+ ],
  "midi_rx.pasm": [
   "45ae40992d6e6717636407cd3bf27cabba025ea579338fda88134c98aac1e2e4",
   1,
@@ -173,6 +218,11 @@
   "8cb3c86a351cfd33442a2b8959bf182d35d6f0ee6255df450f18b44d4242c5b1",
   3,
   174
+ ],
+ "modbus_ascii.pasm": [
+  "4bb558c939ead7543cab8ffc2803a5b2d40475216a9f27d58e61f31159f5629b",
+  3,
+  492
  ],
  "modbus_rtu.pasm": [
   "eb4d56c765880e67955b486dc8ee2960fe7a2a89fbebc17dc882e5bb66b2c314",
@@ -189,6 +239,11 @@
   4,
   240
  ],
+ "nrf24_spi.pasm": [
+  "10d78181a270fcf4cb0279d6d726d1ef902745e77823dd9a84298a829f11296c",
+  5,
+  355
+ ],
  "onewire.pasm": [
   "3aa913d7627dcfc79111160b712bd5f5066ac0f35eeabf651ae523c238ac39bc",
   5,
@@ -199,10 +254,20 @@
   4,
   136
  ],
+ "profibus_fdl.pasm": [
+  "9c03a7f0eb6879bd2d4fb65c216c26be907e2612b3bbada70acc28eb311b4f72",
+  1,
+  153
+ ],
  "ps2_device.pasm": [
   "287a98b1b080f9839b7b8836c43eb0174fd3f472e9d1976d7b0f22a4b6519f87",
   5,
   95
+ ],
+ "psi5_ecu.pasm": [
+  "049342e3c7d47ee70677f7defc29aa1c52e42e344920b4d0ea34d986cda0ce77",
+  1,
+  52
  ],
  "quad_enc.pasm": [
   "87199049c2c7690fad02ea503b34bd8105df621a9107e67d99410f576976fc45",
@@ -219,6 +284,11 @@
   4,
   196
  ],
+ "rdm_ctrl.pasm": [
+  "c763fd54e64b0565dfd15f4c18eba563a927c567065bae13f5a71e10d41e2754",
+  6,
+  888
+ ],
  "rmii_match.pasm": [
   "4626070e3efca4a225378a42b395fe52fd4cde1dd15ed22fe2200e565807482c",
   4,
@@ -234,10 +304,25 @@
   4,
   4
  ],
+ "sdi12_recorder.pasm": [
+  "8934e5ad3173d4207503fe3da2c4b20f3a3fe635b649669b450550ec34e78370",
+  6,
+  552
+ ],
+ "sirc.pasm": [
+  "e595f360f6e9c8744f5ae37423b6c6dfaefe42a8865bd55b8b7da3b3901f0932",
+  4,
+  336
+ ],
  "smbus_host.pasm": [
   "29fa0e744ffa8d286c41be7b83016ef5f0602bff7308eb349c9e94c0f659d143",
   3,
   567
+ ],
+ "spc_master.pasm": [
+  "f52be4d31cdab46428b093194505eeee09cf95fc2f34a600ec79dc8fdb0fa5b6",
+  5,
+  445
  ],
  "spi_master.pasm": [
   "48220ccb022e684c2b0d336cf2cb658cdfe0e6d196779e4323c3751cab738857",
@@ -263,6 +348,11 @@
   "fec706ebac1813e44103177d4e63ecd2e6317b019af61018741a505d2642d0ea",
   2,
   22
+ ],
+ "tm1637.pasm": [
+  "db681297c2a6d03aba1f0a3bd8c0d216480870e5ecb973190506e22a6d73c06d",
+  5,
+  255
  ],
  "uart_rx.pasm": [
   "24c3e5d02e693c6197408f47fd1408912e647bb6e038bef10d82c976f554e373",

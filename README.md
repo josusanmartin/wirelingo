@@ -6,10 +6,12 @@ Tapeout (8x4 tiles, 48 MHz). No protocol is fixed in the silicon. UART, SPI, I2C
 10BASE-T are programs in [`firmware/`](firmware/), assembled on a PC ([docs/asm.md](docs/asm.md))
 and loaded over SPI into each core's 256-instruction SRAM ([docs/isa.md](docs/isa.md) is the spec).
 
-**Can it run protocols it was not designed for?** With the RTL frozen each time, 24 programs for 17
-such protocols were written in firmware alone: 14 protocols on the earlier 2-core chip, two drawn by
-a rule for a fresh agent (one does not fit as specified), and a SENT receiver written after the
-3-core release and run in gate-level simulation of the release netlist ([below](#tested-after-the-freeze)).
+**Can it run protocols it was not designed for?** With the RTL frozen each time, protocols were
+written in firmware alone: 14 on the earlier 2-core chip, then, on the 3-core release chip, **all 19
+of a published candidate list**: two drawn by a rule, SENT, and the 16 that remained, attempted by
+fresh agents with no choice left in the matter. Of the 19, 11 fit in the role stated and 8 are
+working subsets with their limits stated (ATA PIO needs 16 bidirectional pads; the chip has 8). None
+was dropped. Evidence: model and RTL simulation ([below](#tested-after-the-freeze)).
 
 It has not been fabricated. Every result names its evidence level: model, RTL simulation, formal,
 gate level, or RTL in FPGA fabric. FPGA is not silicon.
@@ -54,6 +56,12 @@ protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/
 * **Two protocols drawn by a rule, given to a fresh agent:** HD44780 fits. ATA PIO does not fit as
   specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model, RTL
   simulation and gate level on the release netlist ([docs/blind-test.md](docs/blind-test.md)).
+* **The 16 that remained on that list, every one attempted** (2026-11-26, the list public since
+  2026-11-17): 9 fit and 7 are working subsets, among them KNX TP1 (225 of 256 words), PROFIBUS FDL
+  up to 1.5 Mbit/s, BiSS-C on two cores, Modbus ASCII and DMX RDM. Where an analog modem holds the
+  difficulty (HART, AS-Interface, PSI5), the page says the digital side is the easy half. 461 tests,
+  cycle model and RTL simulation at 48 MHz; the instruction-set limits and doc gaps the agents hit
+  are listed ([docs/blind-test-2.md](docs/blind-test-2.md)).
 * **SENT, after the 3-core release:** a 77-word SENT (SAE J2716) receiver, written with `src/`
   unchanged, runs in gate-level simulation of the release netlist, also with slow-corner delays
   ([docs/live-reload.md](docs/live-reload.md)). A timing shortfall in the release's I2C controller

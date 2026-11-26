@@ -2,6 +2,9 @@
 
 Can an agent add protocols it was not prepared for, on the frozen chip?
 
+This page is round 1 (two protocols drawn from the list below). Round 2 attempted
+all 16 that remained: [blind-test-2.md](blind-test-2.md).
+
 **Conditions.** The agent used the public docs (`docs/isa.md`, `docs/asm.md`,
 `docs/guide.md`), public datasheets and specifications, and the existing firmware,
 tools and tests as examples. It did not change the assembler, model, tools or RTL.

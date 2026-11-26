@@ -18,6 +18,9 @@ fabric. Nothing here is silicon.
 | [verification-story.md](verification-story.md) | Each claim with its level and its limit; how an agent's claim gets checked |
 | [post-freeze-protocols.md](post-freeze-protocols.md) | 14 protocols written with the RTL frozen, the 25 limits they found, and what v0.3 did about them |
 | [blind-test.md](blind-test.md) | Two protocols drawn by a rule and given to a fresh agent; one does not fit as specified |
+| [blind-test-2.md](blind-test-2.md) | The 16 candidates that remained, all attempted in firmware on the frozen 3-core chip: 9 fit, 7 are subsets; the limits and doc gaps they found. One page per protocol in [blind2/](blind2/) |
+| [eth10-48.md](eth10-48.md) | 10BASE-T in firmware alone at the USB clock, beside full-speed USB, and why its jitter margins fall short of 802.3's |
+| [first-program.md](first-program.md) | Write a program, run it on the cycle model with one command, check its timing, export it for the board |
 | [live-reload.md](live-reload.md) | One core reprogrammed while two others keep running (gate-level simulation) |
 | [i2c-autonomous.md](i2c-autonomous.md) | An I2C device captured, then replaced by a core, with SPI idle |
 | [info.md](info.md) | The Tiny Tapeout datasheet: pins, how to test on the demo board, external parts |
