@@ -1,0 +1,102 @@
+netlist 38deb232f35d7ca0  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test  functional  outputs ~/protoemu-flow/w5-improve/out2/trialB-test-func
+03:53:27Z started test_generated_uart_virtual_loopback
+03:53:27Z started test_id
+03:53:27Z started test_uart_tx
+03:53:27Z started test_uart_rx
+03:53:27Z started test_uart_rx_glitch
+03:53:37Z finished test_id: exit 0 after 10 s
+03:53:42Z started test_spi_master
+03:53:42Z finished test_uart_rx_glitch: exit 0 after 15 s
+03:53:47Z started test_spi_master_fast
+03:53:47Z finished test_uart_tx: exit 0 after 20 s
+03:53:47Z finished test_uart_rx: exit 0 after 20 s
+03:53:52Z started test_i2c_master
+03:53:52Z started test_i2c_master_100khz
+03:53:57Z finished test_spi_master: exit 0 after 15 s
+03:54:02Z started test_i2c_master_400khz
+03:54:17Z finished test_spi_master_fast: exit 0 after 30 s
+03:54:22Z started test_i2c_master_bus_fault
+03:54:52Z finished test_i2c_master: exit 0 after 60 s
+03:54:57Z started test_reverse_engineering
+03:55:17Z finished test_i2c_master_bus_fault: exit 0 after 55 s
+03:55:22Z started test_la_capture_rate
+03:55:42Z finished test_i2c_master_400khz: exit 0 after 100 s
+03:55:47Z started test_la_capture_ticks
+03:56:07Z finished test_la_capture_ticks: exit 0 after 20 s
+03:56:12Z started test_call_ret
+03:56:32Z finished test_call_ret: exit 0 after 20 s
+03:56:37Z started test_usb_ls_device
+03:57:17Z finished test_generated_uart_virtual_loopback: exit 0 after 230 s
+03:57:22Z started test_usb_autonomous
+03:57:32Z finished test_i2c_master_100khz: exit 0 after 220 s
+03:57:37Z started test_usb_autonomous_fs
+03:58:27Z finished test_usb_ls_device: exit 0 after 110 s
+03:58:32Z started test_usb_autonomous_ep1_fs
+03:59:52Z finished test_la_capture_rate: exit 0 after 270 s
+03:59:57Z started test_usb_autonomous_ep1_ls
+04:00:17Z finished test_reverse_engineering: exit 0 after 320 s
+04:00:17Z finished test_usb_autonomous_fs: exit 0 after 160 s
+04:00:17Z finished test_usb_autonomous_ep1_fs: exit 0 after 105 s
+04:00:22Z started test_usb_fs_device
+04:00:22Z started test_usb_fs_config_zlp
+04:00:22Z started test_eth10_tx
+04:00:52Z finished test_eth10_tx: exit 0 after 30 s
+04:00:57Z started test_eth10_rx_jitter
+04:01:22Z finished test_usb_fs_config_zlp: exit 0 after 60 s
+04:01:27Z started test_fetch_to_pin
+04:01:32Z finished test_eth10_rx_jitter: exit 0 after 35 s
+04:01:37Z started test_fifo_read_race
+04:01:42Z finished test_fetch_to_pin: exit 0 after 15 s
+04:01:47Z started test_spi_port_timing
+04:02:37Z finished test_usb_autonomous: exit 0 after 315 s
+04:02:42Z started test_host_port_fast
+04:03:02Z finished test_host_port_fast: exit 0 after 20 s
+04:03:07Z started test_host_reset_aborts_selected_transaction
+04:03:17Z finished test_spi_port_timing: exit 0 after 90 s
+04:03:22Z started test_eth10_rx_streaming
+04:03:22Z finished test_usb_autonomous_ep1_ls: exit 0 after 205 s
+04:03:22Z finished test_usb_fs_device: exit 0 after 180 s
+04:03:27Z started test_eth10_common_clock_loopback
+04:03:27Z started test_eth10_fcs_in_engine_loopback
+04:03:27Z finished test_fifo_read_race: exit 0 after 110 s
+04:03:27Z finished test_host_reset_aborts_selected_transaction: exit 0 after 20 s
+04:03:32Z started test_usb_concurrent_service
+04:04:57Z finished test_eth10_fcs_in_engine_loopback: exit 0 after 90 s
+04:07:37Z finished test_eth10_rx_streaming: exit 0 after 255 s
+04:09:02Z finished test_eth10_common_clock_loopback: exit 0 after 335 s
+04:38:02Z finished test_usb_concurrent_service: exit 0 after 2070 s
+[test_generated_uart_virtual_loopback] PASS (230 s)
+[test_id] PASS (10 s)
+[test_uart_tx] PASS (20 s)
+[test_uart_rx] PASS (20 s)
+[test_uart_rx_glitch] PASS (15 s)
+[test_spi_master] PASS (15 s)
+[test_spi_master_fast] PASS (30 s)
+[test_i2c_master] PASS (60 s)
+[test_i2c_master_100khz] PASS (220 s)
+[test_i2c_master_400khz] PASS (100 s)
+[test_i2c_master_bus_fault] PASS (55 s)
+[test_reverse_engineering] PASS (320 s)
+[test_la_capture_rate] PASS (270 s)
+[test_la_capture_ticks] PASS (20 s)
+[test_call_ret] PASS (20 s)
+[test_usb_ls_device] PASS (110 s)
+[test_usb_autonomous] PASS (315 s)
+[test_usb_autonomous_fs] PASS (160 s)
+[test_usb_autonomous_ep1_fs] PASS (105 s)
+[test_usb_autonomous_ep1_ls] PASS (205 s)
+[test_usb_fs_device] PASS (180 s)
+[test_usb_fs_config_zlp] PASS (60 s)
+[test_eth10_tx] PASS (30 s)
+[test_eth10_rx_jitter] PASS (35 s)
+[test_fetch_to_pin] PASS (15 s)
+[test_fifo_read_race] PASS (110 s)
+[test_spi_port_timing] PASS (90 s)
+[test_host_port_fast] PASS (20 s)
+[test_host_reset_aborts_selected_transaction] PASS (20 s)
+[test_eth10_rx_streaming] PASS (255 s)
+[test_eth10_common_clock_loopback] PASS (335 s)
+[test_eth10_fcs_in_engine_loopback] PASS (90 s)
+[test_usb_concurrent_service] PASS (2070 s)
+gl_module_test: 33/33 passed
+receipt: ~/protoemu-flow/w5-improve/out2/trialB-test-func/receipt.json

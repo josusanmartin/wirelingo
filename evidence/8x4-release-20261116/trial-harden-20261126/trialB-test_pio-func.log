@@ -1,0 +1,9 @@
+netlist 38deb232f35d7ca0  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_pio  functional  outputs ~/protoemu-flow/w5-improve/out2/trialB-test_pio-func
+04:38:03Z started test_compiled_pio_quad_bursts
+04:38:03Z started test_compiled_pio_stalls_fifo_commit_and_reset
+04:38:13Z finished test_compiled_pio_stalls_fifo_commit_and_reset: exit 0 after 10 s
+04:40:33Z finished test_compiled_pio_quad_bursts: exit 0 after 150 s
+[test_compiled_pio_quad_bursts] PASS (150 s)
+[test_compiled_pio_stalls_fifo_commit_and_reset] PASS (10 s)
+gl_module_test: 2/2 passed
+receipt: ~/protoemu-flow/w5-improve/out2/trialB-test_pio-func/receipt.json

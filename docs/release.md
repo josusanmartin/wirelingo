@@ -88,6 +88,10 @@ own flow instead, pinned by commit; run by hand on runner1 it passes all ten
 of its checks on the release layout in about 15 min, and no GitHub run of it
 exists yet
 ([records](../evidence/8x4-release-20261116/official-precheck-20261126/README.md)).
+The build itself stays on the versions it was signed off with; a trial
+re-harden of the shipping commit on the shuttle's current versions passes
+with four configuration values pinned and no RTL change
+([what differs from the template, and why](release-evidence.md#what-differs-from-the-templates-workflow-and-why)).
 Details and times:
 [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate);
 the route if a job ever hits the limit, not tried here:

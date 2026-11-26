@@ -1,0 +1,9 @@
+netlist 38deb232f35d7ca0  {'PE_NCORES': '3', 'PE_NBANKS': '3', 'PE_FIFO_LOG2': '3'}  module test_eth_service  functional  outputs ~/protoemu-flow/w5-improve/out2/trialB-test_eth_service-func
+04:40:34Z started test_eth10_board_capture
+04:40:34Z started test_eth10_board_capture_overflow
+04:41:29Z finished test_eth10_board_capture_overflow: exit 0 after 55 s
+04:42:59Z finished test_eth10_board_capture: exit 0 after 145 s
+[test_eth10_board_capture] PASS (145 s)
+[test_eth10_board_capture_overflow] PASS (55 s)
+gl_module_test: 2/2 passed
+receipt: ~/protoemu-flow/w5-improve/out2/trialB-test_eth_service-func/receipt.json

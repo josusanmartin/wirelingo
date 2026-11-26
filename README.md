@@ -141,7 +141,11 @@ the rest in the model, tools and scripts), and each must make a named test fail.
 A clean harden (layout build) of the shipping commit `2c97c15` passed the release check on
 2026-11-16: signoff, STA at every corner, gate level with and without SDF delays, Tiny Tapeout's
 precheck, and equivalence of the netlist to the RTL. GitHub rebuilds it and checks the release
-hashes (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). None of this is silicon
+hashes (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). The build is pinned to the
+tool versions it was signed off with; the precheck of the shuttle's current flow passes on it, and
+a trial re-harden on those newer versions closes with four configuration values pinned
+([what differs from Tiny Tapeout's template](docs/release-evidence.md#what-differs-from-the-templates-workflow-and-why)).
+None of this is silicon
 ([docs/release.md](docs/release.md), [records](evidence/8x4-release-20261116/README.md)).
 
 ![The 3-core 8x4 release layout, the three SRAM banks along the bottom edge](docs/8x4-layout.png)

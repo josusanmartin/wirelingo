@@ -665,6 +665,52 @@ for this shuttle stores, for each project, its `.oas`, `.lef` and netlist,
 and no `.gds` (read on 2026-11-25), which is why those two files are the ones
 checked.
 
+### What differs from the template's workflow, and why
+
+Tiny Tapeout's template for this shuttle is a 47-line `gds.yaml` that calls
+`tt-gds-action@ttihp27a`. This repository's is longer and pins older
+versions for the build. The differences, and the reason for each:
+
+| | The template today | This repository |
+|---|---|---|
+| Build | one job, `tt-gds-action@ttihp27a`: LibreLane 3.1.0.dev4, PDK `89d42ee6` through ciel, tt-support-tools `main` | three chained jobs running the same `tt_tool.py --harden`, at the versions the release was signed off with: LibreLane 3.1.0.dev3, PDK `2bbec755`, tools `d66cf17`, action `3412659`, each by commit |
+| After the build | nothing | the netlist and dates-zeroed GDS must equal the release identity, and the `.oas` and `.lef` the recorded digests, or the job fails |
+| Precheck | `precheck@ttihp27a`, tools `main` | the same action and tools, pinned by commit (`df73a1e`, `21568ef`) |
+| Gate-level test, viewer | `@ttihp27a` | the pinned action (`3412659`): its PDK install matches the build's |
+
+* **Why three jobs.** One job overran GitHub's 6 h limit on the slower
+  runners (above). The competition's FAQ names the custom GDS action for that
+  case; splitting keeps the harden on GitHub instead.
+* **Why the build stays on the versions it was signed off with.** The
+  release's evidence (signoff, STA at every corner, gate level with and
+  without SDF, equivalence) is evidence about one netlist and one layout,
+  and the hash step makes GitHub rebuild exactly that one. When this build
+  was made (2026-11-16) the template's 8x4 pin and die template was the same
+  file it is today (read by blob id on 2026-11-25), and the shuttle takes a
+  project's layout as built: its staging repository stores the `.oas`,
+  `.lef` and netlist and does not harden again (read on 2026-11-25).
+* **What already runs on the shuttle's versions.** The precheck: all ten
+  checks pass on the release layout ([records](../evidence/8x4-release-20261116/official-precheck-20261126/README.md)).
+* **What a re-harden on the shuttle's versions would take.** Tried on
+  2026-11-26, on runner1, from the shipping commit ([records](../evidence/8x4-release-20261116/trial-harden-20261126/README.md)). With
+  the configuration unchanged it fails at clock tree synthesis, because the
+  newer flow resolves four settings differently (synthesis strategy, the
+  clock tree's root buffer and buffer list, and which corners' timing
+  violations stop the run). With the release's four values written into
+  `src/config.json` it passes: DRC, LVS and antenna clean, the precheck 10
+  of 10, the functional gate-level suite 33 of 33, and a worst slow-corner
+  setup slack (latches excluded) of +0.90 ns at 48 MHz and +0.07 ns at
+  50 MHz, against the release's +0.43 ns and −0.40 ns. That is one run: no
+  SDF simulation, equivalence proof or second harden was made of it, and a
+  0.07 ns margin is one placement's. It shows that the design moves to the
+  newer flow with a four-line configuration change and no RTL change. It is
+  not a second release.
+* **One cell differs from today's PDK.** The release layout embeds the
+  standard cell `sg13cmos5l_a21oi_1` as it was in PDK `2bbec755`; the newer
+  PDK revision adds rail contacts to it. The design rules are the same in
+  both revisions and the newer precheck passes on the release layout. A
+  re-harden would pick up the newer cell.
+
 ### The fallback route: a local harden and Tiny Tapeout's custom GDS action
 
 **Not tried here.** This route is documented, not exercised: no workflow of

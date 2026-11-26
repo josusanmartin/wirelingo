@@ -1,0 +1,123 @@
+{
+  "candidate": {
+    "info.yaml": "c8534f38e529020de94d4f8e486a7d095bef1890293e641a24faaf3e9fa534ca",
+    "runs/wokwi/62-openroad-stapostpnr/nom_fast_1p32V_m40C/clock.rpt": "f201475672bb8fef44ca1e320d7e1b5c7718614c7c6a53441601e44df5849b29",
+    "runs/wokwi/62-openroad-stapostpnr/nom_fast_1p32V_m40C/sta.log": "03c9ad56d45de90032ac07c2fa8a3b124fbdd9c847c517775d0396069c3b8437",
+    "runs/wokwi/62-openroad-stapostpnr/nom_slow_1p08V_125C/clock.rpt": "28d645a3863bbb842926e8fad80a39f58c29bcbc6c412b693f606d123f3ca675",
+    "runs/wokwi/62-openroad-stapostpnr/nom_slow_1p08V_125C/sta.log": "20cf43f4c2c7b7d896fd968fd4bade3fd7d094e1e03cbf230ec8cfb31f0b3997",
+    "runs/wokwi/62-openroad-stapostpnr/nom_typ_1p20V_25C/clock.rpt": "55234ea83d6b04c6e41da4b09971c2f78c53f582d21ec0416757c2165b9fb453",
+    "runs/wokwi/62-openroad-stapostpnr/nom_typ_1p20V_25C/sta.log": "151c3c97e8c35ba0ddacafe8de4376721e96dcc0332e8af075b81276200afbd4",
+    "runs/wokwi/final/gds/tt_um_josusanmartin_protoemu.gds": "84e947281bbc3cb1887acbbed12fa1568deea1f6953c27d3a5e6a70305fb474c",
+    "runs/wokwi/final/lef/tt_um_josusanmartin_protoemu.lef": "113ffcf85482343e882554cc7dc86642423f35822fc6848aba0438557082e0d0",
+    "runs/wokwi/final/metrics.json": "7df7105f8f8b4e76c5c2afd70fa916ba55c1090568cf4abb16cfd5f5eb5125cf",
+    "runs/wokwi/final/nl/tt_um_josusanmartin_protoemu.nl.v": "38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a",
+    "runs/wokwi/final/sdf/nom_fast_1p32V_m40C/tt_um_josusanmartin_protoemu__nom_fast_1p32V_m40C.sdf": "5e16f76f29fb1ae67ba178af067e0162a360497072dfc91150b6da488392f920",
+    "runs/wokwi/final/sdf/nom_slow_1p08V_125C/tt_um_josusanmartin_protoemu__nom_slow_1p08V_125C.sdf": "cbe24468cda519168c5441f557a31210289c36228c41d87621af26fc46cf6675",
+    "runs/wokwi/final/sdf/nom_typ_1p20V_25C/tt_um_josusanmartin_protoemu__nom_typ_1p20V_25C.sdf": "65df0149e05c84950c6b724461e9152577c537e62a102688267b95f86710b420",
+    "runs/wokwi/resolved.json": "35ab8b45f13d7aafe7f107f46d92f42074413f076a54d905d82f7fb918c8b040",
+    "src/config.json": "e655facc7b4bd5940f327da00896a7ab3e7dbde2f784097ac0ed046f6870435a",
+    "src/config_merged.json": "0fd45165baa24a56d9161eba89cc4de7e2136c1716445be4ae98ca7044aa99fb",
+    "src/macros/RM_IHPSG13_1P_256x32_c2_bm_bist.v": "022072bd76c6c9f27fb989d55bea5d1c8130314415c23535425efe2b5a44a27a",
+    "src/pdn_cfg.tcl": "8345cb599c713ebe3c0f4324772398bb639479fd92e5637214eb837f46255cea",
+    "src/pe_cg.sv": "ac0d1036c267935729c6caf318c6ea10fae069ff707c309fb668d5fd52a73758",
+    "src/pe_chip.sv": "dc2f12e0fa50c60b3cfcf32f25f7fea869558f266164384eb2f53bbe54e572ae",
+    "src/pe_core.sv": "a07e95a0920ab3030de13448e3eeda739f603af286abd38871c9ddf8f7223779",
+    "src/pe_fifo.sv": "1d81aca7909796656a2ec9dd2baa24e6e65f2326510be7fb961c8a8c10b1f182",
+    "src/pe_fifos.sv": "bffa966672cf9eb65bed771566b084581db6323c414a560b53f4c5b3ef2185cf",
+    "src/pe_hostport.sv": "05d2313596c411aecee3a733b63b0de02c9994a2aa947811edb1794868b28c38",
+    "src/pe_imem.sv": "92cf27885e7133c738d2f993cba9740e68163adabc91fad035b44bd0f96d0bb3",
+    "src/pe_line.sv": "a3a07d395435ebe79900336c5d83a8ec2125134c0ebed0a8000df0e4c1667b11",
+    "src/project.v": "62c13b6340200a1310b773f03963a03392968502247ae14b2ecae5bb409b9936",
+    "src/protoemu.sdc": "9c50f3668a1c9c83aec5b7eaa5bfe1bf54961bac947cbaf9582edc233cfb2836",
+    "src/protoemu_pnr.sdc": "6f5446b8ea71686be32132baf49318304c1e4a19a26dd6760a562f9c960a49bc",
+    "src/protoemu_pnr_elec.sdc": "c5ebccceed60b47971b0679a44a59b5e52b9077c4e8ff0f597ac54fa212621f7",
+    "src/protoemu_pnr_margin.sdc": "01a83357be5e5c3ac3eb5a0877c2e8319cb09ec06d94fe6e2e76f930f97e8b0a",
+    "src/timing_checks.tcl": "f0f72b59cc61ff6cd11b5f8ca9b1e9d9a183281e6882dde41a82b2d11bfd095c",
+    "src/user_config.json": "48030457555b13d58f5d3375c9283540d6fd8a7118c8e19ef8b71fe0e5d90733"
+  },
+  "kind": "nonlatch",
+  "plan": {
+    "corners": [
+      "nom_fast_1p32V_m40C",
+      "nom_slow_1p08V_125C",
+      "nom_typ_1p20V_25C"
+    ],
+    "image": "ghcr.io/librelane/librelane:3.1.0.dev4",
+    "image_id": "sha256:af2405f5d48d8fe14d406ecce913811177a95e365e3b625859677307cace2469",
+    "librelane_version": "3.1.0.dev4",
+    "period_ns": 20.0,
+    "step": "62-openroad-stapostpnr"
+  },
+  "reports": {
+    "nom_fast_1p32V_m40C.rpt": "74870b0e32ddbf1308cc9cc08afe5aca244ff21323468074a59a1c2b59e76dfe",
+    "nom_slow_1p08V_125C.rpt": "667023addfcaf2f8fb4672d0197595533173ea3c941b2cf6c5b3f0bd02d267a5",
+    "nom_typ_1p20V_25C.rpt": "3ace99594ecb68421cbc4dce3423daac3054f61475e7080fc9e4b5e5d2401df5"
+  },
+  "results": {
+    "nom_fast_1p32V_m40C": {
+      "all": 0.0,
+      "clocks": {
+        "clk": 20.0,
+        "sck": 20.0
+      },
+      "corner": "nom_fast_1p32V_m40C",
+      "latch": 0.0,
+      "latch_borrow": 0.5598,
+      "libs": [
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_fast_1p32V_m40C.lib",
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_fast_1p32V_m55C.lib"
+      ],
+      "nonlatch": 3.8998,
+      "nonlatch_endpoint": "uo_out[7]"
+    },
+    "nom_slow_1p08V_125C": {
+      "all": 0.0,
+      "clocks": {
+        "clk": 20.0,
+        "sck": 20.0
+      },
+      "corner": "nom_slow_1p08V_125C",
+      "latch": 0.0,
+      "latch_borrow": 0.9771,
+      "libs": [
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib",
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_slow_1p08V_125C.lib"
+      ],
+      "nonlatch": 0.0687,
+      "nonlatch_endpoint": "_52701_/D"
+    },
+    "nom_typ_1p20V_25C": {
+      "all": 0.0,
+      "clocks": {
+        "clk": 20.0,
+        "sck": 20.0
+      },
+      "corner": "nom_typ_1p20V_25C",
+      "latch": 0.0,
+      "latch_borrow": 0.7199,
+      "libs": [
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib",
+        "~/protoemu-flow/w5-improve/e1/pdk/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_typ_1p20V_25C.lib"
+      ],
+      "nonlatch": 3.4809,
+      "nonlatch_endpoint": "uo_out[7]"
+    }
+  },
+  "schema": "protoemu-sta-nonlatch-1",
+  "sta_inputs": {
+    "runs/wokwi/59-openroad-fillinsertion/tt_um_josusanmartin_protoemu.nl.v": "38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a",
+    "runs/wokwi/59-openroad-fillinsertion/tt_um_josusanmartin_protoemu.sdc": "da092b13678765747f94ba0263f4b01034a97774e9fd9a238c0bbd5322852cc7",
+    "runs/wokwi/60-odb-cellfrequencytables/tt_um_josusanmartin_protoemu.odb": "a97750b5312922c8d257e6839ef30332014fde8f78c5dd48772fab9c8dabc5f4",
+    "runs/wokwi/61-openroad-rcx/nom/tt_um_josusanmartin_protoemu.nom.spef": "6078de9489845b026181c1264fc895e8ffe354a430ff7926c83bf3462450123a",
+    "runs/wokwi/62-openroad-stapostpnr/config.json": "faa2650fbd752b22807a7160660d3ffc1f8a05248ef5d5d5678d6d532a6ec5cf",
+    "runs/wokwi/62-openroad-stapostpnr/state_in.json": "6f4f8617638546c0b96daf520e3f326b56930020aa1531d3f8e59d7e5eef2db1",
+    "runs/wokwi/final/spef/nom/tt_um_josusanmartin_protoemu.nom.spef": "6078de9489845b026181c1264fc895e8ffe354a430ff7926c83bf3462450123a",
+    "src/protoemu.sdc": "9c50f3668a1c9c83aec5b7eaa5bfe1bf54961bac947cbaf9582edc233cfb2836",
+    "src/timing_checks.tcl": "f0f72b59cc61ff6cd11b5f8ca9b1e9d9a183281e6882dde41a82b2d11bfd095c"
+  },
+  "status": "complete",
+  "tool": {
+    "sta_nonlatch.py": "35061fe1f3658c8d8acf79bc2464b6c497dcbbeb8311af2284d662862f523c1f",
+    "sta_nonlatch.tcl": "498a8b68f88337a6c4f1b943ea1582279f703ab3dd013febb652a6ad6bcbeabb"
+  }
+}

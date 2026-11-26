@@ -1,0 +1,3 @@
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+[DPL-0036] Detailed placement failed.

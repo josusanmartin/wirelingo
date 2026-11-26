@@ -1,0 +1,16 @@
+The only change to the release source (2c97c15) in trial B: four keys added to src/config.json.
+
++  "SYNTH_STRATEGY": "AREA 0",
++  "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8",
++  "CTS_CLK_BUFFERS": [
++    "sg13cmos5l_buf_8",
++    "sg13cmos5l_buf_4",
++    "sg13cmos5l_buf_2",
++    "sg13cmos5l_buf_1"
++  ],
++  "TIMING_VIOLATION_CORNERS": [
++    "*typ*"
++  ]
+
+Without them (trial A) the flow resolved: SYNTH_STRATEGY "DELAY 4", CTS_ROOT_BUFFER
+"sg13cmos5l_buf_16", CTS_CLK_BUFFERS buf_8, buf_4, buf_2, TIMING_VIOLATION_CORNERS "*".
