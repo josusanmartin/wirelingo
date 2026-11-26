@@ -65,6 +65,7 @@ Each item was written or approved by an agent, then caught by something else.
 
 | What went wrong | Caught by | Reference |
 |---|---|---|
+| Three UART capture receivers (`uart_rx_capture`, `uart_rx_capture_peer`, `uart_rx_packed`) returned wrong bytes with no error flag after a short glitch on the idle line: they did not recheck the start bit | An independent audit by a second model (Codex), 2026-11-25; reproduced on the cycle model before the fix was ported | `test/test_uart_capture_host.py`; [uart-rx-timing.md](uart-rx-timing.md) |
 | Two planted host-port bugs (the address not advancing after a committed word; a read committed a step early) were killed by no 3-core RTL simulation test, of 33 in `test.py` and 58 in nine other modules. The formal reference proof catches both; directed tests now do too | Adding 32 mutants to the line unit and host port (2026-11-26) | `test/test_hostport_edges.py`, `test/mutants.py` |
 | Assembler `/` lost a clock per bit in bidirectional DShot at 50 MHz. Model and RTL ran the same wrong words | The KV260, reading pins with `la_capture` | `71a0af0`, `eae2e7a` |
 | `ws2812` drove a 0 bit for 2 ticks, not 3 | Cycle-model pass of the FPGA run script | `52bfdcb` |
