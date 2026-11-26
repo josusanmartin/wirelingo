@@ -71,9 +71,12 @@ thresholds (1.1 to 1.8 V) are inside 3.3 V logic. The sensor needs its own 5 V.
   §4.5's worked rule (`fb = CRC[W-1] ^ b`, bits in time order) was enough to
   see that the tap is this sensor's CRC with seed 5 and that a frame followed
   by its own CRC nibble ends at 0.
-* That open-drain mode needs the pad's PIN_OUT bit written to 1 by the host
-  before the core starts is in §2 and §6.2 only by implication (reset value
-  0 means "pulling low" once OD_MASK is set). Found by reading both.
+* That the host must write the pad's PIN_OUT bit to 1 *before* it sets
+  OD_MASK is in §2 only by implication: PIN_OUT resets to 0, and 0 means
+  "pull low" the moment open-drain mode is on. In the other order the line is
+  low for one SPI transaction, about 3 unit times, which is inside the
+  synchronous trigger window. Found by reading §2 after writing the RTL test
+  the wrong way round; the RTL test now asserts the line was not touched.
 
 ## Limits of the instruction set
 

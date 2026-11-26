@@ -4,8 +4,10 @@
 ;
 ; Pin: SPC (define; also IN_BASE), one bidirectional pad (P0-P7) in open-drain
 ; mode (OD_MASK) with the line's pull-up to the 3.3 V supply (the data sheet
-; allows the receiver's supply; 2.2 kohm in its application circuit). Write
-; the pad's PIN_OUT bit to 1 (released) before the core starts.
+; allows the receiver's supply; 2.2 kohm in its application circuit). The
+; host writes the pad's PIN_OUT bit to 1 (released) and only then sets its
+; OD_MASK bit: in the other order the pad pulls the line low in between, and
+; a sensor can take that for a trigger.
 ;
 ; Tick = 1/6 us (CLKDIV 8 at 48 MHz): 18 ticks per nominal 3 us unit time.
 ; CRCCTRL must be 0x13000D (width 4, polynomial x^4 + x^3 + x^2 + 1, IN_TAP).

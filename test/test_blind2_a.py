@@ -394,8 +394,8 @@ def spc_low_ticks(ut_count):
 async def spc_start(dut, sensors):
     spi = await T.setup(dut, clock_ns=CLK)
     dut.pull_up.value = 1 << SPC_PIN
+    await spi.write(sim.A_POUT, [1 << SPC_PIN])     # released first, then open drain: no low pulse in between
     await spi.write(sim.A_OD, [1 << SPC_PIN])
-    await spi.write(sim.A_POUT, [1 << SPC_PIN])     # released
 
     class All:
         def next_change(self, t):
@@ -432,6 +432,7 @@ async def spc_synchronous_frames_and_figures(dut):
     trigger (the data sheet asks for 90 us after the end pulse's edge)."""
     s = sp.SpcSensor(data=(0xA, 0x5, 0xF))
     spi, fe = await spc_start(dut, [s])
+    assert not s.seen and not s.refused             # loading and configuring did not touch the line
     L = spc_low_ticks(2.75)
     out = await spc_trigger(spi, L, count=2)
     fe.stop()

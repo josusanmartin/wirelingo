@@ -40,8 +40,8 @@ class Rig:
         self.sensors = list(sensors) or [sp.SpcSensor()]
         self.dev = self.sensors[0]
         m = self.mh
+        m.write(sim.A_POUT, 1 << SPC)             # released, before open-drain mode is on
         m.write(sim.A_OD, 1 << SPC)
-        m.write(sim.A_POUT, 1 << SPC)             # released
         m.pull_up = 1 << SPC
         kw = {} if clkdiv is None else {"clkdiv": clkdiv}
         m.apply(host.load_program(0, load(**fw), in_pins=SPC, **kw))
