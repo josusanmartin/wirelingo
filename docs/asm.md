@@ -56,7 +56,7 @@ uses such a name resolves it to the label.
 | `.shift_out right\|left [autopull] [thresh]`, `.shift_in right\|left [autopush] [thresh]` | default shift configuration |
 | `.fifo join_tx` | set SHIFTCTRL.FJOIN_TX: RXF becomes a second TX stage (2·D words of TX buffering) |
 | `.word value` | raw 32-bit instruction word |
-| `.data value` | a 32-bit table word for `mov osr, [src]` (v0.3): never relocated, and the loader doesn't check it as a jump |
+| `.data value` | a 32-bit table word for `mov osr, [src]` (v0.3): never relocated, and the loader doesn't check it as a jump (`python -m pe.export` prints the table's indices as `data=[...]` so that the board's `pe.load` doesn't either) |
 
 Both raw-word directives accept signed or unsigned 32-bit values
 (`-0x80000000` through `0xffffffff`). Negative values use two's complement.

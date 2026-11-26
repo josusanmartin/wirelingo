@@ -207,8 +207,12 @@ class ProtoEmu:
     def core_reg(core, off):
         return CORE_BASE + CORE_STRIDE * core + off
 
-    def load(self, core, words, base, clkdiv=1 << 8, pinctrl0=0, pinctrl1=0, shiftctrl=0, wrap=None):
-        """Load relocated words at `base` and configure `core` (which must be stopped)."""
+    def load(self, core, words, base, clkdiv=1 << 8, pinctrl0=0, pinctrl1=0, shiftctrl=0, wrap=None, data=()):
+        """Load relocated words at `base` and configure `core` (which must be stopped).
+        `data`: the indices in `words` of table words (the assembler's `.data`,
+        printed by pe.export); they are not instructions, so they are not
+        checked as jumps. Every other word that is a JMP or CALL must stay in
+        the core's bank."""
         words = list(words)
         if not isinstance(core, int) or not 0 <= core < self.nbanks:
             raise ValueError("core has no instruction bank in selected profile")
@@ -220,10 +224,10 @@ class ProtoEmu:
             wrap = base | ((base + len(words) - 1) << 16)
         if not isinstance(wrap, int) or wrap < 0 or wrap >> 32 or not base <= (wrap & 0xFFFF) <= (wrap >> 16) < base + len(words):
             raise ValueError("wrap must lie inside the loaded image")
-        for w in words:
+        for i, w in enumerate(words):
             if not isinstance(w, int) or not 0 <= w <= 0xFFFFFFFF:
                 raise ValueError("instruction must be a 32-bit word")
-            if w >> 27 in (0, 13) and not lo <= (w & 0x3FF) < hi:   # JMP, CALL
+            if w >> 27 in (0, 13) and i not in data and not lo <= (w & 0x3FF) < hi:   # JMP, CALL
                 raise ValueError("JMP/CALL target leaves core's fixed instruction bank")
         self.write(base, words)
         r = lambda o: self.core_reg(core, o)

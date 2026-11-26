@@ -86,7 +86,9 @@ def main(argv=None):
     print(f"# {prog.name}: {len(words)} words at {base}, profile {profile.name}")
     print(f"pe.load(core={a.core}, base={base}, words=[{', '.join(hex(w) for w in words)}],")
     print(f"        clkdiv={c['clkdiv']:#x}, pinctrl0={c['pinctrl0']:#x}, pinctrl1={c['pinctrl1']:#x},")
-    print(f"        shiftctrl={c['shiftctrl']:#x}, wrap={wrap:#x})")
+    # `.data` table words by index: the board's loader would otherwise check them as jumps
+    tables = f", data={sorted(prog.data)}" if prog.data else ""
+    print(f"        shiftctrl={c['shiftctrl']:#x}, wrap={wrap:#x}{tables})")
 
 
 if __name__ == "__main__":

@@ -65,6 +65,8 @@ def prog(name, core, defines=None, program=None, *, source=None, profile=None, *
              pinctrl1=c["pinctrl1"], shiftctrl=c["shiftctrl"], wrap=wrap)
     if "filter" in p.labels:
         d["filter_index"] = p.labels["filter"]
+    if p.data:                          # `.data` table words: ProtoEmu.load must not check them as jumps
+        d["data"] = sorted(p.data)
     return d
 
 
