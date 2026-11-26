@@ -162,7 +162,11 @@ precheck, formal equivalence; not silicon
 
 Nothing has been fabricated. Pad timing, the host port's speed through the
 pads and every analogue interface are unmeasured. USB needs a 48 MHz clock
-and 10BASE-T needs 40 or 50 MHz, so the two cannot run at the same time; the
+and 10BASE-T through the line unit needs 40 or 50 MHz, so with the line unit
+the two cannot run at the same time. The firmware-only `eth10_48_*` programs
+do 10BASE-T at 48 MHz beside full-speed USB, on the model and in RTL
+simulation only, with jitter margins below 802.3's
+([eth10-48.md](eth10-48.md)). The
 line unit serves core 0 only, and software cannot add a coding to it. USB is
 a device only. Host-port reads at SCK = clk assume a faster path through the
 pads than Tiny Tapeout's estimate for this process; reads at half the clock

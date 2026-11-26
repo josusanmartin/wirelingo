@@ -79,6 +79,7 @@ sets ran the slow corner at 20.832 ns (48 MHz)
 | 10BASE-T with carrier sense; ARP, ping and UDP echo with the host's stack | `eth10_tx_cs` + `eth10_rx` | 40 or 50 MHz, as above | yes | yes | yes | yes, one frame at a time, also with Linux |
 | 10BASE-T FCS appended and checked in the engine (v0.3, the 32-bit CRC tap) | `eth10_tx_fcs`, `eth10_rx_fcs` | `eth10_rx_fcs`: 50 MHz only (typical and fast only); `eth10_tx_fcs`: 40 or 50 MHz | yes | yes (core 1 to core 0, 50 MHz) | 3-core | |
 | 10BASE-T cut-through match; match and reply with no host | `eth10_match`, `eth10_reply` | 40 or 50 MHz, as above | yes | `eth10_reply` | | `eth10_match` |
+| 10BASE-T at 48 MHz in firmware, without the line unit ([eth10-48.md](eth10-48.md)): transmit, receive, and a receive-and-reply pair with no host | `eth10_48_tx`, `eth10_48_tx_fcs`, `eth10_48_rx`; `eth10_48_echo_rx` + `eth10_48_echo_tx` | exactly 48 MHz: every corner. Not 802.3's jitter figures: receive takes every frame only up to ±6 ns of edge jitter (802.3: ±13.5 ns), and the transmit schedule alone is outside the ±11 ns transmit figure | yes | `eth10_48_tx`, `eth10_48_tx_fcs`, `eth10_48_rx`, also beside full-speed `usb_enum` (the echo pair: model only) | | |
 | RMII, 100 Mbit/s through an external PHY (a study) | `rmii_rx`, `rmii_tx`, `rmii_match` | 50 MHz only (typical and fast only) | yes | yes | | |
 | CAN 2.0A | `can_tx`, `can_rx` | any | yes | | | yes (`can_rx`\*) |
 | JTAG, 1-Wire, PS/2 device, WS2812 | `jtag`, `onewire`, `ps2_device`, `ws2812` | any | yes | | | yes |

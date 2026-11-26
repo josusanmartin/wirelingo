@@ -19,8 +19,12 @@ This chip is the **8x4 build with three cores and three SRAM banks**, ISA
 v0.3, at a **48 MHz** project clock. Its layout passes signoff and Tiny
 Tapeout's precheck, and static timing meets 48 MHz at every corner. Nothing
 has been fabricated. Full-speed USB needs exactly 48 MHz; the 10BASE-T
-programs need 40 or 50 MHz, and 50 MHz is not met at the slow corner, so USB
-and 10BASE-T cannot run at the same time. Details:
+programs that use the line unit need 40 or 50 MHz, and 50 MHz is not met at
+the slow corner, so with the line unit USB and 10BASE-T cannot run at the
+same time. Firmware-only programs (`eth10_48_*`) do 10BASE-T at 48 MHz
+beside full-speed USB, on the cycle model and in RTL simulation only and
+with less jitter margin than 802.3 asks for
+([eth10-48.md](eth10-48.md)). Details:
 [release.md](release.md).
 
 Programs live in on-chip SRAM: each core has its own bank of 256 instructions.
