@@ -106,7 +106,7 @@ def test_read_at_19200_and_the_bit_time():
     on, off = d.de_edges[0][0], d.de_edges[1][0]
     tick = (13 + 5 / 256) * CLK_NS
     assert abs((e[0][0] - on) / tick - 3) < 0.5              # on 3 ticks before the start bit
-    last_stop_end = d.rx_uart.ends[-1]
+    last_stop_end = d.rx_uart.chars[-1][0] + 10 * bit_ns     # by the sender's own bit time
     assert -CLK_NS <= off - last_stop_end <= 2 * tick, (off - last_stop_end) / tick
     assert len(d.rx_uart.chars) == 1 + 2 * 7 + 2
 
