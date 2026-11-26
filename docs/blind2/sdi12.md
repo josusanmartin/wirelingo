@@ -16,7 +16,7 @@ real sensor. Conditions and the candidate list: [blind-test.md](../blind-test.md
 | Tick | 1/32 bit: CLKDIV 1250 at 48 MHz is exactly 1200 baud |
 | Host | a command word (length, break flag, how long to wait) and the characters, 4 to a word; back come a latency record, one record per character with parity and framing flags, and an end record |
 | Far end | [sdi12_device.py](../../test/model/sdi12_device.py): a sensor that checks section 7's rules and answers as late, as fast or as slow as they allow |
-| Tests | [test_blind2_sdi12.py](../../test/model/test_blind2_sdi12.py) (model, 36), `sdi_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
+| Tests | [test_blind2_sdi12.py](../../test/model/test_blind2_sdi12.py) (model, 33), `sdi_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
 
 Reported instead of accepted: NORESP (no start bit in the wait), a parity or
 framing flag on each character, NOLF (the response did not end with a clean
@@ -107,3 +107,12 @@ The specification was fetched and read by a research helper (a second instance
 of the same model, given the questions and not the firmware). The figures
 above are its extracts, with section and page; they were not re-checked
 against the PDF by the author of the firmware.
+
+## Results
+
+At the commit that added this section: the four round-2 model files together,
+114 passed (this protocol's share is in the table above); `test_blind2_a` on
+the RTL through the SPI port, `TESTS=9 PASS=9 FAIL=0`, 15.8 ms of simulated
+time in all. The whole model suite was not run for this work, and no mutation
+run was made: that the tests catch a wrong firmware rests on the far end's
+"teeth" tests named above, not on mutants.

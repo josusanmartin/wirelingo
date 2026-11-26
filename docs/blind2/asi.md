@@ -21,7 +21,7 @@ Conditions and the candidate list: [blind-test.md](../blind-test.md).
 | Tick | 0.5 us (CLKDIV 24 at 48 MHz): 6 ticks per half bit, exact |
 | Host | one TX word per request (CB, A4..A0, I4..I0); one RX word: I3..I0, six error flags, the measured pause |
 | Far end | [asi_device.py](../../test/model/asi_device.py): the transceiver's two digital pins with one slave behind them, echo of the send signal included |
-| Tests | [test_blind2_asi.py](../../test/model/test_blind2_asi.py) (model, 27), `asi_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
+| Tests | [test_blind2_asi.py](../../test/model/test_blind2_asi.py) (model, 26), `asi_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
 
 The start bit, the even parity bit and the end bit are added by the firmware.
 Reported instead of accepted: NORESP, START, CODE (a bit without two different
@@ -39,7 +39,7 @@ read.** Measured at the pads by the far end, the same on the model
 
 | Figure | Source | Measured |
 |---|---|---|
-| Bit time | 6 us | 288 clocks; every edge of a request on the 3 us grid (0 ns off; +1 / -0.5 us allowed for line pulses) |
+| Bit time | 6 us | 288 clocks; every edge of a request on the 3 us grid (0 ns off on the model, 2.5 ns on the RTL, whose clock is 20.834 ns; +1 / -0.5 us allowed for line pulses) |
 | Master request | 14 bits | 84.0 us |
 | Master pause | 2 to 10 bit times | a response starting 2, 2.5, 3, 5, 8 and 10 bit times after the request is read, and the pause reported to 1/12 bit; the wait ends 11.6 bit times after the request (10, plus the start bit's first half, plus 6.5 us for the transceiver) |
 | Slave pause before the next request | 1.5 to 2 bit times | 3.33 bit times (20 us) |
@@ -100,3 +100,12 @@ the standard's own wording for the master pause or for a bit-time tolerance,
 and the three sources differ on the pause (2 to 10 bit times is the Siemens
 manual's). The figures above are its extracts; they were not re-checked
 against the PDFs by the author of the firmware.
+
+## Results
+
+At the commit that added this section: the four round-2 model files together,
+114 passed (this protocol's share is in the table above); `test_blind2_a` on
+the RTL through the SPI port, `TESTS=9 PASS=9 FAIL=0`, 15.8 ms of simulated
+time in all. The whole model suite was not run for this work, and no mutation
+run was made: that the tests catch a wrong firmware rests on the far end's
+"teeth" tests named above, not on mutants.

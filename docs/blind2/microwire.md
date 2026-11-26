@@ -93,3 +93,12 @@ The data sheets were fetched and read by a research helper (a second instance
 of the same model, given the questions and not the firmware). The figures
 above are its extracts, with table and page; they were not re-checked against
 the PDF by the author of the firmware.
+
+## Results
+
+At the commit that added this section: the four round-2 model files together,
+114 passed (this protocol's share is in the table above); `test_blind2_a` on
+the RTL through the SPI port, `TESTS=9 PASS=9 FAIL=0`, 15.8 ms of simulated
+time in all. The whole model suite was not run for this work, and no mutation
+run was made: that the tests catch a wrong firmware rests on the far end's
+"teeth" tests named above, not on mutants.

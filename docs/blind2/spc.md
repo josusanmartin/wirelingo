@@ -17,7 +17,7 @@ candidate list: [blind-test.md](../blind-test.md).
 | Tick | 1/6 us (CLKDIV 8 at 48 MHz): 18 ticks per nominal 3 us unit time |
 | Host | one TX word per trigger (low time in ticks, nibbles to expect); two RX words: the nibbles, then the result code and the synchronisation period in ticks |
 | Far end | [spc_device.py](../../test/model/spc_device.py): sensors that measure the trigger with their own clock and answer only inside their window |
-| Tests | [test_blind2_spc.py](../../test/model/test_blind2_spc.py) (model, 41), `spc_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
+| Tests | [test_blind2_spc.py](../../test/model/test_blind2_spc.py) (model, 38), `spc_*` in [test_blind2_a.py](../../test/test_blind2_a.py) (RTL through SPI, 2) |
 
 Reported instead of accepted: BUSLOW (the line low before the trigger: nothing
 is sent), NORESP, SYNC (synchronisation period out of range), MISSING (an edge
@@ -103,3 +103,12 @@ The data sheets were fetched and read by a research helper (a second instance
 of the same model, given the questions and not the firmware). The figures
 above are its extracts, with section and table; they were not re-checked
 against the PDFs by the author of the firmware.
+
+## Results
+
+At the commit that added this section: the four round-2 model files together,
+114 passed (this protocol's share is in the table above); `test_blind2_a` on
+the RTL through the SPI port, `TESTS=9 PASS=9 FAIL=0`, 15.8 ms of simulated
+time in all. The whole model suite was not run for this work, and no mutation
+run was made: that the tests catch a wrong firmware rests on the far end's
+"teeth" tests named above, not on mutants.

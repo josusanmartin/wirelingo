@@ -149,9 +149,10 @@ def test_true_rate_exchange_and_figures():
     a = r.cmd("0!")
     assert (a.text, a.flags, a.count, a.bad) == ("0\r\n", 0, 3, [])
     check_figures(r, a, 9.0)
-    # break 12.5, marking 8.75, 2 characters, 9 ms, 3 characters, then 8.85 ms from the middle of the last stop bit
+    # break 12.5, marking 8.75, 2 characters, 9 ms, 3 characters, then 8.85 ms from the middle of the last stop
+    # bit; and about 32 ticks (0.84 ms) of instructions before the break and after the wait
     total = 12.5 + 8.75 + 20 / 1.2 + 9.0 + 30 / 1.2 + 340 * TICK_MS - 0.5 / 1.2
-    assert r.now_ms() - t0 == pytest.approx(total, abs=0.5)
+    assert 0 < r.now_ms() - t0 - total < 1.0
 
 
 def test_true_rate_no_response():
