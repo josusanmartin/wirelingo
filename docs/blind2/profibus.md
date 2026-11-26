@@ -114,10 +114,9 @@ and for 1.5 Mbit/s a transceiver rated for it.
 * `host.load_program` checks against the 2-core profile unless told
   otherwise, and `ModelHost()` builds 4 cores: neither is the release chip.
   Found in `tools/pe/profile.py` and `tools/pe/modelhost.py`.
-* The global flags are shown in isa.md as a way for cores to signal each
-  other; that the host can use one as "reply complete" (FLAGS_SET reads the
-  flags) is there but easy to miss. Used here because the last word of a
-  variable-length reply is otherwise indistinguishable from data.
+* Not a gap, but worth saying: the last word of a variable-length reply
+  cannot be told from data, so the firmware sets a global flag when the
+  status word is in the FIFO (isa.md §4.6: the host shares the flags).
 * Read as examples: `firmware/modbus_rtu.pasm`, `test/model/test_modbus.py`,
   `test/test_post_freeze.py`.
 

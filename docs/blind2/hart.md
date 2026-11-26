@@ -125,11 +125,12 @@ is designed here.
 
 ## What the docs did not say
 
-* isa.md §5.2 says an edge WAIT only counts edges after it began, and offers
-  `wait pins != rN` for exactly this. That was clear. Not said: the time-out
-  register then counts from the wait's first attempt, not from the last edge,
-  so the instructions between two waits (8 ticks here) have to be taken off
-  the threshold by hand.
+* isa.md §5.2 was clear where it mattered most: an edge WAIT only counts
+  edges after it began, `wait pins != rN` is offered for exactly this, and
+  its time-out counts from the wait's first attempt. The consequence is the
+  writer's arithmetic: the 8 ticks between two waits are taken off the
+  threshold by hand. (The v0.3 tick counter would time edge to edge exactly;
+  this program was kept to v0.2 words and does not use it.)
 * The CRC tap as a parity generator (preset 1 for odd), the profile default
   of `host.load_program`, and how far ends and RTL tests are written: see
   [profibus.md](profibus.md) and [max6675.md](max6675.md).
