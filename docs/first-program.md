@@ -84,6 +84,13 @@ pe.load(core=0, base=0, words=[0x46396948, 0x30038200, 0x40020001, 0x44380007, 0
         shiftctrl=0x1, wrap=0x60000)
 ```
 
+A program with `.data` tables gets one more argument after `wrap`,
+`data=[...]`: the indices of its table words, which `pe.load` then does not
+check as jumps (without it the board's loader refuses a table word that
+reads as a jump out of the core's bank). `hello.pasm` has no table, so
+nothing is added here. Tested on the cycle model
+(`test/model/test_board_load_tables.py`), not on a board.
+
 Save that output as `hello_fw.py` and copy it to the board next to
 `protoemu.py`, `protoemu_fw.py` and `bringup.py` from `tools/micropython`
 ([info.md](info.md), "How to test"). Then, at the board's MicroPython prompt:

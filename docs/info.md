@@ -112,7 +112,26 @@ import bringup
 pe = bringup.setup()            # select the project, 48 MHz clock, reset, check the ID
 bringup.uart_loopback(pe)       # no wiring: core 0 UART TX -> internal pin -> core 1 UART RX
 bringup.uart_tx(pe, b"hi\r\n")  # 115200 8N1 on uo[0]
+bringup.three_cores(pe)         # no wiring, 3-core chip: UART core 0 -> core 1, SPI looped back on core 2
 ```
+
+`three_cores` and `usb_enum(pe, speed, ep1=True)` (the autonomous USB device
+with an interrupt IN endpoint 1) need a second file on the board,
+`protoemu_fw3.py`, which holds the images for the 3-core v0.3 chip.
+
+In the mode `setup()` selects, the RP2350 drives all eight `ui` pins, so a
+device wired to `ui[4:0]` fights an output. Call
+`bringup.release_inputs(pe)` (or with a mask, bit i = `ui[i]`) before
+starting a program that reads one of them; `bringup.drive_inputs(pe)` undoes
+it. `eth10_receive()` and `usb_enum(..., ep1=True)` call it themselves.
+
+`bringup.setup(soft_spi=500_000)` sends the host-port traffic with
+MicroPython's `machine.SoftSPI` instead of the driver's Python loop. It is
+opt-in: the Python loop stays the default, and if the ID does not read back
+through SoftSPI the Python loop is selected again and an error raised. It
+has not been tested on a board, only against a stand-in for the SDK's pins
+(`test/model/test_board_inputs.py`); `three_cores` and `ep1=True` are tested
+on the cycle model only (`test/model/test_board_three_cores.py`).
 
 SPI master and UART receive helpers use core 0 and the `uio` pins (the driver
 writes all of `ui_in`): SCK `uio[2]`, MOSI `uio[3]`, MISO `uio[4]`, CS `uio[5]`
@@ -136,7 +155,8 @@ demo board yet.
 `protoemu_fw.py` holds assembled programs (UART, UART capture, SPI in modes 0-3,
 packed and preloaded SPI, I2C, WS2812, USB, 10BASE-T TX)
 ready for `pe.load(**PROGRAM)`, the autonomous USB device for
-`bringup.usb_enum(pe, "low")` or `"full"`, and the UART-to-USB pairs for
+`bringup.usb_enum(pe, "low")` or `"full"` (with `ep1=True`, the one with the
+interrupt endpoint, from `protoemu_fw3.py`), and the UART-to-USB pairs for
 `bringup.usb_uart(pe, "overlap4")`, `"envelope3"` or `"byte"` (UART in on
 `uio[6]`, reports read by a PC; wiring below). Assemble your own with `tools/pe/asm.py`.
 Clock per demo: 48 MHz for UART/I2C/SPI/USB, 40 MHz for 10BASE-T
@@ -174,9 +194,11 @@ demo board.
 * The default demo-board driver (`tools/micropython/protoemu.py`) bit-bangs
   the port from MicroPython and is far slower than any of these figures (an
   estimate: it has not been measured). The optional PIO/DMA transport
-  (`quad_spi.py`, docs/board-transport.md) defaults to SCK at half the
-  project clock, at most 96 Mbit/s on the wire at 48 MHz, and has not run on
-  a board.
+  (`quad_spi.py`, docs/board-transport.md) defaults to SCK at an eighth of
+  the project clock (6 MHz at 48 MHz, 24 Mbit/s on the wire), because the
+  board's pad and mux delays are unmeasured; it takes up to half the project
+  clock on request (`sck_hz=`: at most 96 Mbit/s on the wire at 48 MHz). It
+  has not run on a board.
 
 ## External hardware
 

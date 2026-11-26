@@ -49,8 +49,14 @@ DMA channels; restore the SDK pin muxes before bit-banging again.
 
 ## Transfers
 
-SCK defaults to half the project clock (24 MHz at 48 MHz), four PIO
-instructions per period; divider rounding only ever slows it. Reads keep the
+SCK defaults to an eighth of the project clock (6 MHz at 48 MHz), four PIO
+instructions per period; divider rounding only ever slows it. The default is
+low on purpose: a read needs SCK's low time to cover the round trip through
+the board's mux and the pads (isa.md §6.1, "Pad timing"), which nobody has
+measured. `sck_hz=` asks for more, up to half the project clock (24 MHz at
+48 MHz): `QuadSPI.from_tt(pe.tt, sm_id=5, sck_hz=24_000_000)`. If the quad
+ID check fails, `enable_quad()` names the SCK rate and says to lower it.
+Reads keep the
 eight dummy clocks. Bursts are 1–4096 words. A completion marker after the
 last falling edge tells the transport when to release CS. The PIO stalls SCK
 when its FIFOs run empty or full, so the configured rate is an upper bound.

@@ -896,7 +896,9 @@ t_low ≥ 1.96 + 0.25 + 10 + 1 = 13.2 ns, so read data closes up to about
 leaves 7.2 ns for the round trip). Reads at SCK = clk/2 have margin: at
 24 MHz the low time is 20.8 ns and leaves 17.6 ns. Writes are not limited by
 the round trip, because SCK and the data travel the same way.
-`quad_spi.py` defaults to SCK = clk/2. The 1.96 ns is the earlier 3-core
+`quad_spi.py` defaults to SCK = clk/8 (6 MHz at 48 MHz), because the demo
+board's pad and mux delays are unmeasured, and takes up to clk/2 when asked
+(`sck_hz=`). The 1.96 ns is the earlier 3-core
 layout's (GRT-estimated); the release layout's own figure is not recorded.
 Until a board measurement exists, SCK = clk is shown in RTL simulation and
 in FPGA fabric (not silicon) only.

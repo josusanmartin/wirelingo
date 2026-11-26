@@ -195,8 +195,9 @@ brings its own clock to a header for a PHY; the RP2350 clock's ppm and jitter; b
 delays; the IHP harness's clock insertion and input and output delays. The clock page
 describes an RP2040-generated clock, 1 Hz to 66.5 MHz.
 
-**Board host.** docs/board-transport.md's default SCK is half the project clock: 16
-clocks per word, too slow for both directions. RX needs 33.3 MHz and TX 40 MHz. With its
+**Board host.** docs/board-transport.md's transport runs SCK at half the project clock
+at most (its default is an eighth): 16 clocks per word at best, too slow for both
+directions. RX needs 33.3 MHz and TX 40 MHz. With its
 four PIO instructions per SCK that means a 133 and 160 MHz RP2350 system clock: an
 estimate, not run. **The 160 MHz is an overclock**: the
 [RP2350 datasheet](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) rates
