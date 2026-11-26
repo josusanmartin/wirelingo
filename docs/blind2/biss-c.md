@@ -86,6 +86,10 @@ Read for this: as for [Modbus ASCII](modbus-ascii.md), plus
 * `asm.md` says a file may hold several `.program` blocks but not how to get
   them: `asm.assemble` refuses such a file; `asm.assemble_all` was found in
   the source.
+* A program's file cannot say that it needs the CRC tap set up or a pin
+  given to another core: there is no directive for CRCCTRL or PIN_OWNER, and
+  `load_program` writes neither. The host writes both (isa.md 6.2); the
+  register names came from `tools/pe/sim.py`.
 * isa.md 4.5 gives the CRC residues for USB and Ethernet. For a CRC sent
   inverted with start value 0 (BiSS) the register ends at the CRC of the
   inverted bits alone, 0x02 here; computed, then checked against the far end.
