@@ -328,24 +328,37 @@ def test_two_core_8x4_submission_is_the_tuned_fallback(tmp_path):
 RT10_RUN = ROOT / "evidence/8x4-search-20261114/3core/aqp-rt10"
 
 
-def test_three_core_8x4_submission_is_rt10_byte_for_byte(tmp_path):
-    # the shipping commit: the plain submission preset at 3 cores is rt10's config,
-    # and src/config.json is that file; rt10 hardened with the submission preset
-    # (flow/harden.sh aqp-rt10 -- <options>) at this plugin
+def test_three_core_8x4_submission_is_rt10_ttihp27a(tmp_path):
+    # the shipping commit: the plain submission preset at 3 cores is rt10-8x4-ttihp27a,
+    # and src/config.json is that file; the earlier rt10-8x4 preset stays byte-for-byte
+    # equal to aqp-rt10/config.json for reproducibility.
     r, sub = generate(tmp_path, name="sub.json", cores=3)
     assert r.returncode == 0, r.stderr
-    assert sub.read_bytes() == (RT10_RUN / "config.json").read_bytes() == (ROOT / "src/config.json").read_bytes()
-    r, tuned = generate(tmp_path, "--preset", "submission", "--tuned", "rt10-8x4", name="tuned.json", cores=3)
+    assert sub.read_bytes() == (ROOT / "src/config.json").read_bytes()
+    r, tuned = generate(tmp_path, "--preset", "submission", "--tuned", "rt10-8x4-ttihp27a", name="tuned27a.json", cores=3)
     assert r.returncode == 0 and tuned.read_bytes() == sub.read_bytes()
+    r, rt10 = generate(tmp_path, "--preset", "submission", "--tuned", "rt10-8x4", name="tuned.json", cores=3)
+    assert r.returncode == 0 and rt10.read_bytes() == (RT10_RUN / "config.json").read_bytes()
     spec = (RT10_RUN / "spec.txt").read_text().split()
     assert spec[:2] == ["aqp-rt10", "--"]
     g = importlib.util.spec_from_file_location("gen_config_rt10", GEN)
     gen = importlib.util.module_from_spec(g)
     g.loader.exec_module(gen)
     assert [x.replace('"', "") for x in gen.TUNED["rt10-8x4"]] == [x.replace('"', "") for x in spec[2:]]
-    assert gen.SUBMISSION_TUNED[("8x4", 3)] == "rt10-8x4"
-    # its options as rt10 gave them, through the experiment preset: the same config but the label
-    r, exp = generate(tmp_path, "--preset", "experiment", *gen.TUNED["rt10-8x4"], name="exp.json", cores=3)
+    assert gen.SUBMISSION_TUNED[("8x4", 3)] == "rt10-8x4-ttihp27a"
+    # submission differs from rt10-8x4 only in the three explicit dev4 synthesis/CTS pins
+    c_sub, c_rt10 = json.loads(sub.read_text()), json.loads(rt10.read_text())
+    assert c_sub["SYNTH_STRATEGY"] == "AREA 0"
+    assert c_sub["CTS_ROOT_BUFFER"] == "sg13cmos5l_buf_8"
+    assert c_sub["CTS_CLK_BUFFERS"] == ["sg13cmos5l_buf_8", "sg13cmos5l_buf_4", "sg13cmos5l_buf_2", "sg13cmos5l_buf_1"]
+    assert "TIMING_VIOLATION_CORNERS" not in c_sub
+    for k in ("SYNTH_STRATEGY", "CTS_ROOT_BUFFER", "CTS_CLK_BUFFERS"):
+        del c_sub[k]
+    c_sub["//generator"].pop("set")
+    c_rt10["//generator"].pop("set")
+    assert c_sub == c_rt10
+    # its options through the experiment preset: the same config but the label
+    r, exp = generate(tmp_path, "--preset", "experiment", *gen.TUNED["rt10-8x4-ttihp27a"], name="exp.json", cores=3)
     c, run = json.loads(exp.read_text()), json.loads(sub.read_text())
     assert r.returncode == 0 and c["//generator"].pop("preset") == "experiment" and run["//generator"].pop("preset") == "submission"
     assert c == run

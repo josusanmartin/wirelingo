@@ -42,13 +42,23 @@ TUNED = {
                  "--post-repair-hold", "--set", "GRT_RESIZER_HOLD_SLACK_MARGIN=0.30",
                  "--set", "DRT_SAVE_DRC_REPORT_ITERS=8", "--set", 'CTS_APPLY_NDR="none"',
                  "--sram-addr-buf8", "--post-repair-hold-passes", "2", "--pnr-max-transition"],
+    # the 3-core ttihp27a shuttle build (LibreLane 3.1.0.dev4 + PDK 89d42ee6 + tt-support-tools 21568ef7):
+    # rt10-8x4 plus the three synthesis/CTS defaults that dev4 otherwise changes, while keeping
+    # dev4's strict TIMING_VIOLATION_CORNERS="*" (all corners checked at 50 MHz).
+    "rt10-8x4-ttihp27a": ["--reg-clock-delay", "6", "--reg-clock-delay-gates", "8", "--sram-advance-toward", "0.5",
+                          "--post-repair-hold", "--set", "GRT_RESIZER_HOLD_SLACK_MARGIN=0.30",
+                          "--set", "DRT_SAVE_DRC_REPORT_ITERS=8", "--set", 'CTS_APPLY_NDR="none"',
+                          "--sram-addr-buf8", "--post-repair-hold-passes", "2", "--pnr-max-transition",
+                          "--set", 'SYNTH_STRATEGY="AREA 0"',
+                          "--set", 'CTS_ROOT_BUFFER="sg13cmos5l_buf_8"',
+                          "--set", 'CTS_CLK_BUFFERS=["sg13cmos5l_buf_8","sg13cmos5l_buf_4","sg13cmos5l_buf_2","sg13cmos5l_buf_1"]'],
 }
 
 # The submission preset's option set by (tile, src/project.v's PE_NCORES), for
 # builds a search tuned: the 2-core 8x4 fallback hardens with fallback-8x4
 # (a shipping commit sets PE_NCORES 2 and regenerates src/config.json), the
-# 3-core 8x4 build with rt10-8x4. 6x4 keeps the plain defaults.
-SUBMISSION_TUNED = {("8x4", 2): "fallback-8x4", ("8x4", 3): "rt10-8x4"}
+# 3-core 8x4 build with rt10-8x4-ttihp27a. 6x4 keeps the plain defaults.
+SUBMISSION_TUNED = {("8x4", 2): "fallback-8x4", ("8x4", 3): "rt10-8x4-ttihp27a"}
 
 
 PATH_SUFFIXES = (".sdc", ".tcl", ".v", ".sv", ".vh", ".svh", ".lef", ".lib", ".gds", ".def", ".odb", ".json",

@@ -30,7 +30,10 @@
     "set": [
       "GRT_RESIZER_HOLD_SLACK_MARGIN=0.30",
       "DRT_SAVE_DRC_REPORT_ITERS=8",
-      "CTS_APPLY_NDR=\"none\""
+      "CTS_APPLY_NDR=\"none\"",
+      "SYNTH_STRATEGY=\"AREA 0\"",
+      "CTS_ROOT_BUFFER=\"sg13cmos5l_buf_8\"",
+      "CTS_CLK_BUFFERS=[\"sg13cmos5l_buf_8\",\"sg13cmos5l_buf_4\",\"sg13cmos5l_buf_2\",\"sg13cmos5l_buf_1\"]"
     ],
     "clock_fanout_fix": true,
     "pnr_setup_margin": true,
@@ -212,5 +215,13 @@
   "GRT_ANTENNA_REPAIR_MARGIN": 30,
   "DRT_ANTENNA_REPAIR_MARGIN": 0,
   "DRT_SAVE_DRC_REPORT_ITERS": 8,
-  "CTS_APPLY_NDR": "none"
+  "CTS_APPLY_NDR": "none",
+  "SYNTH_STRATEGY": "AREA 0",
+  "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8",
+  "CTS_CLK_BUFFERS": [
+    "sg13cmos5l_buf_8",
+    "sg13cmos5l_buf_4",
+    "sg13cmos5l_buf_2",
+    "sg13cmos5l_buf_1"
+  ]
 }

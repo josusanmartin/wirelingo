@@ -55,7 +55,7 @@ cd "$W"
 tar -C "$REPO" --exclude=__pycache__ --exclude='*.pyc' -cf - tt | tar -xf -
 # the release identity: the worktree's commit, tree and status, tt/, the image
 # ID and the PDK, before anything is generated (flow/clean_tree.py)
-export PATH=$REPO/.venv-flow/bin:$PATH PDK_ROOT=${PDK_ROOT:-$HOME/ttpdk} PDK=ihp-sg13cmos5l
+export PATH=${FLOW_VENV:-$REPO/.venv-flow}/bin:$PATH PDK_ROOT=${PDK_ROOT:-$HOME/ttpdk} PDK=ihp-sg13cmos5l
 LLV=$(cd / && PYTHONDONTWRITEBYTECODE=1 python -c 'import librelane; print(librelane.__version__)')
 python3 flow/clean_tree.py start "$W" --image "ghcr.io/librelane/librelane:$LLV" --pdk-root "$PDK_ROOT" \
   --argv "$NAME" "$NC" "$@" || exit 2
@@ -69,7 +69,8 @@ if [ -n "${FIFO_LOG2:-}" ]; then                 # optional: FIFO depth 2**FIFO_
   grep -q "^\`define PE_FIFO_LOG2 $FIFO_LOG2\$" src/project.v || { echo "could not set PE_FIFO_LOG2"; exit 2; }
 fi
 
-python ./tt/tt_tool.py --create-user-config --ihp > /dev/null
+if grep -q -- "--pdk" tt/tt_tool.py; then TT_PDK_ARGS=(--pdk ihp-sg13cmos5l); else TT_PDK_ARGS=(--ihp); fi
+python ./tt/tt_tool.py --create-user-config "${TT_PDK_ARGS[@]}" > /dev/null
 python3 flow/clean_tree.py generated "$W" || exit 2
 rc=0
 # LibreLane prints its container command and then execs docker without a flush:
@@ -79,10 +80,12 @@ if [ -n "${STOP:-}" ]; then
   case $STOP in grt) TO=OpenROAD.GlobalRouting ;; cts) TO=OpenROAD.CTS ;; dpl) TO=OpenROAD.DetailedPlacement ;;
     *) echo "STOP=grt|cts|dpl"; exit 2 ;; esac
   mkdir -p runs/wokwi
-  python -m librelane --pdk-root "$PDK_ROOT" --docker-no-tty --dockerized --pdk ihp-sg13cmos5l --manual-pdk \
+  MANUAL_PDK=()
+  [ -d "$PDK_ROOT/ciel" ] || MANUAL_PDK=(--manual-pdk)
+  python -m librelane --pdk-root "$PDK_ROOT" --docker-no-tty --dockerized --pdk ihp-sg13cmos5l "${MANUAL_PDK[@]}" \
     --run-tag wokwi --force-run-dir runs/wokwi --to $TO src/config_merged.json > exp.log 2>&1 || rc=$?
 else
-  python ./tt/tt_tool.py --harden --ihp > exp.log 2>&1 || rc=$?
+  python ./tt/tt_tool.py --harden "${TT_PDK_ARGS[@]}" > exp.log 2>&1 || rc=$?
 fi
 {
   echo "flow exit status: $rc"

@@ -308,9 +308,19 @@ def start(wt, image, pdk_root, argv=(), ident=None, environ=None, syspath=None):
         data["tt"] = {"head": None, "status": [], "stray": [], "error": str(e)}
     data["image"] = {"name": image, "id": ident or image_id(image)}   # ident: tests only (no docker)
     try:
-        pl = status(pdk_root, ignored=False)
-        data["pdk"] = {"root": str(pdk_root), "head": git(pdk_root, "rev-parse", "HEAD").strip(), "status": pl,
-                       "stray": [line for line in pl if line not in PDK_OWNED]}
+        pdk_path = Path(pdk_root)
+        if (pdk_path / ".git").exists():
+            pl = status(pdk_root, ignored=False)
+            data["pdk"] = {"root": str(pdk_root), "head": git(pdk_root, "rev-parse", "HEAD").strip(), "status": pl,
+                           "stray": [line for line in pl if line not in PDK_OWNED]}
+        else:
+            sources = pdk_path / "ihp-sg13cmos5l" / "SOURCES"
+            if not sources.is_file():
+                raise ValueError(f"{pdk_root}: neither a git checkout nor a ciel PDK with ihp-sg13cmos5l/SOURCES")
+            m = re.fullmatch(r"IHP-Open-PDK ([0-9a-f]{40})", sources.read_text().strip())
+            if not m:
+                raise ValueError(f"{sources}: unexpected SOURCES line")
+            data["pdk"] = {"root": str(pdk_root), "head": m.group(1), "status": [], "stray": [], "source": "ciel"}
     except (ValueError, OSError) as e:
         data["pdk"] = {"root": str(pdk_root), "head": None, "status": [], "stray": [], "error": str(e)}
     data["generated"] = data["generated_worktree"] = None
@@ -360,7 +370,8 @@ def regenerate(tree_root, tt_dir, python, pdk_root=None):
                    PATH=os.pathsep.join([os.path.dirname(os.path.abspath(python)), os.environ.get("PATH", "")]))
         if pdk_root:
             env["PDK_ROOT"] = str(pdk_root)
-        r = subprocess.run([python, "-B", "tt/tt_tool.py", "--create-user-config", "--ihp"], cwd=tmp, env=env,
+        tt_pdk_args = ["--pdk", "ihp-sg13cmos5l"] if "--pdk" in (tmp / "tt/tt_tool.py").read_text(errors="replace") else ["--ihp"]
+        r = subprocess.run([python, "-B", "tt/tt_tool.py", "--create-user-config", *tt_pdk_args], cwd=tmp, env=env,
                            capture_output=True, text=True)
         if r.returncode != 0:
             raise ValueError(f"tt_tool --create-user-config failed: {(r.stdout + r.stderr).strip()[-300:]}")
