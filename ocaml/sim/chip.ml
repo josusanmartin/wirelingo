@@ -479,15 +479,10 @@ let src c e code =
   else if code = Isa.lr
   then c.lr
   else if code = Isa.ticks
-  then e.eticks
+  then (
+    cover e.chip "ticks:read";
+    e.eticks)
   else 0
-;;
-
-(* sim.py builds its source table eagerly, so every non-register source read
-   counts "ticks:read", whichever source it is; kept for coverage parity *)
-let src c e code =
-  if code >= 4 then cover e.chip "ticks:read";
-  src c e code
 ;;
 
 let crc_mask c = mask (c.crc_w + 1)

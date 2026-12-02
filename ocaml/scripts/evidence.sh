@@ -42,9 +42,11 @@ step equiv2 formal/equiv_port.sh -j 2 --mutants --build fallback "$out/equiv2"
 step cocotb_a scripts/run_cocotb.sh "$out/wa" test test_post_freeze test2
 step cocotb_b scripts/run_cocotb.sh "$out/wb" lockstep lockstep2 test_pio test_eth_service \
   test_spi_packed_host test_spi_preloaded_host test_uart_capture_host test_usb_uart_rtl
-step cocotb_f scripts/run_cocotb.sh "$out/wf" lockstep4
+step cocotb_f scripts/run_cocotb.sh "$out/wf" lockstep4 test_line_lockstep test_hostport_edges
 step cocotb_c scripts/run_cocotb.sh "$out/wc" lockstep3 lockstep3fb lockstep3src
-step cocotb_e scripts/run_cocotb.sh "$out/we" test_bench_fw test_pps
+step cocotb_e scripts/run_cocotb.sh "$out/we" test_bench_fw test_pps test_rmii_rtl test_eth_stack_rtl \
+  test_eth_reply_rtl test_eth10_48
+step cocotb_g scripts/run_cocotb.sh "$out/wg" test_blind test_blind2_a test_blind2_b test_blind2_c test_blind2_d
 step cocotb_d env LOCKSTEP_SEED0=5000 LOCKSTEP_SEEDS=100 scripts/run_cocotb.sh "$out/wd" lockstep3
 phase 1
 # phase 2: 7 + 3

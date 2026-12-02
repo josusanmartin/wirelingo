@@ -17,8 +17,8 @@ import lock_chip
 
 lock_chip.patch()
 
-from test_lockstep import (test_call_ret, test_fifo_races, test_line_rx_jitter, test_random_lockstep,  # noqa: E402,F401
-                           test_registers, test_v03_corners, test_wait_diff)
+from test_lockstep import (test_call_ret, test_crc_retime, test_fifo_races, test_line_rx_jitter,  # noqa: E402,F401
+                           test_random_lockstep, test_registers, test_v03_corners, test_wait_diff)
 
 
 @cocotb.test()

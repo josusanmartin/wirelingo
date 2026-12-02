@@ -70,6 +70,12 @@ CLI = {
         ["--core", "2"], ["--core", "3"], ["--core", "-1"], ["--profile", "pkg3", "--core", "2"], ["--profile", "pkg3", "--core", "3"],
         ["--profile", "tapeout", "--core", "1"], ["--profile", "tapeout", "--core", "2"], ["--profile", "full", "--core", "3"],
         ["--profile", "full", "--core", "4"], ["--base", "1023"], ["--base", "1024"], ["--base", "-1"], ["--core", "2", "--base", "511"],
+        # CRC configuration (C_CRCCTRL, C_POLY_HI, C_CRC)
+        ["--crc", "0x07,8"], ["--crc", "0x07,8,1,0", "--crc-init", "0xFF"],
+        ["--crc", "0x04C11DB7,32,0,1", "--crc-init", "0xFFFFFFFF"],
+        ["--crc", "0x1021,16,1,1", "--core", "2"],
+        ["--crc-init", "0xFF"], ["--crc", "0x07"], ["--crc", "0x07,33"], ["--crc", "0x07,0"],
+        ["--crc", "0x100000000,32"], ["--crc", "0x07,8,2,0"], ["--crc", "0x07,8", "--crc-init", "0x100000000"],
     ],
 }
 

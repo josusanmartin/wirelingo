@@ -31,9 +31,9 @@ out=$(realpath -m "$1"); stride=${2:-64}
 py=${WL_PYTHON:-$HOME/protoemu-flow/test-venv/bin/python}
 mkdir -p "$out"
 cd "$repo" || exit 2
-export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools:ocaml/test
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools
 WL_LOCK_EVERY=$stride WL_ASM_CORPUS=$out/asm WL_LOCK_OUT=$out/lock \
-  timeout 7200 "$py" -m pytest -q -p no:cacheprovider -p capture_plugin \
+  timeout 7200 "$py" -m pytest -q -o pythonpath="tools ocaml/test" -p no:cacheprovider -p capture_plugin \
   --ignore=test/model/test_swd.py -n "${WL_JOBS:-8}" --dist loadfile test/model > "$out/pytest.log" 2>&1
 tail -8 "$out/pytest.log"
 summary() {
@@ -60,7 +60,7 @@ rc=0
 [ -e "$out/lock.low" ] && rc=1
 if [ ${#again[@]} -gt 0 ]; then
   printf '  %s\n' "${again[@]}"
-  WL_LOCK_EVERY=1 WL_LOCK_OUT=$out/one timeout 3600 "$py" -m pytest -q -p no:cacheprovider \
+  WL_LOCK_EVERY=1 WL_LOCK_OUT=$out/one timeout 3600 "$py" -m pytest -q -o pythonpath="tools ocaml/test" -p no:cacheprovider \
     -p capture_plugin -n 4 "${again[@]}" > "$out/pytest1.log" 2>&1
   tail -1 "$out/pytest1.log"
   echo "stride 1:"

@@ -62,6 +62,12 @@ for s in "$@"; do
         COCOTB_TEST_MODULES=test_lockstep_ocaml \
         SIM_BUILD="sim_build/$s" COCOTB_RESULTS_FILE="$s.xml" > "$work/$s.log" 2>&1
       rc=$? ;;
+    test_line_lockstep)
+      PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 timeout 7200 make TB=chip \
+        SRC_DIR="$work/gen/tapeout" PROJECT_SOURCES="$chip_srcs" \
+        COCOTB_TEST_MODULES=test_line_lockstep \
+        SIM_BUILD="sim_build/$s" COCOTB_RESULTS_FILE="$s.xml" > "$work/$s.log" 2>&1
+      rc=$? ;;
     test2|test_spi_packed_host|test_spi_preloaded_host|test_uart_capture_host|test_usb_uart_rtl)
       # CI runs these on the 2-core profile (test2: CI's top2 step)
       mod=$s; [ "$s" = test2 ] && mod=test

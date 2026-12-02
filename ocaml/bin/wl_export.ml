@@ -33,6 +33,18 @@ let py_hex z =
   if Z.sign z < 0 then "-0x" ^ Z.format "%x" (Z.neg z) else "0x" ^ Z.format "%x" z
 ;;
 
+(* int(s, 0) as Z.t *)
+let z_int0 s =
+  let t = String.lowercase_ascii (String.trim s) in
+  let body = if t <> "" && t.[0] = '-' then String.sub t 1 (String.length t - 1) else t in
+  if body = "" || (String.length body > 1 && body.[0] = '0' && Pyre.is_digit body.[1])
+  then Host.value_error (Printf.sprintf "invalid literal for int() with base 0: '%s'" s)
+  else (
+    try Z.of_string_base 0 t with
+    | Invalid_argument _ ->
+      Host.value_error (Printf.sprintf "invalid literal for int() with base 0: '%s'" s))
+;;
+
 (* int(s, 0) *)
 let int0 s =
   let t = String.lowercase_ascii s in
@@ -41,6 +53,39 @@ let int0 s =
   | Some _ when String.length body = 1 || body.[0] <> '0' || not (Pyre.is_digit body.[1]) ->
     int_of_string t
   | _ -> Host.value_error (Printf.sprintf "invalid literal for int() with base 0: '%s'" s)
+;;
+
+let parse_crc spec =
+  let parts = List.map String.trim (String.split_on_char ',' spec) in
+  let n = List.length parts in
+  if n < 2 || n > 4
+  then Host.value_error (Printf.sprintf "--crc takes POLY,WIDTH[,IN_TAP[,OUT_TAP]], got '%s'" spec);
+  let poly = z_int0 (List.nth parts 0) in
+  let width = z_int0 (List.nth parts 1) in
+  let in_tap = if n >= 3 then z_int0 (List.nth parts 2) else Z.one in
+  let out_tap = if n >= 4 then z_int0 (List.nth parts 3) else Z.zero in
+  if Z.lt width Z.one || Z.gt width (Z.of_int 32)
+  then Host.value_error (Printf.sprintf "--crc WIDTH must be 1..32, got %s" (Z.to_string width));
+  if Z.sign poly < 0 || Z.sign (Z.shift_right poly 32) <> 0
+  then Host.value_error (Printf.sprintf "--crc POLY must fit in 32 bits, got %s" (py_hex poly));
+  let is_bit v = Z.equal v Z.zero || Z.equal v Z.one in
+  if not (is_bit in_tap && is_bit out_tap)
+  then
+    Host.value_error
+      (Printf.sprintf
+         "--crc IN_TAP/OUT_TAP must be 0 or 1, got %s, %s"
+         (Z.to_string in_tap)
+         (Z.to_string out_tap));
+  let w = Z.to_int width - 1 in
+  let flags =
+    ((w land 15) lsl 16)
+    lor (Z.to_int in_tap lsl 20)
+    lor (Z.to_int out_tap lsl 21)
+    lor (((w lsr 4) land 1) lsl 23)
+  in
+  let crcctrl = Z.logor (Z.logand poly (Z.of_int 0xFFFF)) (Z.of_int flags) in
+  let poly_hi = Z.logand (Z.shift_right poly 16) (Z.of_int 0xFFFF) in
+  crcctrl, poly_hi, Z.to_int width
 ;;
 
 (* a command line argparse would refuse *)
@@ -79,6 +124,8 @@ let () =
   let out_pins = ref None in
   let set_pins = ref None in
   let clkdiv = ref None in
+  let crc = ref None in
+  let crc_init = ref None in
   let o = ref Host.no_overrides in
   let file = ref None in
   let mode = ref `Export in
@@ -120,6 +167,12 @@ let () =
       (match Asm.py_float v with
        | Some f -> clkdiv := Some f
        | None -> usage "argument --clkdiv: invalid float value: '%s'" v);
+      args r
+    | "--crc" :: v :: r ->
+      crc := Some v;
+      args r
+    | "--crc-init" :: v :: r ->
+      crc_init := Some v;
       args r
     | "--clkdiv-reg" :: v :: r ->
       o := { !o with clkdiv = Some (arg_int "--clkdiv-reg" v) };
@@ -225,6 +278,38 @@ let () =
         let set_p = pair "set_pins" 5 set_l { Host.no_overrides with out_pins = out_p } in
         let o = { !o with out_pins = out_p; set_pins = set_p } in
         let writes = load o in
+        let crc_cfg =
+          match !crc, !crc_init with
+          | None, Some _ -> Host.value_error "--crc-init requires --crc"
+          | None, None -> None
+          | Some spec, init_opt ->
+            let crcctrl, poly_hi, width = parse_crc spec in
+            let init =
+              match init_opt with
+              | None -> None
+              | Some s ->
+                let v = z_int0 s in
+                if Z.sign v < 0 || Z.sign (Z.shift_right v 32) <> 0
+                then
+                  Host.value_error
+                    (Printf.sprintf "--crc-init must fit in 32 bits, got %s" (py_hex v));
+                Some v
+            in
+            Some (crcctrl, poly_hi, width, init)
+        in
+        let writes =
+          match crc_cfg with
+          | None -> writes
+          | Some (crcctrl, poly_hi, width, init) ->
+            let reg off = Z.of_int (Host.core_reg !core off) in
+            writes
+            @ [ reg 6, crcctrl ]
+            @ (if width > 16 then [ reg 0x11, poly_hi ] else [])
+            @
+            (match init with
+             | Some v -> [ reg 7, v ]
+             | None -> [])
+        in
         if !mode = `Writes
         then
           List.iter
@@ -260,7 +345,16 @@ let () =
                 ", data=[%s]"
                 (String.concat ", " (List.map string_of_int (List.sort compare prog.data)))
           in
-          Printf.printf "        shiftctrl=%s, wrap=0x%x%s)\n" (py_hex c.shiftctrl) wrap tables)))
+          Printf.printf "        shiftctrl=%s, wrap=0x%x%s)\n" (py_hex c.shiftctrl) wrap tables;
+          match crc_cfg with
+          | None -> ()
+          | Some (crcctrl, poly_hi, width, init) ->
+            Printf.printf "pe.write(pe.core_reg(%d, 6), %s)\n" !core (py_hex crcctrl);
+            if width > 16
+            then Printf.printf "pe.write(pe.core_reg(%d, 17), %s)\n" !core (py_hex poly_hi);
+            (match init with
+             | Some v -> Printf.printf "pe.write(pe.core_reg(%d, 7), %s)\n" !core (py_hex v)
+             | None -> ()))))
   in
   let fail m =
     Printf.eprintf "wl_export: error: %s\n" m;

@@ -23,15 +23,15 @@ git -C "$repo" archive HEAD | tar -x -C "$work"
 cd "$work/ocaml" || exit 2
 missed=0
 sim_check() {                  # the model files every sim case runs; rc of pytest
-  (cd .. && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools:ocaml/test WL_LOCK_EVERY=1 WL_LOCK_OUT="$work/lock" \
-    "$py" -m pytest -q -p no:cacheprovider -p capture_plugin -n 4 \
+  (cd .. && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools WL_LOCK_EVERY=1 WL_LOCK_OUT="$work/lock" \
+    "$py" -m pytest -q -o pythonpath="tools ocaml/test" -p no:cacheprovider -p capture_plugin -n 4 \
     test/model/test_eth10.py test/model/test_call.py test/model/test_uart.py test/model/test_i2c_timeout.py \
     test/model/test_v03_isa.py \
     > "$1" 2>&1)
 }
 resync_check() {               # resync_check R LOG: the written-into test, state load on (1) or off (0)
-  (cd .. && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools:ocaml/test WL_LOCK_EVERY=1 WL_LOCK_RESYNC=$1 \
-    WL_LOCK_OUT="$work/lock" "$py" -m pytest -q -p no:cacheprovider -p capture_plugin \
+  (cd .. && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools WL_LOCK_EVERY=1 WL_LOCK_RESYNC=$1 \
+    WL_LOCK_OUT="$work/lock" "$py" -m pytest -q -o pythonpath="tools ocaml/test" -p no:cacheprovider -p capture_plugin \
     test/model/test_rmii.py::test_port_model_read_path_counts_every_word > "$2" 2>&1)
 }
 # baseline: the unmutated tree, every check once
