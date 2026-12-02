@@ -150,14 +150,7 @@ GOOD = [True, True, True, 0x5a]
 
 
 @pytest.mark.parametrize("ending", ["repeated START", "STOP"])
-def test_known_limit_a_transfer_abandoned_inside_the_address_byte(ending):
-    """KNOWN LIMIT, pinned so that docs/i2c-autonomous.md stays true: the
-    target looks for START and STOP only on the first bit after an
-    acknowledged byte. A transfer abandoned inside the address byte leaves it
-    counting bits, so the next transfer is misread (the next two, after some
-    prefixes ended by a STOP); the third is always served. If the target
-    learns to watch SDA in every high phase this test fails: update the page
-    with it."""
+def test_read_after_an_abandoned_address(ending):
     controller, go, read_register_0 = _target()
     assert read_register_0() == GOOD                    # control: no interruption
     for bits in range(1, 8):
@@ -169,19 +162,11 @@ def test_known_limit_a_transfer_abandoned_inside_the_address_byte(ending):
             go(controller._stop())
         # (a repeated START is simply the START of the next transfer)
         first, second, third = read_register_0(), read_register_0(), read_register_0()
-        if (ending, bits) == ("repeated START", 7):
-            # 1010010 and the restarted address's first bit make 0xA5, the read
-            # address: an ACK on the wrong clock, and no data in that transfer
-            assert first == [True, False, False, 0xff]
-        else:
-            assert first == [False], bits               # the right address, not acknowledged
-        assert second == GOOD or (ending == "STOP" and second == [False]), bits
-        assert third == GOOD, bits
+        assert (first, second, third) == (GOOD, GOOD, GOOD), (ending, bits)
 
 
 @pytest.mark.parametrize("ending", ["repeated START", "STOP"])
-def test_known_limit_a_transfer_abandoned_inside_the_pointer_byte(ending):
-    """The same limit after the first pointer bit (that bit's high phase is watched)."""
+def test_read_after_an_abandoned_pointer(ending):
     controller, go, read_register_0 = _target()
     go(controller._start())
     assert go(controller._write_byte(0xa4))
@@ -189,5 +174,68 @@ def test_known_limit_a_transfer_abandoned_inside_the_pointer_byte(ending):
         go(controller._bit(bit))
     if ending == "STOP":
         go(controller._stop())
-    assert read_register_0() == [False]
     assert read_register_0() == GOOD
+    assert read_register_0() == GOOD
+
+
+def test_require_fresh_evidence_after_last_accepted_data_write():
+    before = read(5, [(0x42, False)])
+    write = [S, B(0xa4), B(5), B(0x43), P]
+    with pytest.raises(ValueError, match="after the target's last accepted data write"):
+        image.observed_registers(records(before + write))
+
+
+@pytest.mark.parametrize("nack_tail", [False, True])
+def test_accepted_write_invalidates_all_prior_observations(nack_tail):
+    before = read(5, [(0x42, True), (0x34, False)])
+    write = [S, B(0xa4), B(5), B(0x43)]
+    if nack_tail:
+        write.append(B(0x77, False))
+    write.append(P)
+
+    # Another pointer write establishes which register is read. The older
+    # observation at 6 is still stale, including when the final write byte was NACKed.
+    after = read(5, [(0x43, False)])
+    assert image.observed_registers(records(before + write + after)) == (0x52, {5: 0x43})
+
+
+def test_refused_data_and_writes_to_another_target_preserve_observations():
+    before = read(5, [(0x42, True), (0x34, False)])
+    refused = [S, B(0xa4), B(5), B(0x43, False), P]
+    other = [S, B(0xa6), B(5), B(0x43), P]
+    assert image.observed_registers(records(before + refused + other)) == (0x52, {5: 0x42, 6: 0x34})
+    with pytest.raises(ValueError, match="conflicting.*0x05"):
+        image.observed_registers(records(before + refused + other + read(5, [(0x43, False)])))
+
+
+def test_invalidating_a_read_target_does_not_make_a_multi_target_capture_unambiguous():
+    before = read(5, [(0x42, False)]) + read(7, [(0x11, False)], address=0xa6)
+    write_to_second = [S, B(0xa6), B(7), B(0x12), P]
+    with pytest.raises(ValueError, match="one target"):
+        image.observed_registers(records(before + write_to_second))
+
+
+@pytest.mark.parametrize("payload", [
+    [B(5), B(0x66, False), B(0x77)],
+    [B(5, False), B(0x77)],
+])
+def test_later_ack_invalidates_evidence_even_after_a_nack(payload):
+    raw = records(read(5, [(0x42, False)]) + [S, B(0xa4), *payload, P])
+    with pytest.raises(ValueError, match="after the target's last accepted data write"):
+        image.observed_registers(raw)
+
+
+@pytest.mark.parametrize("address", [0x00, 0x07, 0x78, 0x7a, 0x7b, 0x7f])
+def test_reserved_header_cannot_be_learned_as_a_register_target(address):
+    raw = records(read(0x52, [(0x71, False)], address=address << 1))
+    with pytest.raises(ValueError, match="ordinary 7-bit"):
+        image.observed_registers(raw)
+    with pytest.raises(ValueError, match="ordinary 7-bit"):
+        image.assembly(address, {0x52: 0x71})
+
+
+@pytest.mark.parametrize("address", [0x08, 0x77])
+def test_unanswered_reserved_probe_preserves_a_seven_bit_target(address):
+    probe = [S, B(0xf4, False), P]
+    raw = records(probe + read(0x12, [(0x71, False)], address=address << 1))
+    assert image.observed_registers(raw) == (address, {0x12: 0x71})

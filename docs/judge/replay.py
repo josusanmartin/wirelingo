@@ -1,4 +1,4 @@
-"""Replay an 8×4 demonstration on RTL or on the hash-checked release netlist."""
+"""Replay an 8×4 demonstration on RTL or the hash-checked release netlist."""
 
 import argparse
 from dataclasses import dataclass
@@ -25,23 +25,29 @@ RELEASE_MANIFEST = "evidence/8x4-release-expected.json"
 class Demo:
     directory: str
     module: str
-    case: str
+    cases: tuple[str, ...]
     fixtures: tuple[str, ...]
     captures: tuple[str, ...]
 
 
 DEMOS = {
+    "pulse-teach": Demo(
+        "pulse-teach", "pulse_demo", ("test_taught_pulse_exchange", "test_pulse_request_phases"),
+        ("docs/pulse-teach/pulse_demo.py", "tools/pe/pulse_teach.py"),
+        ("pulse_exchange.json", "pulse-a.hex", "pulse-b.hex", "pulse_phases.json"),
+    ),
     "live-reload": Demo(
-        "sent-fast", "live_reload_demo", "test_live_reload_with_protocol_traffic",
+        "sent-fast", "live_reload_demo", ("test_live_reload_with_protocol_traffic",),
         ("docs/sent-fast/live_reload_demo.py", "docs/sent-fast/sent_fast_demo.py",
          "docs/sent-fast/sent_fast_rx.pasm"),
         ("reload_trace.json",),
     ),
     "i2c-autonomous": Demo(
-        "i2c-autonomous", "replay_demo", "test_i2c_autonomous_snapshot",
+        "i2c-autonomous", "replay_demo", ("test_i2c_autonomous_snapshot", "test_i2c_autonomous_recovery"),
         ("docs/i2c-autonomous/replay_demo.py", "docs/i2c-autonomous/image.py",
-         "docs/i2c-autonomous/target.pasm", "docs/baseline-protocols/i2c_controller.py"),
-        ("i2c_snapshot.json", "i2c_snapshot_capture.hex"),
+         "docs/i2c-autonomous/target.pasm", "docs/i2c-autonomous/recovery.py", "docs/i2c-autonomous/capture.hex",
+         "docs/baseline-protocols/i2c_controller.py"),
+        ("i2c_snapshot.json", "i2c_snapshot_capture.hex", "i2c_recovery.json"),
     ),
 }
 
@@ -163,12 +169,14 @@ def check_annotation(log, sdf):
         raise ValueError(f"SDF annotation entry missing or repeated (see {log.name})")
 
 
-def replay(source, output, name, demo, netlist, pdk, sdf):
+def replay(source, output, name, demo, netlist, pdk, sdf, seed=None):
     test = source / "test"
     log = output / f"{name}.log"
     xml = f"{name}.xml"
     env = {**os.environ, "PWD": str(test), "PYTHONPATH": str(source / "docs" / demo.directory),
            "WIRELINGO_DEMO_DELAYED": "1" if sdf else "0"}
+    if seed is not None:
+        env["WIRELINGO_PULSE_SEED"] = str(seed)
     backend = ["GATES=no"]
     if netlist:
         backend = ["GATES=yes", "I2C_STRETCH=40", f"GATE_LEVEL_NETLIST={netlist}", f"PDK_ROOT={pdk}",
@@ -176,7 +184,7 @@ def replay(source, output, name, demo, netlist, pdk, sdf):
     flags = ["TB=top", "SIM=icarus", "IMEM=sram", "FST=-none", *backend,
              "PE_NCORES=3", "PE_NBANKS=3", "PE_FIFO_LOG2=3", "PE_CLK_NS=20.834",
              f"COCOTB_TEST_MODULES={demo.module}", "COCOTB_TESTCASE=",
-             rf"COCOTB_TEST_FILTER=\.{demo.case}$", f"COCOTB_RESULTS_FILE={xml}"]
+             ("COCOTB_TEST_FILTER=" + (rf"\.{demo.cases[0]}$" if len(demo.cases) == 1 else "")), f"COCOTB_RESULTS_FILE={xml}"]
     try:
         with log.open("w") as stream:
             subprocess.run(["make", *flags], cwd=test, env=env, check=True,
@@ -186,7 +194,8 @@ def replay(source, output, name, demo, netlist, pdk, sdf):
             shutil.copyfile(test / xml, output / xml)
     if sdf:
         check_annotation(log, sdf)
-    subprocess.run([sys.executable, "check_results.py", xml, "1", demo.case], cwd=test, check=True)
+    for case in demo.cases:
+        subprocess.run([sys.executable, "check_results.py", xml, "1", case], cwd=test, check=True)
     for capture in demo.captures:
         shutil.copyfile(test / capture, output / capture)
 
@@ -195,6 +204,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", choices=DEMOS, default="live-reload",
                         help="demonstration to run (default: live-reload)")
+    parser.add_argument("--seed", type=lambda value: int(value, 0),
+                        help="choose the pulse-teach training waveforms (decimal or 0x hex)")
     parser.add_argument("--source", type=Path, required=True,
                         help=f"Wirelingo Git checkout containing public revision {SOURCE_REVISION[:7]}")
     parser.add_argument("--rtl", action="store_true", help="run the pinned public RTL")
@@ -204,6 +215,8 @@ def main():
     parser.add_argument("--sdf", type=Path, help="hash-checked raw OpenSTA delay file")
     parser.add_argument("--out", type=Path, required=True, help="new directory for logs, receipts and traces")
     args = parser.parse_args()
+    if args.seed is not None and args.demo != "pulse-teach":
+        parser.error("--seed selects training waveforms for --demo pulse-teach")
     if args.rtl and any((args.release_artifact, args.pdk_root, args.sdf)):
         parser.error("--rtl cannot be combined with release inputs")
     if not args.rtl and (not args.release_artifact or not args.pdk_root):
@@ -222,7 +235,7 @@ def main():
                 pdk = stage_models(args.pdk_root, source, scratch, output)
                 if args.sdf:
                     netlist, delays = stage_delays(args.sdf, netlist, source, scratch, output)
-            replay(source, output, args.demo, demo, netlist, pdk, delays)
+            replay(source, output, args.demo, demo, netlist, pdk, delays, args.seed)
     except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"Replay failed: {exc}\n")
     mode = "RTL" if args.rtl else "Gate-level"

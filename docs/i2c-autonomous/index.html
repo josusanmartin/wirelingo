@@ -63,6 +63,29 @@
         </div>
       </section>
     </div>
+    <section class="panel recovery" aria-labelledby="recovery-heading">
+      <h2 id="recovery-heading">Read after an interrupted transfer</h2>
+      <p>The controller set the pointer to register <code>0x12</code> in the captured snapshot. The controller interrupted a byte, then read again without setting the pointer. Functional and slow-corner simulation of the release netlist gave the same clock counts and returned bytes in all 28 cases.</p>
+      <div class="recovery-controls">
+        <label>Interrupted byte
+          <select id="recovery-field" disabled>
+            <option value="address">Target address</option><option value="pointer">Register pointer</option>
+          </select>
+        </label>
+        <label>Bits sent
+          <select id="recovery-prefix" disabled></select>
+        </label>
+        <label>Bus boundary
+          <select id="recovery-ending" disabled>
+            <option value="repeated START">Repeated START</option><option value="STOP">STOP, then START</option>
+          </select>
+        </label>
+      </div>
+      <div class="recovery-result" aria-live="polite">
+        <p id="recovery-byte"></p>
+        <p id="recovery-clocks" class="muted"></p>
+      </div>
+    </section>
     <section class="panel bank" aria-labelledby="bank-heading">
       <h2 id="bank-heading">Core 1 instruction bank</h2>
       <div class="bank-bar" aria-hidden="true"><div id="code-area"></div><div id="table-area"></div><div id="free-area"></div></div>
@@ -83,6 +106,7 @@
       <a href="capture.hex">Raw FIFO words</a>
       <a href="functional.json">Functional record</a>
       <a href="slow.json">Slow-corner record</a>
+      <a href="recovery.json">Recovery cases</a>
       <a href="../i2c-autonomous.md#reproduce">Reproduce the run</a>
     </footer>
   </main>

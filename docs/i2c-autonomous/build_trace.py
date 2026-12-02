@@ -38,6 +38,35 @@ def explain_replay(record, address, table):
     return transfers
 
 
+def recovery_cases(directory, learned):
+    """Check every recorded interruption against the pin clock count and the saved byte."""
+    records = json.loads((directory / "recovery.json").read_text())
+    if not isinstance(records, list) or 0x12 not in learned:
+        raise ValueError("expected a recovery case list and a captured value at register 0x12")
+    pending = {(field, ending, bits) for field in ("address", "pointer")
+               for ending in ("repeated START", "STOP") for bits in range(1, 8)}
+    for case in records:
+        if not isinstance(case, dict):
+            raise ValueError("expected a recovery case object")
+        field, ending, bits = (case.get(name) for name in ("field", "ending", "prefix_bits"))
+        if not isinstance(field, str) or not isinstance(ending, str) or type(bits) is not int:
+            raise ValueError("invalid recovery field, ending or prefix length")
+        key = (field, ending, bits)
+        if key not in pending:
+            raise ValueError(f"unexpected or duplicate recovery case {key}")
+        pending.remove(key)
+        # One SCL rise frames the boundary. A pointer follows eight address bits and their ACK.
+        expected_clocks = bits + 1 + (9 if field == "pointer" else 0)
+        clocks, value = case.get("observed_clocks_before_boundary"), case.get("read_byte")
+        if type(clocks) is not int or clocks != expected_clocks:
+            raise ValueError(f"wrong number of observed SCL rises for {key}")
+        if type(value) is not int or value != learned[0x12]:
+            raise ValueError(f"recovery read differs from captured register 0x12 for {key}")
+    if pending:
+        raise ValueError(f"missing recovery cases: {sorted(pending)}")
+    return records
+
+
 def trace(directory):
     words = [int(line, 16) for line in (directory / "capture.hex").read_text().split()]
     address, learned = observed_registers(words)
@@ -70,7 +99,7 @@ def trace(directory):
         "address": address, "captureWords": len(words), "captureTransfers": source_transfers,
         "learned": learned, "core": CORE, "instructions": instructions, "bankWords": PKG3.bank_words,
         "tableBase": table_addresses[0], "tableWords": [f"{word:08X}" for word in table_words],
-        "simulations": simulations,
+        "simulations": simulations, "recovery": recovery_cases(directory, learned),
     }
 
 

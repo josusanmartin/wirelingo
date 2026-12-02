@@ -15,6 +15,7 @@ from pe import asm, host, i2cbus, la, sim
 from test import BUILD_ID, CLK_NS, PROFILE, BusEeprom, OdBus, TimedSpi, i2c_session, load_fw, setup
 
 from image import BUS, SDA, SCL, assembly, micropython_module, observed_registers
+from recovery import interrupted_read
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "baseline-protocols"))
 from i2c_controller import MINIMUM_PS, pin_timings
@@ -196,3 +197,68 @@ async def test_i2c_autonomous_snapshot(dut):
          "replay_results": replay.results, "replay_transfers": transfers}, indent=2) + "\n")
     dut._log.info("I2C snapshot: %d captured registers at %02x, %d code + %d table words, %d fast-mode trials",
                   len(learned), address, len(target.words) - len(target.data), len(target.data), len(operations))
+
+def check_recovery_edges(edges, address, value, field, prefix, ending):
+    events = la.i2c_events(la.Capture(edges=edges), SDA, SCL)
+    boundaries = [(event[0], event[1]) for event in events if event[0] in ("S", "P")]
+    expected = ["S", "P", "S"] + (["P"] if ending == "STOP" else []) + ["S", "P"]
+    assert [kind for kind, _ in boundaries] == expected, boundaries
+    start, end = boundaries[2][1], boundaries[3][1]
+    # The controller releases SCL once more to signal STOP or repeated START.
+    clocks = sum(1 for (_, before), (t, after) in zip(edges, edges[1:])
+                 if start < t < end and not (before & (1 << SCL)) and after & (1 << SCL))
+    assert clocks == prefix + 1 + (9 if field == "pointer" else 0), (clocks, prefix)
+    read_start = boundaries[-2][1]
+    read = [(event[2], event[3]) for event in events if event[0] == "B" and event[1] > read_start]
+    assert read == [(address << 1 | 1, True), (value, False)], read
+    return clocks
+
+
+@cocotb.test(timeout_time=6, timeout_unit="ms")
+async def test_i2c_autonomous_recovery(dut):
+    spi = await setup(dut)
+    dut.pull_up.value = BUS
+    archive = Path(__file__).with_name("capture.hex")
+    address, registers = observed_registers(int(word, 16) for word in archive.read_text().split())
+    pointer, value = 0x12, 0x71
+    assert address == 0x52 and registers[pointer] == value
+    assert list(registers.values()).count(value) == 1
+    program = asm.assemble(assembly(address, registers))
+    await spi.write(sim.A_POUT, [BUS])
+    await spi.write(sim.A_OD, [BUS])
+    await spi.apply(host.pin_owner_writes({SDA: 1, SCL: 1}, profile=PROFILE))
+    await spi.apply(host.load_program(1, program, profile=PROFILE, out_pins=(SDA, 1), in_pins=SDA))
+    await spi.apply(host.start_writes(2))
+    await ClockCycles(dut.clk, 30)
+    bus = OdBus([SDA, SCL])
+    master = FastMaster(lambda: int(dut.uio_in.value), SDA, SCL, half=1400)
+    assert int(dut.uio_in.value) & BUS == BUS
+    edges = [(int(get_sim_time(unit="ps")), BUS)]
+    watches = [cocotb.start_soon(fn) for fn in
+               (assert_idle_spi(dut), capture_replay(dut, edges), assert_scl_released(dut))]
+    results = []
+    try:
+        for field in ("address", "pointer"):
+            for ending in ("repeated START", "STOP"):
+                for bits in range(1, 8):
+                    first = len(edges) - 1
+                    transaction = interrupted_read(master, address, pointer, field, bits, ending)
+                    while True:
+                        try:
+                            delay = next(transaction)
+                        except StopIteration as done:
+                            assert done.value == [value], (field, ending, bits, done.value)
+                            done_value = done.value[0]
+                            break
+                        bus.set("master", master.low)
+                        await Timer(delay, unit="ns")
+                    clocks = check_recovery_edges(edges[first:], address, value, field, bits, ending)
+                    results.append({"field": field, "ending": ending, "prefix_bits": bits,
+                                    "observed_clocks_before_boundary": clocks, "read_byte": done_value})
+    finally:
+        for watch in watches:
+            watch.cancel()
+    assert int(dut.uio_oe.value) & BUS == 0 and int(dut.uio_in.value) & BUS == BUS
+    status, = await spi.read(sim.core_reg(1, sim.C_STATUS))
+    assert status & 0x60FF == 0
+    Path("i2c_recovery.json").write_text(json.dumps(results, indent=2) + "\n")

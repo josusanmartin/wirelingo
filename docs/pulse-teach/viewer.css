@@ -1,0 +1,21 @@
+:root {color-scheme: light; color: #182e36; background: #f8f9f5; font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;}
+* {box-sizing: border-box;}
+main {max-width: 980px; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;}
+a {color: #126056;}
+h1 {font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.045em; line-height: 1.08; margin: 1.25rem 0 .75rem;}
+h2 {font-size: 1.4rem; margin: 1.25rem 0 .75rem;}
+p {line-height: 1.55; max-width: 76ch;}
+.controls {display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem 0; border-block: 1px solid #bdc9c4; margin: 1.5rem 0;}
+label {display: grid; align-content: start; gap: .35rem; font-weight: 600; font-size: .85rem;}
+select, input {font: inherit; color: inherit; max-width: 100%; min-height: 2.35rem;}
+select {background: white; border: 1px solid #82978e; padding: .35rem .65rem; border-radius: .25rem;}
+input {padding-top: .25rem;}
+#error {color: #8c2724;} #error:empty {display: none;}
+#source {font-size: .9rem; color: #45615e; margin-bottom: -.7rem;}
+.plot {background: #122b30; border-radius: .4rem; overflow-x: auto;}
+svg {display: block; width: 100%; min-width: 575px; font: 13px system-ui, sans-serif;}
+svg text {fill: #dce8e3;} .grid {stroke: #435b5c; stroke-dasharray: 2 5;}
+.taught, .measured {fill: none; stroke-width: 2.7; stroke-linejoin: round;} .taught {stroke: #f3c475;} .measured {stroke: #76ddd0;}
+table {width: 100%; border-collapse: collapse; font-size: .95rem; font-variant-numeric: tabular-nums;}
+td, th {text-align: left; padding: .55rem .3rem; border-bottom: 1px solid #c8d3ce;}
+.outside {font-weight: bold; color: #8c2724;}

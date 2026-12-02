@@ -9,6 +9,9 @@ const registerSelect = element("register");
 const simulation = element("simulation");
 const transferSelect = element("transfer");
 const resultBytes = element("transfer-bytes");
+const recoveryField = element("recovery-field");
+const recoveryPrefix = element("recovery-prefix");
+const recoveryEnding = element("recovery-ending");
 const registerButtons = [];
 const learned = new Set(Object.keys(trace.learned).map(Number));
 let selected = 0;
@@ -130,6 +133,18 @@ function renderSimulation(preferredTransfer) {
   renderTransfer(preferredTransfer === undefined);
 }
 
+function renderRecovery() {
+  const bits = Number(recoveryPrefix.value);
+  const record = trace.recovery.find(row => row.field === recoveryField.value &&
+    row.prefix_bits === bits && row.ending === recoveryEnding.value);
+  element("recovery-byte").textContent = "The next read returned " + address(record.read_byte) +
+    " from register 0x12.";
+  const addressClocks = record.field === "pointer" ? "9 for the address and ACK, " : "";
+  element("recovery-clocks").textContent = "The pins recorded " + record.observed_clocks_before_boundary +
+    " SCL rising edges before " + record.ending + " (" + addressClocks + bits +
+    " for the partial byte and 1 to signal the boundary).";
+}
+
 function addAxis(label, classes = "") {
   const marker = document.createElement("span");
   marker.className = "axis " + classes;
@@ -198,4 +213,11 @@ simulation.addEventListener("change", () => renderSimulation(transferSelect.sele
 transferSelect.addEventListener("change", () => renderTransfer(true));
 registerSelect.addEventListener("change", () => chooseRegister(Number(registerSelect.value)));
 renderSimulation();
+for (let bits = 1; bits <= 7; bits++) recoveryPrefix.add(new Option(bits, bits));
+recoveryPrefix.value = "7";
+for (const control of [recoveryField, recoveryPrefix, recoveryEnding]) {
+  control.addEventListener("change", renderRecovery);
+  control.disabled = false;
+}
+renderRecovery();
 for (const input of [simulation, transferSelect, registerSelect]) input.disabled = false;

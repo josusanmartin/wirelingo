@@ -14,6 +14,11 @@ CHIP_ID = 0x50453303
 CORE = 1
 
 
+def check_register_address(address):
+    if not 0x08 <= address <= 0x77:
+        raise ValueError("snapshot requires an ordinary 7-bit target address (0x08..0x77)")
+
+
 def observed_registers(words):
     capture = la.decode_records(words, BUS)
     if not capture.exact or capture.pulses:
@@ -24,11 +29,12 @@ def observed_registers(words):
     # event is checked too: the capture has to end on a STOP.
     if not transfers or transfers[-1]["end"] != "P" or events[-1][0] != "P":
         raise ValueError("capture must end with a complete transfer")
-    data, pointers, seen = {}, {}, {}
+    data, pointers = {}, {}
     for transfer in transfers:
         if not transfer["addr_ack"]:
             continue
         address = transfer["addr"]
+        check_register_address(address)
         values = transfer["data"]
         acks = transfer["acks"]
         if transfer["rw"] == "W":
@@ -37,30 +43,31 @@ def observed_registers(words):
             elif values:
                 # The pointer's post-write behavior depends on the device.
                 pointers.pop(address, None)
-                if len(values) > 1 and acks[0] and acks[1]:
-                    # The target accepted data: later reads may differ from earlier ones.
-                    seen.pop(address, None)
+                if address in data and any(acks[1:]):
+                    # An accepted data byte can change other registers or select a bank.
+                    # Keep the target identity, but require new reads to establish its state.
+                    data[address].clear()
         elif address in pointers:
-            # After the controller's NACK the target is off the bus, and a
-            # read that never gets one was cut short: learn from neither.
             if not acks or acks[-1] or not all(acks[:-1]):
                 raise ValueError("a read at a known pointer must end with the controller's NACK on its last byte")
             pointer = pointers[address]
             registers = data.setdefault(address, {})
-            unchanged = seen.setdefault(address, {})    # read since the target last accepted a write
             for value in values:
-                if unchanged.get(pointer, value) != value:
+                if pointer in registers and registers[pointer] != value:
                     raise ValueError(f"conflicting reads at target {address:#04x}, register {pointer:#04x}")
-                unchanged[pointer] = registers[pointer] = value
+                registers[pointer] = value
                 pointer = (pointer + 1) & 0xFF
             pointers[address] = pointer
-    targets = [(address, registers) for address, registers in data.items() if registers]
-    if len(targets) != 1:
+    if len(data) != 1:
         raise ValueError("expected observed register reads from one target")
-    return targets[0]
+    address, registers = next(iter(data.items()))
+    if not registers:
+        raise ValueError("no register values observed after the target's last accepted data write")
+    return address, registers
 
 
 def assembly(address, registers):
+    check_register_address(address)
     values = bytes(registers.get(index, 0xFF) for index in range(256))
     words = [int.from_bytes(values[index:index + 4], "big") for index in range(0, 256, 4)]
     program = ".program i2c_snapshot\n"

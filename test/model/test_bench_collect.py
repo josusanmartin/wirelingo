@@ -280,7 +280,10 @@ def model_steps(tmp_path_factory):
     model_steps[name] is (the lines it printed, its --save record)."""
     class Steps(dict):
         def __missing__(self, name):
-            status, _, lines, rec = model_run(tmp_path_factory.mktemp(name), name, 50, PARAMS[name])
+            with pytest.MonkeyPatch.context() as patch:
+                patch.chdir(tmp_path_factory.mktemp(name))
+                status, _, lines, rec = model_run(pathlib.Path("."), name, 50, PARAMS[name])
+            assert lines.count(f"saved {name}.json") == 1
             assert status == 0 and rec["pass"] and rec["model"], "\n".join(lines)
             self[name] = (lines, rec)
             return self[name]
@@ -350,6 +353,7 @@ def test_a_model_run_of_each_part_becomes_one_clean_folder(tmp_path, model_steps
         assert len(rows[0]["read_hex"]) == (512 if demo == "flash" else 128)             # the bytes the part returned
         assert "the bytes in the record equal the seeded pattern: yes" in readme
     assert [ln for ln in kept if ln in lines] == lines
+    assert "saved ~/wl/eeprom.json" in kept
     assert saved["params"]["note"] == "copied to ~/wl by [login redacted] ([ip redacted])"
     assert dict(saved, params=None) == dict(rec, params=None, result=saved["result"])
     assert "| `kria.log` | Kria |" in readme and "| `result.json` | Kria |" in readme and "| `markings.txt` | author |" in readme

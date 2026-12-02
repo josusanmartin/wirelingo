@@ -28,9 +28,7 @@ start:
     ; Accept one pointer byte. Extra data bytes see a released SDA (NACK).
     pin SDA, hi
     mov isr, null
-    ldi r2, 1
-    call boundary_bit
-    ldi r1, 6
+    ldi r1, 7
     call rxbits
     mov r3, isr
     pin SDA, lo
@@ -70,34 +68,25 @@ read_bit:
     jmp read_byte
 master_nack:
     wait 0 pin SCL
-    ldi r2, 1
-    call boundary_bit
     jmp idle
 
+; Sample while SCL is high. A change on SDA before SCL falls ends the byte.
+; On START the new address CALL replaces the abandoned return address.
+; Recheck SCL on a changed SDA to allow data to change just after SCL falls.
 rxbits:
     wait 1 pin SCL
     in pins, 1
-    wait 0 pin SCL
-    jmp r1--, rxbits
-    ret
-
-; Check the first high phase for STOP or repeated START. The next CALL
-; replaces the link register if the old byte is abandoned.
-boundary_bit:
-    wait 1 pin SCL
     jmp pin SDA, bit_high
 bit_low:
-    jmp !pin SCL, accept_zero
+    jmp !pin SCL, received
     jmp !pin SDA, bit_low
-    jmp idle
+    jmp pin SCL, idle
+    jmp received
 bit_high:
-    jmp !pin SCL, accept_one
+    jmp !pin SCL, received
     jmp pin SDA, bit_high
-    jmp start
-accept_zero:
-    in null, 1
-    ret
-accept_one:
-    in r2, 1
+    jmp pin SCL, start
+received:
+    jmp r1--, rxbits
     ret
 table:

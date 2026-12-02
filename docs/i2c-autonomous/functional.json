@@ -16,7 +16,7 @@
     "1": 199
   },
   "capture_records": 387,
-  "program_words": 76,
+  "program_words": 67,
   "table_words": 64,
   "minimum_timing_ps": {
     "period": 2500000,

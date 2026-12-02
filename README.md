@@ -17,6 +17,23 @@ release netlist ([below](#tested-after-the-freeze)).
 It has not been fabricated. Every result names its evidence level: model, RTL simulation, formal,
 gate level, or RTL in FPGA fabric. FPGA is not silicon.
 
+<a id="two-demonstrations"></a>
+
+## Reprogram the frozen chip
+
+**Reprogram one core while the others run.** In gate-level simulation of the release netlist at
+48 MHz, the host rewrites core 2 from a UART receiver to the SENT receiver and back. Core 0 keeps
+sending UART and core 1 finishes I2C reads during both writes: three protocols at once.
+
+![UART and I2C pin activity during both writes to core 2](docs/figures/live-reload.svg)
+
+**Capture an I2C device, then stand in for it.** Core 0 records an EEPROM's traffic. The host turns
+the capture into a program for core 1, which then answers for the EEPROM at 400 kHz with SPI idle
+(RTL and gate-level simulation; [docs/i2c-autonomous.md](docs/i2c-autonomous.md)). I2C runs as
+controller, target and sniffer; USB is a device only.
+
+**Teach a pulse-coded sensor by example.** Choose a seed to train two different sensors. Wirelingo records the request and reply, then runs the learned timing program with the host idle. Try a pulse just outside the acceptance window and watch the output stay low. [Run the experiment](docs/pulse-teach.md) · [Inspect the waveforms](docs/pulse-teach/index.html).
+
 ![Wirelingo's architecture: a host assembles firmware and loads it over SPI into three cores, each with its own 256-word instruction SRAM and FIFOs; core 0 also runs the line unit; pin routing connects the cores to the digital pads](docs/figures/architecture-8x4.svg)
 
 ## What is new here
@@ -69,19 +86,6 @@ protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/
   unchanged, runs in gate-level simulation of the release netlist, also with slow-corner delays
   ([docs/live-reload.md](docs/live-reload.md)). A timing shortfall in the release's I2C controller
   was fixed in firmware alone (model and RTL simulation; [docs/release.md](docs/release.md#firmware-changes-after-the-release)).
-
-## Two demonstrations
-
-**Reprogram one core while the others run.** In gate-level simulation of the release netlist at
-48 MHz, the host rewrites core 2 from a UART receiver to the SENT receiver and back. Core 0 keeps
-sending UART and core 1 finishes I2C reads during both writes: three protocols at once.
-
-![UART and I2C pin activity during both writes to core 2](docs/figures/live-reload.svg)
-
-**Capture an I2C device, then stand in for it.** Core 0 records an EEPROM's traffic. The host turns
-the capture into a program for core 1, which then answers for the EEPROM at 400 kHz with SPI idle
-(RTL and gate-level simulation; [docs/i2c-autonomous.md](docs/i2c-autonomous.md)). I2C runs as
-controller, target and sniffer; USB is a device only.
 
 ## What runs on it
 

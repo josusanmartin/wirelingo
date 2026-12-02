@@ -6,14 +6,22 @@
 # sets LD_LIBRARY_PATH and SIGROKDECODE_DIR. tools/pe/sigrok.py finds it
 # there; or `sudo apt install sigrok-cli` and skip this.
 #   flow/install_sigrok.sh [DEST]
-# Tested on Ubuntu 22.04 (sigrok-cli 0.7.2, libsigrokdecode 0.5.3, which
-# embeds the system's libpython3.10).
+# Uses the distribution's dependency names, including Ubuntu's t64 variants.
 set -euo pipefail
 DEST=$(realpath -m "${1:-$HOME/tools/sigrok}")
 mkdir -p "$DEST/debs" "$DEST/root"
 cd "$DEST/debs"
-apt-get download sigrok-cli libsigrok4 libsigrokdecode4 libftdi1-2 libhidapi-hidraw0 \
-  libieee1284-3 libserialport0 libzip4 libbluetooth3
+plan=$(LC_ALL=C apt-get -s --no-install-recommends --no-remove install sigrok-cli libsigrokdecode4)
+# Include the CLI and decoder files even if these packages are installed
+# system-wide. The wrapper reads them from DEST. Other installed libraries
+# are already on the system loader's search path.
+mapfile -t packages < <(
+  {
+    printf '%s\n' sigrok-cli libsigrokdecode4
+    awk '$1 == "Inst" { print $2 }' <<< "$plan"
+  } | sort -u
+)
+apt-get download "${packages[@]}"
 for d in *.deb; do dpkg -x "$d" "$DEST/root"; done
 cat > "$DEST/sigrok-cli" <<'WRAP'
 #!/bin/sh

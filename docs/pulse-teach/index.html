@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse exchange inspector · Wirelingo</title>
+<link rel="stylesheet" href="viewer.css">
+<script defer src="record.js"></script><script defer src="viewer.js"></script>
+</head>
+<body>
+<main>
+  <a href="../pulse-teach.md">Wirelingo · Firmware and reproduction</a>
+  <h1>Pulse exchange inspector</h1>
+  <p>Compare the sensor exchange used for teaching with the request sent to its replacement. All times are measured from the request’s rising edge.</p>
+  <section class="controls" aria-label="Recording controls">
+    <label>Sensor<select id="sensor"></select></label>
+    <label>Request<select id="trial"></select></label>
+    <label>Open a replay JSON<input type="file" id="file" accept=".json,application/json"></label>
+  </section>
+  <p id="error" role="alert"></p>
+  <section aria-labelledby="outcome">
+    <p id="source"></p>
+    <h2 id="outcome" aria-live="polite"></h2>
+    <div class="plot"><svg id="plot" viewBox="0 0 880 252" role="img" aria-labelledby="plot-title plot-desc"></svg></div>
+    <p id="readout"></p>
+    <h2>Request timing</h2>
+    <table><thead><tr><th>Interval</th><th>Taught</th><th>Accepted range</th><th>Sent</th></tr></thead><tbody id="widths"></tbody></table>
+  </section>
+  <noscript>Enable JavaScript to inspect the recorded pin transitions.</noscript>
+</main>
+</body></html>

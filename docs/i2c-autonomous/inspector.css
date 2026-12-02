@@ -82,7 +82,13 @@ button { cursor: pointer; }
 .legend > span { display: inline-flex; gap: .32rem; align-items: center; }
 .legend i { width: .9rem; height: .9rem; display: inline-block; border-radius: .16rem; }
 .word { border-top: 1px solid var(--rule); margin-top: .75rem; padding-top: .65rem; }
-.bank { margin-bottom: .85rem; }
+.recovery, .bank { margin-bottom: .85rem; }
+.recovery > p { max-width: 80ch; margin: .3rem 0; }
+.recovery-controls { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.recovery-controls select { margin-top: .22rem; }
+.recovery-result { border-left: 3px solid var(--teal); padding-left: .7rem; margin-top: .85rem; }
+.recovery-result p { margin: .15rem 0; }
+#recovery-byte { font-weight: 650; }
 .bank-bar { height: 1rem; display: flex; gap: 2px; margin-top: .62rem; border-radius: .25rem; overflow: hidden; }
 .legend .instructions, #code-area { background: var(--code); }
 #free-area, .legend .unused { background: var(--free); }

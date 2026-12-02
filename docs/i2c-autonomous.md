@@ -24,14 +24,15 @@ and holds both gate-level records, functional and with slow-corner delays.
    Other writes can invalidate it. A capture gap or an unresolved pulse
    prevents image generation. So does a capture that does not end with a
    STOP, and a read at a known pointer that does not end with the
-   controller's NACK on its last byte. If a register returns two different
-   values with no accepted write to that target in between, the generator
-   stops and names the register: a register that changes by itself needs a
-   device model, not a snapshot. After an accepted write the later value is
-   kept. (`test/model/test_i2c_snapshot_image.py`)
+   controller's NACK on its last byte. An acknowledged data write can
+   change registers or select another bank. The generator discards the earlier
+   observations for that target and learns its state from subsequent reads at
+   known pointers. If a register changes between reads without an acknowledged
+   data write, the generator reports its address. A changing register
+   needs a device model to reproduce its behavior.
 3. The loader assembles and writes [the target](i2c-autonomous/target.pasm)
    and a 64-word table into core 1's instruction bank. The program uses
-   76 instructions, for 140 words total. Each table word
+   67 instructions, for 131 words total. Each table word
    holds four register values. Firmware uses `MOV OSR, [src]` to fetch
    the appropriate word and shift out the requested byte.
 4. The replacement drives open-drain SDA. The controller drives SCL.
@@ -40,30 +41,18 @@ and holds both gate-level records, functional and with slow-corner delays.
 
 The snapshot returns `FF` at unseen addresses in the register map,
 rejects attempts to write data, and ignores other I2C target addresses.
+The image accepts ordinary seven-bit target addresses (`0x08` through
+`0x77`). An acknowledged reserved address, including a ten-bit address
+header or a general call, stops learning. Otherwise a ten-bit address byte
+could be mistaken for a register pointer. [NXP UM10204, §§3.1.11–12](https://www.nxp.com/docs/en/user-guide/UM10204.pdf).
+
+When both lines change in one FIFO record, the decoder assumes normal I²C
+ordering, with data established during SCL low. A pulse that starts and ends
+between samples can leave no record. The wire timing and capture bandwidth
+must support that assumption for a new device.
+
 The [host-serviced replay](reverse-engineering.md) supports mutable state and
 serves each byte over SPI under clock stretching.
-
-**Known limit: a transfer abandoned inside a byte.** The target looks for
-START and STOP only on the first bit after a byte it acknowledged, which is
-where a repeated START or a STOP belongs in a well-formed transfer. While it
-receives the address byte, and the rest of the pointer byte, it only counts
-clock pulses. If a controller gives up there, with a STOP or with a repeated
-START, the target takes the first bits of the next transfer as the rest of
-the old byte. On the cycle model (three cores, the target at `0x52`, every
-prefix of 1 to 7 address bits): the next transfer to the right address was not
-acknowledged, after some STOP-ended prefixes the one after it was not either,
-and the third was always served correctly. One case is worse than a NACK:
-seven address bits and the restarted address's first bit can spell the
-target's read address, which it then acknowledges on the wrong clock, and
-that transfer returns no data. A controller that
-restarts interrupted transfers must therefore retry twice, and the I2C
-specification asks more of a target: bus logic resets on every START
-([UM10204](https://www.nxp.com/docs/en/user-guide/UM10204.pdf), section
-3.1.10). The cure is to watch SDA during every high phase; it is not in
-this program, whose gate-level records are of the image as it is.
-Evidence: cycle model only,
-the `test_known_limit_*` cases of `test/model/test_i2c_snapshot_image.py`;
-the replay below never abandons a transfer.
 
 ## What the replay checked
 
@@ -88,6 +77,28 @@ replay data, and forcing the target to drive SCL tripped the monitor.
 [Functional record](i2c-autonomous/functional.json) ·
 [Slow-corner record](i2c-autonomous/slow.json) ·
 [FIFO words used to learn the image](i2c-autonomous/capture.hex).
+
+## Recover an interrupted read
+
+If a controller abandons an address or pointer byte, the target watches SDA
+while SCL is high and discards the partial byte at the bus boundary. The previous
+pointer stays active until all eight bits of a new pointer are received.
+
+The [recovery fixture](i2c-autonomous/replay_demo.py) loads the archived
+snapshot, sets its pointer to `0x12`, and interrupts each possible prefix
+of one through seven bits of an address or a new pointer. It terminates
+each prefix with either a repeated START or a STOP followed by a fresh
+START. The next read must return `0x71` from the saved pointer, without
+another pointer write or a retry.
+
+The fixture decodes the resolved pins to count the clocks before the
+boundary, check the read-address ACK and distinguish the returned byte
+from the controller's final NACK. It monitors SPI idle and checks that
+the target releases SCL. Select a field, prefix length and boundary in the
+[offline inspector](i2c-autonomous/index.html) to see one of the 28 cases.
+The [digital recovery record](i2c-autonomous/recovery.json) covers the
+received address and pointer. Interruptions during target-driven read data
+or ACK and operation on a physical bus were outside this experiment.
 
 ## Reproduce
 
@@ -159,7 +170,6 @@ load_snapshot(pe)
 The pin-level fixture sends this module's writes through the existing
 MicroPython driver's SPI serialization and verifies the replacement's
 replies. It reloads the target with register bytes `00 00 03 FF` packed
-into one table word and reads those bytes back over I2C. The generic
-MicroPython loader interprets that word as a jump outside the bank.
+into one table word and reads those bytes back over I2C. The fixture uses the board driver pinned to `90bdb46`, which interprets that word as an out-of-bank jump in its general loader. The current general exporter and board driver pass the table offsets explicitly. [Loader regressions](../test/model/test_board_load_tables.py).
 The fixture models digital pull-ups. Board electrical timing and
 interoperability remain open.
