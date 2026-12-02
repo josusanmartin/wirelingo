@@ -14,9 +14,11 @@ src/user_config.json
 src/config_merged.json
 harden.log
 formal/fifos_*/
+formal/hostport/
 formal/hostport_*/
 formal/core_*/
-formal/line_prove/
+formal/line_*/
+formal/pe_cg_equiv_*/
 formal/*/status.sqlite
 test/gate_level_netlist.v
 test/*.fst.hier

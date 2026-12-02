@@ -122,9 +122,10 @@ module hostport_ref (
     if (cs_fall && rst_n) assume (rel_age == 5'd20 || lo_after_rel);
     // A7 the host changes IO on SCK falls, so IO is stable across a rise
     if (sck_rise) assume (io_in == io_in_q);
-    // A8 QUAD_EN changes only between transactions, or clears under reset
-    //    (HOSTCFG's reset)
-    if (quad_en != quad_q) assume ((cs_n && cs_q) || (!rst_n && !quad_en));
+    // A8 QUAD_EN changes between transactions, clears under reset (HOSTCFG's
+    //    reset), or changes during a write's data phase (a live HOSTCFG write
+    //    taking effect while CS_n is still low)
+    if (quad_en != quad_q) assume ((cs_n && cs_q) || (!rst_n && !quad_en) || (r_f == F_DATA && !r_rd));
   end
 
 `ifdef GUIDE
@@ -562,7 +563,7 @@ module hostport_ref (
       endcase
       if (nf == F_ADDR || nf == F_DUMMY || nf == F_DATA)
         assert (i_quad == nquad && i_rd == nrd && i_inc == ninc);
-      if (!nf[2] && nf != F_CMD && nquad) assert (quad_en || !nok);
+      if ((nf == F_ADDR || nf == F_DUMMY || (nf == F_DATA && nrd)) && nquad) assert (quad_en || !nok);
     end else
       assert (nf == F_CMD && nn == 6'd0 && !nok);
     if (!sel || nf != F_DATA) assert (!nr_any && !nwp);
@@ -698,6 +699,7 @@ module hostport_ref (
     cover (op_we && ws_age == LW);                       // the latency bounds are reached
     cover (op_commit && com_age == LC);
     cover (op_cancel && end_age == LX);
+    cover (!cs_n && r_f == F_DATA && !r_rd && quad_en != quad_q);  // live HOSTCFG write while CS_n low
 `endif
   end
 endmodule

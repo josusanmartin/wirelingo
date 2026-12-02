@@ -22,12 +22,24 @@ module core_props #(
   wire [31:0] wr_out_en, wr_out_val, wr_oe_en, wr_oe_val, bus_rdata;
   wire [7:0]  flag_set, flag_clr;
   wire line_push, line_take;
-  // Discharge the handshake assumptions used by line_props.sv at the core
-  // boundary. Inactive cores must not consume or queue line data.
+  wire [5:0] line_push_n, line_in_n;
+  // Discharge all four handshake assumptions used by line_props.sv at the core
+  // boundary (room, ok, push_n in 1..32, in_n in 1..32). Inactive cores must
+  // not consume or queue line data.
   always @(*) if (rst_n) begin
     assert (!line_push || line_room);
     assert (!line_take || line_ok);
+    assert (line_push_n >= 6'd1 && line_push_n <= 6'd32);
+    assert (line_in_n >= 6'd1 && line_in_n <= 6'd32);
     if (!enable || restart || IDX != 0) assert (!line_push && !line_take);
+  end
+  always @(*) begin
+    cover (rst_n && enable && wr_out_en != 32'd0);
+    cover (rst_n && bus_sel && bus_off == 5'h10 && bus_commit);
+    if (IDX == 2'd0) begin
+      cover (rst_n && line_push);
+      cover (rst_n && line_take);
+    end
   end
   pe_core #(.IDX(IDX), .FIFO_LOG2(FIFO_LOG2)) dut (
       .clk(clk), .rst_n(rst_n), .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
@@ -38,6 +50,6 @@ module core_props #(
       .bus_sel(bus_sel), .bus_off(bus_off), .bus_we(bus_we), .bus_wdata(bus_wdata),
       .bus_commit(bus_commit), .bus_snap(bus_snap), .bus_cancel(bus_cancel), .bus_rdata(bus_rdata),
       .line_room(line_room), .line_ok(line_ok), .line_k(line_k), .line_t(line_t), .line_val(line_val),
-      .line_push(line_push), .line_push_data(), .line_push_n(), .line_push_msb(), .line_in_n(), .line_in_shr(),
-      .line_take(line_take));
+      .line_push(line_push), .line_push_data(), .line_push_n(line_push_n), .line_push_msb(),
+      .line_in_n(line_in_n), .line_in_shr(), .line_take(line_take));
 endmodule

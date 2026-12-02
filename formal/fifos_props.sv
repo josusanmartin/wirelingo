@@ -26,7 +26,7 @@ module fifos_props #(parameter LOG2 = 2) (
   reg fjoin = 1'b0;
   always @(posedge clk) if (!rst_n || clear) fjoin <= fjoin_in;
 
-  wire [7:0] txf_head, rxf_head, pq_head;
+  wire [7:0] txf_head, rxf_head, rxf_head2, pq_head;
   wire [3:0] txf_level, rxf_level;
   wire       pq_empty, rx_block;
   wire [D*8-1:0] f_tmem, f_rmem;
@@ -35,7 +35,7 @@ module fifos_props #(parameter LOG2 = 2) (
       .clk(clk), .rst_n(rst_n), .clear(clear), .fjoin(fjoin),
       .host_push(host_push), .host_data(host_data), .host_pop(host_pop),
       .core_pop(core_pop), .core_push(core_push), .core_data(core_data),
-      .txf_head(txf_head), .rxf_head(rxf_head), .txf_level(txf_level), .rxf_level(rxf_level),
+      .txf_head(txf_head), .rxf_head(rxf_head), .rxf_head2(rxf_head2), .txf_level(txf_level), .rxf_level(rxf_level),
       .pq_head(pq_head), .pq_empty(pq_empty), .rx_block(rx_block),
       .f_tmem(f_tmem), .f_rmem(f_rmem), .f_trd(f_trd), .f_rrd(f_rrd));
 
@@ -86,6 +86,7 @@ module fifos_props #(parameter LOG2 = 2) (
       if (fjoin && lr != 0) assert (pq_head == q[0]);
       if (!fjoin && lt != 0) assert (pq_head == t[0]);
       if (!fjoin && lr != 0) assert (rxf_head == q[0]);
+      if (!fjoin && lr >= 5'd2) assert (rxf_head2 == q[1]);
     end
   end
 
@@ -106,5 +107,6 @@ module fifos_props #(parameter LOG2 = 2) (
     cover (rst_n && fjoin && lt == D && lr == D);                 // 2*D words buffered
     cover (rst_n && fjoin && lt == D && lr == D && host_push && core_pop);
     cover (rst_n && !fjoin && lt == D && lr == D);
+    cover (rst_n && !fjoin && lr >= 5'd2 && rxf_head != rxf_head2);
   end
 endmodule

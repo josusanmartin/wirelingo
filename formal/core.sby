@@ -5,10 +5,17 @@ prove2
 prove8_0
 prove8_1
 prove8_2
+cover0
 
 [options]
 multiclock on
-mode prove
+prove: mode prove
+prove0: mode prove
+prove2: mode prove
+prove8_0: mode prove
+prove8_1: mode prove
+prove8_2: mode prove
+cover0: mode cover
 # multiclock: two steps a clock. 12 (six clocks) reaches the CRC mutants of
 # core_mutants.sh, which need a tap configured and two clocks of feeds; 6 ended UNKNOWN
 depth 12
@@ -23,6 +30,7 @@ prove2: hierarchy -top core_props -chparam IDX 2
 prove8_0: hierarchy -top core_props -chparam IDX 0 -chparam FIFO_LOG2 3
 prove8_1: hierarchy -top core_props -chparam IDX 1 -chparam FIFO_LOG2 3
 prove8_2: hierarchy -top core_props -chparam IDX 2 -chparam FIFO_LOG2 3
+cover0: hierarchy -top core_props -chparam IDX 0 -chparam FIFO_LOG2 3
 prep -top core_props
 
 [files]

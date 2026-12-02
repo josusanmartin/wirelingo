@@ -172,6 +172,16 @@ def cells(inp, out):
             want = ['clear : "!RESET_B";', 'clocked_on : "CLK";', 'next_state : "D";']
             if not v["ff"] or any(w not in v["ff"] for w in want):
                 sys.exit(f"equiv: Liberty ff group of {c} is not a rising-edge D flop with RESET_B clear: {v}")
+        elif c.startswith("sg13cmos5l_dlhq"):
+            want = ['data_in : "D";', 'enable : "GATE";']
+            if not v["latch"] or any(w not in v["latch"] for w in want):
+                sys.exit(f"equiv: Liberty latch group of {c} is not an active-high GATE transparent latch: {v}")
+        elif c.startswith("sg13cmos5l_lgcp"):
+            if v["icg"] != "latch_posedge":
+                sys.exit(f"equiv: Liberty ICG attribute of {c} is not latch_posedge: {v}")
+        elif c.startswith("sg13cmos5l_slgcp"):
+            if v["icg"] != "latch_posedge_precontrol":
+                sys.exit(f"equiv: Liberty ICG attribute of {c} is not latch_posedge_precontrol: {v}")
     res = {"used_cells": used, "combinational_checked": comb, "sequential": ffs,
            "unknown": [c for c in used if c not in inv and not c.startswith("RM_")],
            "unsupported": [c for c in used if inv.get(c, "").startswith("unsupported")]}

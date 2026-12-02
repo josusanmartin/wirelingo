@@ -55,6 +55,26 @@ MUTANTS = {
         "else if (&cs_s) host_ready <= 1'b1;",
         "else host_ready <= 1'b1;",
         "P1A", "a transaction selected across reset is ignored until CS_n is seen high"),
+    "read-data-inverted": (
+        "if (fill) buf1 <= bus_rdata; else buf0 <= bus_rdata;",
+        "if (fill) buf1 <= ~bus_rdata; else buf0 <= ~bus_rdata;",
+        "P2D", "the word the host clocks out equals the data captured by its snapshot"),
+    "quad-oe-ignores-reset-rearm": (
+        "assign io_oe  = host_ready && !cs_n && phase == PH_DATA && rd && quad;",
+        "assign io_oe  = !cs_n && phase == PH_DATA && rd && quad;",
+        "P5", "quad drivers stay off during an aborted transaction before CS_n is seen high"),
+    "quad-oe-on-write": (
+        "assign io_oe  = host_ready && !cs_n && phase == PH_DATA && rd && quad;",
+        "assign io_oe  = host_ready && !cs_n && phase == PH_DATA && quad;",
+        "P5", "quad drivers stay off during quad write data phases"),
+    "write-cdc-unsynchronized": (
+        "wire w_ev = host_ready && w_s[2] != w_s[1];",
+        "wire w_ev = host_ready && w_s[0] != w_tog;",
+        "P6", "write toggle crosses through synchronizer flops (>= 2 clk margin before bus_we)"),
+    "addr-cdc-unsynchronized": (
+        "wire a_ev = host_ready && a_s[2] != a_s[1];",
+        "wire a_ev = host_ready && a_s[0] != a_tog;",
+        "P6", "address toggle crosses through synchronizer flops (>= 2 clk margin before active)"),
 }
 
 

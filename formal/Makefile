@@ -16,7 +16,7 @@
 #   make -C formal equiv RUN=~/protoemu-flow/protoemu-exp-fo6 [OUT=dir] [JOBS=4] [EQUIV_FLAGS=--mutants]
 SBY ?= sby
 JOBS ?= 2
-all: fifos hostport hostport_ref core core0 core2 core8 line
+all: fifos hostport hostport_ref core core0 core2 core8 core_cover line pe_cg_equiv
 fifos:
 	$(SBY) -f fifos.sby
 hostport:
@@ -37,12 +37,16 @@ core8:
 	$(SBY) -f core.sby prove8_0
 	$(SBY) -f core.sby prove8_1
 	$(SBY) -f core.sby prove8_2
+core_cover:
+	$(SBY) -f core.sby cover0
 line:
 	$(SBY) -f line.sby
+pe_cg_equiv:
+	$(SBY) -f pe_cg_equiv.sby
 equiv:
 	@test -n "$(RUN)" || { echo "usage: make -C formal equiv RUN=<hardening run dir> [OUT=dir]"; exit 2; }
 	equiv/equiv_check.sh -j $(JOBS) $(EQUIV_FLAGS) $(RUN) $(OUT)
 clean:
-	rm -rf fifos_cover8 fifos_prove4 fifos_prove8 hostport_prove hostport_cover core_prove core_prove0 core_prove2 core_prove8_0 core_prove8_1 core_prove8_2 line_prove \
+	rm -rf fifos_cover8 fifos_prove4 fifos_prove8 hostport_prove hostport_cover core_prove core_prove0 core_prove2 core_prove8_0 core_prove8_1 core_prove8_2 core_cover0 line_prove line_cover pe_cg_equiv_prove pe_cg_equiv_cover \
 	       hostport_ref_prove hostport_ref_cover hostport_ref_cover1 hostport_ref_mutant
-.PHONY: all fifos hostport hostport_ref hostport_ref_cover1 hostport_mutants core core0 core2 core8 line equiv clean
+.PHONY: all fifos hostport hostport_ref hostport_ref_cover1 hostport_mutants core core0 core2 core8 core_cover line pe_cg_equiv equiv clean

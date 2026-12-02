@@ -927,6 +927,13 @@ module pe_core #(
       if (exec) assert (tick && !halted && dcnt == 8'd0 && bank_ok);
       // the clock after a table read never executes its word (§5.2)
       if (tbl_pend) assert (!exec && !commit);
+      // host FIFO reservation safety (pe_hostport <-> pe_core read-ahead contract)
+      assert (res_n <= 2'd2);
+      assert (res_real <= res_n);
+      assert (!host_pop || (fifo_sel && bus_commit && res_n != 2'd0 && res_v[0]));
+      if (res_n == 2'd0) assert (!host_pop);
+      if (fjoin || res_real == 2'd2) assert (!rd_real);
+      if (bus_off == 5'h10) assert (bus_rdata == (rd_real ? (res_real == 2'd0 ? rxf_head : rxf_head2) : 32'd0));
     end
   end
 
@@ -943,6 +950,8 @@ module pe_core #(
   reg [15:0] p_tcnt;
   reg [31:0] p_crc_eff;
   reg        p_crc_host_w;
+  reg        p_bus_cancel, p_fifo_clear, p_fifo_sel, p_bus_commit, p_bus_snap, p_rd_real;
+  reg [1:0]  p_res_n, p_res_v;
   always @(posedge clk) begin
     p_crc_eff <= crc_eff; p_crc_host_w <= host_w && bus_off == 5'h07;
     p_tbl_issue <= tbl_issue; p_tbl_pend <= tbl_pend; p_instr <= instr;
@@ -952,10 +961,25 @@ module pe_core #(
     p_host_pc_w <= host_pc_w; p_commit <= commit; p_enable <= enable; p_host_w <= host_w;
     p_pc <= pc; p_isr <= isr; p_osr <= osr; p_dcnt <= dcnt; p_cnt <= cnt; p_in_wait <= in_wait;
     p_r0 <= r0; p_r1 <= r1; p_r2 <= r2; p_r3 <= r3;
+    p_bus_cancel <= bus_cancel; p_fifo_clear <= fifo_clear; p_fifo_sel <= fifo_sel;
+    p_bus_commit <= bus_commit; p_bus_snap <= bus_snap; p_rd_real <= rd_real;
+    p_res_n <= res_n; p_res_v <= res_v;
   end
 
   always @(*) begin
     if (rst_n && f_past && p_rst_n) begin
+      // host FIFO reservation transitions
+      if (p_bus_cancel || p_fifo_clear) begin
+        assert (res_n == 2'd0);
+      end else if (p_fifo_sel && p_bus_commit && p_res_n != 2'd0) begin
+        assert (res_n == p_res_n - 2'd1 && res_v == {1'b0, p_res_v[1]});
+      end else if (p_fifo_sel && p_bus_snap && p_res_n != 2'd2) begin
+        assert (res_n == p_res_n + 2'd1);
+        if (p_res_n == 2'd0) assert (res_v[0] == p_rd_real);
+        else assert (res_v[1] == p_rd_real);
+      end else begin
+        assert (res_n == p_res_n && res_v == p_res_v);
+      end
       // halted/faulted cores stay that way until restarted
       if (p_halted && !p_restart) assert (halted);
       if (p_fault && !p_restart) assert (fault);

@@ -290,7 +290,7 @@ def phase(a):
 UART_INPUTS = ('firmware/uart_rx_capture.pasm','tools/pe/asm.py','tools/pe/isa.py',
     'tools/pe/host.py','tools/pe/profile.py','tools/pe/uartcapture.py','tools/pe/sim.py',
     'tools/pe/__init__.py')
-UART_FW_SHA256 = '62ec2bac87998eb435ed0d6bfc947472d933c39444d9fd47425c296995e6b62e'
+UART_FW_SHA256 = 'dc82ed5a9f5c65318bcc9603454ae700aa16833c8d11574603b9676eb1b79b3d'
 UART_FIELDS = FIELDS + ('pre_dcnt','pre_halted','pre_fault','pre_cnt','pre_r0',
     'pre_r1','pre_r2','pre_flags','bus_rdata_all','post_r0','post_r1','post_r2',
     'post_flags','post_instr')
@@ -325,7 +325,7 @@ def uart_program():
     # no Chip/Core instance or model step is constructed/called.
     from pe import asm,host,uartcapture
     prog=asm.assemble((ROOT/'firmware/uart_rx_capture.pasm').read_text(),{'RX':0})
-    assert len(prog.words)==19 and prog.labels['bitloop']==3 and prog.labels['finish']==16
+    assert len(prog.words)==19 and prog.labels['bitloop']==4 and prog.labels['finish']==16
     return prog,host,uartcapture
 
 
@@ -407,7 +407,7 @@ def uart_trace(length,offered=None,bad=False):
         for k in range(8):
             clock=frame['start']+14+8*k;bit=(frame['byte']>>k)&1
             assert rows[clock-2][4]==bit
-            a=in_action(clock,prefix,bit,3,4);actions.append(a)
+            a=in_action(clock,prefix,bit,4,5);actions.append(a)
             if len(prefix)==31:
                 publications.append({'clock':clock,'word':represented(prefix+[bit]),'kind':'autopush'})
                 prefix=[]
