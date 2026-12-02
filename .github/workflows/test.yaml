@@ -12,11 +12,11 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      # libtcl8.6/libtk8.6 for Python's tkinter: the model tests run Tcl through it
-      # (the SDC and the STA scripts' Tcl) and would otherwise skip
-      - name: Install iverilog and Tcl/Tk
+      # libtcl8.6/libtk8.6 for Python's tkinter (Tcl-backed STA/SDC model tests),
+      # and sigrok-cli for independent protocol decoder checks (model + RTL bench_fw).
+      - name: Install iverilog, sigrok-cli and Tcl/Tk
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y iverilog libtcl8.6 libtk8.6
+        run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli libtcl8.6 libtk8.6
 
       # Set Python up and install cocotb
       - name: Setup python
@@ -76,10 +76,8 @@ jobs:
         run: |
           cd test
           make COCOTB_TEST_MODULES=test_bench_fw SIM_BUILD=sim_build/bench_fw COCOTB_RESULTS_FILE=bench_fw.xml
-          # sigrok-cli is not installed here: the decoder checks do not run, and
-          # bench_sigrok_available is skipped (SKIP=1) to say so. These 5 must pass.
-          python3 check_results.py bench_fw.xml 5 bench_mdio_master_and_phy bench_mdio_master_phy_model \
-            bench_mdio_phy_sta_model bench_qsfp bench_pmbus
+          # All 6 tests must pass, including bench_sigrok_available (sigrok-cli installed above).
+          python3 check_results.py bench_fw.xml 6
       - name: Pulse timestamps through the SPI port
         run: |
           cd test
@@ -116,7 +114,7 @@ jobs:
           pip install pytest
           # the Tcl-backed tests must run here, not skip
           python -c "import tkinter; print('Tcl', tkinter.Tcl().eval('info patchlevel'))"
-          # -rs lists every skip with its reason (sigrok, tcpdump, scapy, micropython are not installed)
+          # -rs lists every skip with its reason (sigrok-cli runs; tcpdump, scapy, micropython are optional)
           PYTHONPATH=tools python -m pytest -q -rs test/model
           PYTHONPATH=tools python -m pe.mpy_bundle --check
           python flow/gen_config.py --preset submission --check
@@ -204,7 +202,7 @@ jobs:
         run: |
           make -C formal 2>&1 | tee formal.log
           ! grep -E "DONE \((FAIL|ERROR|UNKNOWN)" formal.log
-          test "$(grep -c 'DONE (PASS' formal.log)" -ge 14
+          test "$(grep -c 'DONE (PASS' formal.log)" -ge 18
 
   mutants:
     runs-on: ubuntu-24.04

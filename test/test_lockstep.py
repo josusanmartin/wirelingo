@@ -216,6 +216,15 @@ async def test_registers(dut):
     for a in (sim.A_SYNCBYP, sim.A_POWN_LO, sim.A_POWN_HI, sim.A_OD, sim.A_FSET, sim.A_FCLR):
         await h.write(a, rng.getrandbits(32))
         await h.cycle_step(addr=a)
+    # Cross-bank fetch fault: core 0 executing at PC in bank 1 must raise STATUS.FAULT
+    await h.write(sim.A_CTRL, 0)
+    await h.write(sim.core_reg(0, sim.C_CLKDIV), 1 << 8)
+    await h.write(sim.A_CTRL, 1 << 8)
+    await h.write(sim.core_reg(0, sim.C_PC), 256)
+    await h.write(sim.A_CTRL, 1)
+    for _ in range(4):
+        await h.cycle_step(addr=sim.core_reg(0, sim.C_STATUS))
+    assert h.model.cores[0].fault == 1
 
 
 @cocotb.test()
@@ -498,6 +507,17 @@ async def test_wait_diff(dut):
             "ctrl:restart_mid_instruction"]
     missing = [g for g in want if not h.model.stats.get(g)]
     assert not missing, (missing, {k: v for k, v in h.model.stats.items() if k.startswith("wait")})
+    # Same-tick tie-break: WAIT condition met while timeout register is 0 (event must beat timeout, T=0)
+    tie = asm.assemble(
+        "ldi r2, 0\nwait 1 pin 0 timeout r2\njmp t, timed_out\nldi r0, 0x55\nhalt\ntimed_out:\nldi r0, 0xEE\nhalt\n"
+    )
+    await h.write(sim.A_CTRL, 0)
+    for addr, data in host.load_program(0, tie, 0, in_pins=0, clkdiv=1 << 8):
+        await h.write(addr, data)
+    await h.write(sim.A_CTRL, 1 | (1 << 8))
+    for _ in range(12):
+        await h.cycle_step(0, 1)
+    assert h.model.cores[0].halted and h.model.cores[0].r[0] == 0x55 and h.model.cores[0].t == 0
 
 
 @cocotb.test()

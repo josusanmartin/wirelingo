@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-LOCKSTEP = ("cd test && LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=2 PE_NBANKS=2 PE_FIFO_LOG2=3 "
+LOCKSTEP = ("cd test && LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 "
             "make TB=chip COCOTB_RESULTS_FILE=m.xml > m.log 2>&1; "
             "python3 check_results.py m.xml $(grep -c '^@cocotb.test()' test_lockstep.py)")
 
@@ -177,8 +177,12 @@ MUTANTS = {
     "model-call-links-untaken": ("tools/pe/sim.py", "        if self._op_jmp(e):", "        if self._op_jmp(e) or True:",
                                  pytest("test/model/test_call.py")),
     "fw-i2c-device-no-rstart": ("firmware/i2c_device.pasm",
-                                "    jmp start                          ; SDA fell while SCL high: repeated START",
-                                "    jmp idle", pytest("test/model/test_reverse_engineering.py -k impersonate")),
+                                "    jmp pin SCL, start                 ; SDA fell while SCL high: repeated START",
+                                "    jmp pin SCL, idle", pytest("test/model/test_reverse_engineering.py -k impersonate")),
+    "fw-i2c-device-no-midbyte-stop": ("firmware/i2c_device.pasm",
+                                      "    jmp pin SCL, rx_stop               ; SDA rose while SCL high: STOP",
+                                      "    jmp pin SCL, rx_done",
+                                      pytest("test/model/test_reverse_engineering.py -k mid_byte_stop")),
     "rtl-wait-diff-ref-r0": ("src/pe_core.sv", "wire [15:0] wref = rsel(x[15:14], r0, r1, r2, r3);",
                              "wire [15:0] wref = r0;", LOCKSTEP),
     "rtl-mov-lr-ignored": ("src/pe_core.sv", "          L_LR: begin\n            lr_we = 1'b1;",
@@ -1044,6 +1048,38 @@ MUTANTS = {
                                             "phase == PH_DATA && rd;", top("test_uo_pins_in_each_read_phase", HOST_EDGES)),
     "rtl-hostport-reset-skips-rearm": ("src/pe_hostport.sv", "else if (&cs_s) host_ready <= 1'b1;",
                                        "else host_ready <= 1'b1;", top("test_host_reset_aborts_selected_transaction")),
+    # Substantive RTL mutants across pe_fifo, pe_cg, pe_imem, project.v, and pe_core execution paths (3 cores)
+    "rtl-fifo-push-ignores-full": ("src/pe_fifo.sv", "wire do_push = push && !cnt[LOG2];",
+                                   "wire do_push = push;", lockstep3("test_fifo_races")),
+    "rtl-fifo-clear-ignored": ("src/pe_fifo.sv", "end else if (clear) begin",
+                               "end else if (1'b0) begin", LINE_RANDOM),
+    "rtl-fifo-head2-is-head": ("src/pe_fifo.sv", "assign head2 = ent[rd + 1'b1];",
+                               "assign head2 = ent[rd];", HOST_FAST),
+    "rtl-cg-ignores-enable": ("src/pe_cg.sv", "assign gclk = clk & en_l;",
+                              "assign gclk = clk;", lockstep3("test_registers")),
+    "rtl-latch-always-transparent": ("src/pe_cg.sv", "always @(*) if (en) r = d;",
+                                     "always @(*) r = d;", lockstep3("test_fifo_races")),
+    "rtl-imem-bank-decode-ignored": ("src/pe_imem.sv", ".we(we && waddr[9:8] == b),",
+                                     ".we(we),", LINE_RANDOM),
+    "rtl-imem-sram-addr-ignores-we": ("src/pe_imem.sv", ".A_ADDR(we ? waddr : raddr),",
+                                      ".A_ADDR(raddr),", LINE_RANDOM),
+    "rtl-top-quad-uo-mux": ("src/project.v", "assign uo_out[6:4] = io_oe ? io_out[2:0] : chip_uo[6:4];",
+                            "assign uo_out[6:4] = chip_uo[6:4];", HOST_FAST),
+    "rtl-top-ui-pin0-dropped": ("src/project.v", ".ui_in(ui_in[4:0]),",
+                                ".ui_in({ui_in[4:1], 1'b0}),", top("test_uart_rx")),
+    "rtl-core-alu-borrow": ("src/pe_core.sv", "3'd1, 3'd7: alu_res = {(alu_a < alu_s), alu_a - alu_s};",
+                            "3'd1, 3'd7: alu_res = {(alu_a <= alu_s), alu_a - alu_s};", LINE_RANDOM),
+    "rtl-core-clkdiv-no-frac": ("src/pe_core.sv",
+                                "wire [15:0] cnt_next = tick ? (div_int - 16'd1 + {15'd0, fsum[8]}) : (cnt - 16'd1);",
+                                "wire [15:0] cnt_next = tick ? (div_int - 16'd1) : (cnt - 16'd1);", LINE_RANDOM),
+    "rtl-core-sideset-always-en": ("src/pe_core.sv", "wire        side_en = side_opt ? sd[7] : 1'b1;",
+                                   "wire        side_en = 1'b1;", LINE_RANDOM),
+    "rtl-core-shifter-in-dir": ("src/pe_core.sv", "wire        shr = is_in ? in_shr : out_shr;",
+                                "wire        shr = out_shr;", LINE_RANDOM),
+    "rtl-core-wait-timeout-wins": ("src/pe_core.sv", "        if (wbase) begin",
+                                   "        if (wbase && !(w_to && w_tr == 16'd0)) begin", lockstep3("test_wait_diff")),
+    "rtl-core-bank-check-ignored": ("src/pe_core.sv", "wire        bank_ok = pc[9:8] == IDX;",
+                                    "wire        bank_ok = 1'b1;", lockstep3("test_registers")),
 }
 
 
