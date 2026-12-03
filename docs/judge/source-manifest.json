@@ -1,5 +1,5 @@
 {
-  "source_revision": "ad8f124ce2895b022787e861bcf24ae5cc8ede01",
+  "source_revision": "5da6f17d18b71c2a196b3b37fa2641bea1da48a0",
   "snapshot_files": [
     "evidence/8x4-release-expected.json",
     "firmware/asi_master.pasm",
