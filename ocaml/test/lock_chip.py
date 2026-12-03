@@ -165,8 +165,8 @@ class Stats(dict):
             self.link.send("X\n")
 
 
-def init(self, *a, **k):
-    _init(self, *a, **k)
+def init(self, bank_words=256, ncores=sim.NCORES, nbanks=4, fifo_depth=sim.FIFO_DEPTH):
+    _init(self, bank_words, ncores, nbanks, fifo_depth)
     self._link = Link(self)
     self.stats = Stats(self._link)
 

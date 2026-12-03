@@ -28,7 +28,7 @@ work=$1; shift
 export PATH="${OSS_CAD:-$HOME/tools/oss-cad-suite}/bin:$PATH"
 [ -x "$gen_rtl" ] || { echo "build first: cd ocaml && dune build" >&2; exit 2; }
 mkdir -p "$work"
-git -C "$repo" archive HEAD test tools firmware src | tar -x -C "$work"
+git -C "$repo" archive HEAD test tools firmware src docs fpga | tar -x -C "$work"
 for build in tapeout fallback flop4; do
   mkdir -p "$work/gen/$build"
   "$gen_rtl" $build "$work/gen/$build"
