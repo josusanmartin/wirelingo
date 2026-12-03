@@ -50,6 +50,7 @@ start:
     pin SDA, hi
     mov isr, null                      ; the address byte lands alone in the ISR
     wait 0 pin SCL
+    ldi r2, 0                          ; unaddressed: mid-byte STOP returns silently to idle
     ldi r1, 7
     call rxbits                        ; address byte, MSB first
     mov r0, isr
@@ -68,10 +69,9 @@ start:
 wbyte:
     pin SDA, hi                        ; release the ACK
     mov isr, null
-    ldi r2, 1
-    call bit1                          ; first bit: may be a STOP or a repeated START
-    ldi r1, 6
-    call rxbits                        ; bits 2..8
+    ldi r2, 1                          ; addressed: STOP on any bit reports 0x400
+    ldi r1, 7
+    call rxbits                        ; bits 1..8 (handles mid-byte STOP / repeated START)
     pin SDA, lo                        ; ACK
     mov r0, isr
     or r0, 0x200
@@ -111,15 +111,33 @@ rnack:
     mov isr, r0
     push noblock
     wait 0 pin SCL
-    call bit1                          ; after a NACK: STOP or repeated START (bit1 goes there)
+    ldi r2, 1
+    ldi r1, 0
+    call rxbits                        ; after a NACK: STOP or repeated START (rxbits goes there)
     jmp idle                           ; a clock instead: not ours any more
 ; ---- subroutines
+; Sample while SCL is high. A change on SDA before SCL falls ends the byte:
+; rising SDA -> STOP (0x400 if r2!=0, else idle), falling SDA -> repeated START.
+; Recheck SCL on a changed SDA to allow data to change just after SCL falls.
 rxbits:                                ; r1 + 1 bits, MSB first, into the ISR; returns after the last SCL fall
     wait 1 pin SCL
     in pins, 1                         ; SDA, sampled while SCL is high
-    wait 0 pin SCL
+    jmp pin SDA, rx_h1
+rx_h0:
+    jmp !pin SCL, rx_done
+    jmp !pin SDA, rx_h0
+    jmp pin SCL, rx_stop               ; SDA rose while SCL high: STOP
+    jmp rx_done
+rx_h1:
+    jmp !pin SCL, rx_done
+    jmp pin SDA, rx_h1
+    jmp pin SCL, start                 ; SDA fell while SCL high: repeated START
+rx_done:
     jmp r1--, rxbits
     ret
+rx_stop:
+    jmp r2, stop
+    jmp idle
 event:                                 ; push r0; with RXF full, stretch SCL until the host reads.
     mov isr, r0                        ; returns once the ACK clock is high
     jmp rxf, estall
@@ -131,21 +149,4 @@ estall:
     pin SCL, hi
 eclk:
     wait 1 pin SCL
-    ret
-bit1:                                  ; SCL low: one bit, unless SDA moves while SCL is high
-    wait 1 pin SCL
-    jmp pin SDA, h1
-h0:
-    jmp !pin SCL, h0done
-    jmp !pin SDA, h0
-    jmp stop                           ; SDA rose while SCL high: STOP
-h1:
-    jmp !pin SCL, h1done
-    jmp pin SDA, h1
-    jmp start                          ; SDA fell while SCL high: repeated START
-h0done:
-    in null, 1
-    ret
-h1done:
-    in r2, 1                           ; r2 = 1 here (after a NACK the bit is unused)
     ret

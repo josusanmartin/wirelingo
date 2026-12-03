@@ -63,3 +63,19 @@ def test_single_program_export_preserves_default(monkeypatch, capsys):
     mh = ModelHost()
     exec(capsys.readouterr().out, {"pe": protoemu.ProtoEmu(FakeTT(mh))})
     assert mh.chip.fetch(0) == asm.assemble((FW / "spi_master.pasm").read_text()).words[0]
+
+
+def test_export_crc_emits_crcctrl_poly_hi_and_init(monkeypatch, capsys, tmp_path):
+    f = tmp_path / "crc.pasm"
+    f.write_text(".program crc\nhalt\n")
+    monkeypatch.setattr(sys, "argv", ["pe.export", str(f), "--core", "1",
+                                      "--crc", "0x04c11db7,32,1,1", "--crc-init", "0xffffffff"])
+    export.main()
+    out = capsys.readouterr().out
+    mh = ModelHost(ncores=3, nbanks=3)
+    pe = protoemu.ProtoEmu(FakeTT(mh))
+    pe.use_id(sim.id_value(3, 3))
+    exec(out, {"pe": pe})
+    c = mh.chip.cores[1]
+    assert c.crc_w == 31 and c.crc_poly == 0x1db7 and c.crc_poly_hi == 0x04c1
+    assert c.in_tap == 1 and c.out_tap == 1 and c.crc == 0xffffffff

@@ -220,10 +220,15 @@ def plan_jobs(a, view, validation, work, base_env=None):
     jobs.append(Job("precheck", "precheck", [str(a.flow_python), str(FLOW / "precheck_test.py"), str(view),
                                              "--tt-root", str(a.tt_root), "--out", str(work / "precheck")],
                     1, pre_env, out=work / "precheck"))
-    jobs.append(Job("sdf_standard", "sdf", ["bash", str(FLOW / "gl_sdf_test.sh"), str(view), "standard"], 4,
-                    sdf(**sets), out_parent=repo_sim))
-    jobs.append(Job("sdf_v2", "sdf", ["bash", str(FLOW / "gl_sdf_test.sh"), str(view), "v2"], 6, sdf(**sets),
-                    out_parent=repo_sim))
+    slots = getattr(a, "jobs", 6)
+    if slots < 1:
+        raise ValueError(f"jobs must be >= 1, got {slots}")
+    std_w = min(4, slots)
+    v2_w = min(6, slots)
+    jobs.append(Job("sdf_standard", "sdf", ["bash", str(FLOW / "gl_sdf_test.sh"), str(view), "standard"], std_w,
+                    sdf(SDF_JOBS=std_w, **sets), out_parent=repo_sim))
+    jobs.append(Job("sdf_v2", "sdf", ["bash", str(FLOW / "gl_sdf_test.sh"), str(view), "v2"], v2_w,
+                    sdf(SDF_JOBS=v2_w, **sets), out_parent=repo_sim))
     if slow < 50:
         jobs.append(Job("sta_slow", "sta", [sys.executable, str(FLOW / "sta_rerun.py"), str(view),
                                             f"{slow_period(slow):g}", "--out-parent", str(repo_sim)],
@@ -278,13 +283,20 @@ def collect_receipt(job, log_text, existing, started):
 
 def run_jobs(jobs, slots, launch, poll_seconds=5.0, clock=time.monotonic, sleep=time.sleep, report=print):
     """Start jobs in order while their weights fit in `slots`; skip ahead to
-    smaller jobs that fit. `launch(job)` returns an object with poll()."""
+    smaller jobs that fit. Refuses invalid slot budgets or jobs whose weight
+    exceeds `slots` instead of silently clipping accounting. `launch(job)`
+    returns an object with poll()."""
+    if slots < 1:
+        raise ValueError(f"slots must be >= 1, got {slots}")
+    for job in jobs:
+        if job.weight < 1 or job.weight > slots:
+            raise ValueError(f"{job.name}: weight {job.weight} exceeds slot budget {slots}")
     pending, running, results = list(jobs), {}, {}
     peak = 0
     while pending or running:
-        used = sum(min(j.weight, slots) for j in running.values())
+        used = sum(j.weight for j in running.values())
         for job in list(pending):
-            weight = min(job.weight, slots)
+            weight = job.weight
             if used + weight <= slots:
                 running[id(job)] = job
                 job.process, job.t0 = launch(job), clock()

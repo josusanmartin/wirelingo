@@ -356,34 +356,49 @@ def external(board, spim, pe, a, order, log=print, sleep=time.sleep):
 
 # ---------------------------------------------------------------- simulation paths
 
-def linux_flow(h, addr=7):
+EP1_CONFIG_DESC = bytes([
+    9, 2, 25, 0, 1, 1, 0, 0x80, 50,
+    9, 4, 0, 0, 1, 0xFF, 0, 0, 0,
+    7, 5, 0x81, 3, 8, 0, 10,
+])
+
+
+def linux_flow(h, addr=7, config_desc=None):
     """The control transfers Linux's hub driver makes for a new device ("new
     scheme"), as h (pe.usbhost.ControlHost or a subclass) runs them: the 64-byte
     device descriptor read at address 0, a bus reset, SET_ADDRESS, the device
     descriptor, the configuration's header, all of it, SET_CONFIGURATION 1.
     Returns the device descriptor."""
+    want_cfg = usbdev.CONFIG_DESC if config_desc is None else config_desc
     dev = h.get_descriptor(0, 1, 64)
     assert dev == usbdev.DEVICE_DESC, dev.hex()
     h.bus_reset()
     h.control_write(0, bytes([0x00, 5, addr, 0, 0, 0, 0, 0]))
     assert h.get_descriptor(addr, 1, 18) == usbdev.DEVICE_DESC
     cfg = h.get_descriptor(addr, 2, 9)
-    assert cfg == usbdev.CONFIG_DESC[:9], cfg.hex()
-    assert h.get_descriptor(addr, 2, cfg[2]) == usbdev.CONFIG_DESC
+    assert cfg == want_cfg[:9], cfg.hex()
+    assert h.get_descriptor(addr, 2, cfg[2]) == want_cfg
     h.control_write(addr, bytes([0x00, 9, 1, 0, 0, 0, 0, 0]))
     assert h.control_read(addr, bytes([0x80, 8, 0, 0, 0, 0, 1, 0])) == b"\x01"   # GET_CONFIGURATION
     return dev
 
 
-def run_model(ppm=0.0):
+def run_model(ppm=0.0, speed="low", firmware="usb_enum"):
     """The cycle model: load, start, then linux_flow with every host-transport
-    operation refused."""
+    operation refused. Honors both `speed` ('low'|'full') and `firmware`."""
+    from pe import usb
     from pe.modelhost import ModelHost
+    from pe.usbfs import FsControlHost
     from pe.usbhost import ControlHost
-    mh = ModelHost()
-    mh.apply(usbenum.load_writes(usbenum.assemble("low"), "low"))
-    mh.pull_up = 0b10                                   # 1.5k on D- (uio1)
-    h = ControlHost(mh, ppm=ppm)
+    source = FIRMWARE[firmware].read_text()
+    mh = ModelHost(ncores=3, nbanks=3)
+    mh.apply(usbenum.load_writes(usbenum.assemble(speed, source), speed))
+    mh.pull_up = 0b10                                   # 1.5k on uio1 (D- low speed, D+ full speed)
+    mh.step(100)
+    if speed == "low":
+        h = ControlHost(mh, ppm=ppm)
+    else:
+        h = FsControlHost(mh, ppm=ppm, ipd_bits=2.0, ack_bits=2.0)
     saved = {op: getattr(mh, op) for op in ("write", "read", "apply", "snap", "commit")}
 
     def refuse(op):
@@ -392,7 +407,15 @@ def run_model(ppm=0.0):
         return f
     for op in saved:
         setattr(mh, op, refuse(op))
-    linux_flow(h)
+    linux_flow(h, config_desc=EP1_CONFIG_DESC if firmware == "ep1" else usbdev.CONFIG_DESC)
+    if firmware == "ep1":
+        mh.ui = 0x15
+        mh.step(20)
+        h._send(usb.token(usb.PID_IN, 7, 1))
+        pkt = h._response()
+        assert pkt is not None and (pkt[0] & 0x0F) == usb.PID_DATA0 and pkt[1] == 0x15, pkt
+        h._send(usb.handshake(usb.PID_ACK))
+        h.gap()
     for op, f in saved.items():
         setattr(mh, op, f)
     st = usbenum.state(mh.read)
@@ -426,12 +449,14 @@ def main():
         ap.error("--detach is a run of its own")
 
     if a.model:
-        for ppm in (0, 15000, -15000):
-            h, st, cyc = run_model(ppm)
+        ppms = (0, 15000, -15000) if a.speed == "low" else (0, 2500, -2500)
+        for ppm in ppms:
+            h, st, cyc = run_model(ppm, speed=a.speed, firmware=a.firmware)
             ok = st == dict(address=7, configured=True, pending_address=False, stalled=False)
-            print(f"[model, clock offset {ppm / 1e4:+.1f} %] {len(h.log)} transactions, {cyc} cycles "
-                  f"({cyc / 48e3:.2f} ms at 48 MHz), turnaround {min(h.turnarounds):.2f}-{max(h.turnarounds):.2f} "
-                  f"bit times; chip state {st}: {'PASS' if ok else 'FAIL'}")
+            ta = [x[1] if isinstance(x, tuple) else x for x in h.turnarounds] if h.turnarounds else [0.0]
+            print(f"[model {a.firmware}/{a.speed}, clock offset {ppm / 1e4:+.2f} %] {len(h.log)} transactions, "
+                  f"{cyc} cycles ({cyc / 48e3:.2f} ms at 48 MHz), turnaround {min(ta):.2f}-{max(ta):.2f}; "
+                  f"chip state {st}: {'PASS' if ok else 'FAIL'}")
             if not ok:
                 sys.exit(1)
         print("PASS (model)")

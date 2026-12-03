@@ -54,7 +54,7 @@ class Exchange:
         # interval checks, timeout branches and entry into the next WAIT.
         return max(quiet, self.turnaround + sum(self.reply)) + quiet + 24
 
-    def assembly(self, tolerance=2):
+    def assembly(self, tolerance=2, request_pin=16, reply_pin=8):
         if not len(self.request) % 2 or not len(self.reply) % 2:
             raise ValueError("each channel needs complete high pulses and a final falling edge")
         if tolerance < 0 or any(width - tolerance < 16 or width + tolerance > 65520
@@ -64,8 +64,14 @@ class Exchange:
             raise ValueError("turnaround must fit within 16..65535 ticks")
         if any(not 7 <= width <= 65535 for width in self.reply):
             raise ValueError("reply intervals must fit within 7..65535 ticks")
+        if not (isinstance(request_pin, int) and not isinstance(request_pin, bool) and (0 <= request_pin <= 7 or 16 <= request_pin <= 20)):
+            raise ValueError(f"request_pin must be a pad input (0..7 or 16..20), got {request_pin!r}")
+        if not (isinstance(reply_pin, int) and not isinstance(reply_pin, bool) and 0 <= reply_pin <= 14):
+            raise ValueError(f"reply_pin must be a pad output (0..14), got {reply_pin!r}")
+        if request_pin == reply_pin:
+            raise ValueError(f"request_pin and reply_pin must differ (both {request_pin})")
 
-        lines = [".program taught_pulse", ".define REQUEST 16", ".define REPLY 8",
+        lines = [".program taught_pulse", f".define REQUEST {request_pin}", f".define REPLY {reply_pin}",
                  "    pin REPLY, lo", "idle:", "    wait 0 pin REQUEST",
                  f"    ldi r3, {self.quiet_ticks(tolerance) - 1}",
                  "    wait 1 pin REQUEST timeout r3", "    jmp !t, idle",
@@ -104,10 +110,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="one hexadecimal FIFO word per line")
     parser.add_argument("--tolerance", type=int, default=2, help="allowed request error in core ticks per interval")
+    parser.add_argument("--request-pin", type=int, default=16, help="input pad number for REQUEST (default 16 = ui0)")
+    parser.add_argument("--reply-pin", type=int, default=8, help="output pad number for REPLY (default 8 = uo0)")
     args = parser.parse_args()
     try:
         words = (int(word, 16) for word in args.capture.read_text().split())
-        print(Exchange.from_capture(words).assembly(args.tolerance), end="")
+        print(Exchange.from_capture(words).assembly(args.tolerance, request_pin=args.request_pin,
+                                                    reply_pin=args.reply_pin), end="")
     except (ValueError, OSError) as error:
         parser.exit(1, f"could not teach exchange: {error}\n")
 

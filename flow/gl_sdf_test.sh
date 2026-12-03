@@ -159,12 +159,18 @@ PY
 python3 "$REPO/flow/release_receipts.py" begin sdf "$W" "$OUT" --validation-root "$VALIDATION" --plan "$OUT/plan.json"
 [[ $SET == standard ]] || echo "set $SET"
 pids=() outs=() i=0
+SDF_JOBS=${SDF_JOBS:-0}
+status=0
 while read -r corner clk expect tests; do
+  if (( SDF_JOBS > 0 )); then
+    while (( $(jobs -rp | wc -l) >= SDF_JOBS )); do
+      wait -n || status=1
+    done
+  fi
   outs+=("$OUT/case$i.txt")
   run_case "$corner" "$clk" "$expect" "$tests" > "$OUT/case$i.txt" 2>&1 & pids+=($!)
   i=$((i + 1))
 done <<< "$CASES"
-status=0
 for p in "${pids[@]}"; do wait "$p" || status=1; done
 cat "${outs[@]}"
 [[ $status != 0 ]] || python3 "$REPO/flow/release_receipts.py" finish "$OUT" || status=1

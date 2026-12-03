@@ -147,3 +147,13 @@ def test_archived_captures_generate_the_inspected_programs():
         source = learned.assembly(record["tolerance_ticks"])
         assert hashlib.sha256(source.encode()).hexdigest() == image["assembly_sha256"]
         assert len(asm.assemble(source).words) == image["code_words"]
+
+
+def test_custom_request_and_reply_pins():
+    ex = Exchange((40,), 30, (20,))
+    src = ex.assembly(2, request_pin=17, reply_pin=9)
+    assert ".define REQUEST 17\n" in src and ".define REPLY 9\n" in src
+    assert len(asm.assemble(src).words) <= 256
+    for req, rep in ((8, 8), (15, 8), (16, 15), (2, 2)):
+        with pytest.raises(ValueError):
+            ex.assembly(2, request_pin=req, reply_pin=rep)

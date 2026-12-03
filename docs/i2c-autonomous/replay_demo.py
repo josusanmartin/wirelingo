@@ -116,8 +116,8 @@ async def test_i2c_autonomous_snapshot(dut):
     spi = TimedSpi(dut, period=2 * CLK_NS, cs_setup=CLK_NS, cs_hold=CLK_NS, cs_gap=4 * CLK_NS)
     assert await spi.read(sim.A_ID) == [BUILD_ID]
     dut.pull_up.value = BUS
-    await spi.write(sim.A_OD, [BUS])
     await spi.write(sim.A_POUT, [BUS])
+    await spi.write(sim.A_OD, [BUS])
     await spi.apply(host.pin_owner_writes({SDA: 1, SCL: 1}, profile=PROFILE))
     capture = load_fw("la_capture", MASK=BUS)
     await spi.apply(host.load_program(0, capture, profile=PROFILE, in_pins=SDA))

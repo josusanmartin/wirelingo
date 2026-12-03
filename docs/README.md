@@ -23,6 +23,7 @@ fabric. Nothing here is silicon.
 | [first-program.md](first-program.md) | Write a program, run it on the cycle model with one command, check its timing, export it for the board |
 | [live-reload.md](live-reload.md) | One core reprogrammed while two others keep running (gate-level simulation) |
 | [i2c-autonomous.md](i2c-autonomous.md) | An I2C device captured, then replaced by a core, with SPI idle |
+| [pulse-teach.md](pulse-teach.md) | Two pulse-coded sensor exchanges taught from logic-analyzer captures, then replayed with SPI idle |
 | [info.md](info.md) | The Tiny Tapeout datasheet: pins, how to test on the demo board, external parts |
 
 ## Reference

@@ -243,9 +243,25 @@ class Core:
     def _src(self, e, code):
         if code < 4:
             return self.r[code]
-        return {PINS: rotr32(e.pins_in, self.in_base), ISR: self.isr, OSR: self.osr,
-                STATUS: self.status() & 0x7FF, FLAGS: e.flags, PC: self.pc, CRC: self.crc,
-                LR: self.lr, TICKS: self._ticks(e)}.get(code, 0)
+        if code == PINS:
+            return rotr32(e.pins_in, self.in_base)
+        if code == ISR:
+            return self.isr
+        if code == OSR:
+            return self.osr
+        if code == STATUS:
+            return self.status() & 0x7FF
+        if code == FLAGS:
+            return e.flags
+        if code == PC:
+            return self.pc
+        if code == CRC:
+            return self.crc
+        if code == LR:
+            return self.lr
+        if code == TICKS:
+            return self._ticks(e)
+        return 0
 
     def _ticks(self, e):
         e.chip.cover("ticks:read")

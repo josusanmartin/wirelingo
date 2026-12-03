@@ -151,10 +151,20 @@ def main(argv=None):
     if image_version != plan["version"]:
         print(f"refused: image {image} ({image_id}) has LibreLane {image_version}; the run used {plan['version']}")
         return 2
+    try:
+        cand_before = receipts.candidate_files(wt)
+        sta_before = receipts.sta_inputs(wt)
+        tool_before = tool_digests()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"refused: {e}")
+        return 2
     Path(a.out_parent).mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="nonlatch.", dir=a.out_parent)).resolve()
     tcl = out / "sta_nonlatch.tcl"
     tcl.write_bytes((FLOW / "sta_nonlatch.tcl").read_bytes())
+    if receipts.digest(tcl) != tool_before["sta_nonlatch.tcl"]:
+        print("refused: flow/sta_nonlatch.tcl changed while copying")
+        return 1
     print(f"non-latch STA outputs {out}", flush=True)
     results, reports = {}, {}
     for c in plan["corners"]:
@@ -179,10 +189,19 @@ def main(argv=None):
             print(f"STA for {c}: {e}; report {rpt}")
             return 1
         reports[f"{c}.rpt"] = receipts.digest(rpt)
+    if receipts.candidate_files(wt) != cand_before:
+        print("refused: candidate files changed during non-latch STA measurement")
+        return 1
+    if receipts.sta_inputs(wt) != sta_before:
+        print("refused: STA input files changed during non-latch STA measurement")
+        return 1
+    if tool_digests() != tool_before:
+        print("refused: flow/sta_nonlatch tool changed during measurement")
+        return 1
     data = {"schema": SCHEMA, "kind": "nonlatch", "status": "complete",
             "plan": {"period_ns": plan["env"]["CLOCK_PERIOD"], "step": plan["step"], "image": image,
                      "image_id": image_id, "librelane_version": image_version, "corners": plan["corners"]},
-            "tool": tool_digests(), "candidate": receipts.candidate_files(wt), "sta_inputs": receipts.sta_inputs(wt),
+            "tool": tool_before, "candidate": cand_before, "sta_inputs": sta_before,
             "reports": reports, "results": results}
     receipts.write_new(out / "receipt.json", data)
     for line in summary(data):

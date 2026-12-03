@@ -38,7 +38,8 @@ def test_configuration_check_is_read_only_and_detects_drift(tmp_path):
     # latch arcs, with neither that margin nor the PnR-only D->Q exception.
     assert c["SIGNOFF_SDC_FILE"] == "dir::protoemu.sdc"
     # rt10-8x4 (--pnr-max-transition) reads the margin SDC through flow/protoemu_pnr_transition.sdc
-    assert c["PNR_SDC_FILE"] == ("dir::../flow/protoemu_pnr_transition.sdc" if tuned_submission() == "rt10-8x4"
+    assert c["PNR_SDC_FILE"] == ("dir::../flow/protoemu_pnr_transition.sdc"
+                                 if tuned_submission() in ("rt10-8x4", "rt10-8x4-ttihp27a")
                                  else "dir::protoemu_pnr_margin.sdc")
     margin = [l for l in (ROOT / "src/protoemu_pnr_margin.sdc").read_text().splitlines()
               if l.strip() and not l.lstrip().startswith("#")]
@@ -49,10 +50,13 @@ def test_configuration_check_is_read_only_and_detects_drift(tmp_path):
     assert pnr == ["source [file join [file dirname $::env(PNR_SDC_FILE)] protoemu.sdc]",
                    "set_disable_timing -from D -to Q [get_lib_cells */sg13cmos5l_dlhq_1]"]
     assert c["//generator"]["preset"] == "submission"
-    assert c["GRT_RESIZER_HOLD_SLACK_MARGIN"] == {None: 0.13, "fallback-8x4": 0.15, "rt10-8x4": 0.30}[tuned_submission()]
+    assert c["GRT_RESIZER_HOLD_SLACK_MARGIN"] == {
+        None: 0.13, "fallback-8x4": 0.15, "rt10-8x4": 0.30, "rt10-8x4-ttihp27a": 0.30
+    }[tuned_submission()]
     steps = c["meta"]["substituting_steps"]
     assert steps["+OpenROAD.ResizerTimingPostGRT"] == "Project.SramPinBuffers"
-    assert steps["+Project.SramPinBuffers"] == ("Project.RepairDesignThenHold2" if tuned_submission() == "rt10-8x4"
+    assert steps["+Project.SramPinBuffers"] == ("Project.RepairDesignThenHold2"
+                                                if tuned_submission() in ("rt10-8x4", "rt10-8x4-ttihp27a")
                                                 else "OpenROAD.RepairDesignPostGRT")
     # antenna diodes count as loads: nets they take over the limit are split
     # after detailed routing (flow/antenna_fanout.tcl)
@@ -68,7 +72,7 @@ def test_configuration_check_is_read_only_and_detects_drift(tmp_path):
 ])
 def test_submission_clock_defaults_and_overrides_keep_geometry(tmp_path, options, step, fanout_fix):
     dst = tmp_path / "clock-fix.json"
-    if tuned_submission() == "rt10-8x4" and "--no-sram-clock-advance" in options:
+    if tuned_submission() in ("rt10-8x4", "rt10-8x4-ttihp27a") and "--no-sram-clock-advance" in options:
         # rt10-8x4's --sram-advance-toward and --reg-clock-delay run in the SRAM clock advance step
         r = subprocess.run([sys.executable, str(ROOT / "flow/gen_config.py"), *options, "--output", str(dst)],
                            capture_output=True, text=True)
@@ -409,7 +413,7 @@ def test_release_evidence_collects_only_the_fresh_receipt(tmp_path):
                            f"precheck outputs: {out}\nreceipt: {receipt}\n", set(), started)
 
 
-def test_release_evidence_scheduler_respects_the_simulator_budget():
+def test_release_evidence_scheduler_respects_the_simulator_budget(tmp_path):
     ev = flow_module("release_evidence")
     clock = [0.0]
 
@@ -425,8 +429,7 @@ def test_release_evidence_scheduler_respects_the_simulator_budget():
         j.duration, j.rc = duration, rc
         return j
 
-    jobs = [job("gl", 1, 65), job("auto", 1, 32), job("pre", 1, 5, rc=1), job("std", 4, 15), job("v2", 6, 23),
-            job("huge", 9, 1)]
+    jobs = [job("gl", 1, 65), job("auto", 1, 32), job("pre", 1, 5, rc=1), job("std", 4, 15), job("v2", 6, 23)]
     live = []
 
     def launch(j):
@@ -434,13 +437,23 @@ def test_release_evidence_scheduler_respects_the_simulator_budget():
         return Fake(j)
 
     def sleep(_):
-        assert sum(min(j.weight, 6) for j in live if j.process.poll() is None) <= 6
+        assert sum(j.weight for j in live if j.process.poll() is None) <= 6
         clock[0] += 1
 
     results, peak = ev.run_jobs(jobs, 6, launch, clock=lambda: clock[0], sleep=sleep, report=lambda m: None)
     assert peak <= 6 and set(results) == {j.name for j in jobs}
     assert results["pre"]["returncode"] == 1 and results["gl"]["returncode"] == 0
     assert results["v2"]["seconds"] == 23
+    # Astra A6: jobs heavier than the slot budget are refused instead of silently clipped.
+    with pytest.raises(ValueError, match="exceeds slot budget"):
+        ev.run_jobs([job("huge", 9, 1)], 6, launch, report=lambda m: None)
+    with pytest.raises(ValueError, match="exceeds slot budget"):
+        ev.run_jobs([job("sdf_v2", 6, 1)], 4, launch, report=lambda m: None)
+    # plan_jobs bounds SDF job weights and passes SDF_JOBS so shell concurrency obeys --jobs.
+    a4 = ev.parse_args(evidence_args(tmp_path, "--validation-commit", "HEAD", "--jobs", "4"))
+    p4 = {j.name: j for j in ev.plan_jobs(a4, tmp_path / "view", tmp_path / "V", tmp_path / "work")}
+    assert p4["sdf_v2"].weight == 4 and p4["sdf_v2"].env["SDF_JOBS"] == "4"
+    assert p4["sdf_standard"].weight == 4 and p4["sdf_standard"].env["SDF_JOBS"] == "4"
 
 
 def evidence_bundle(tmp_path):

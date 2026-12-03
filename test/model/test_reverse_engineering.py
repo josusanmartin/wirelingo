@@ -202,6 +202,46 @@ def test_device_ignores_other_addresses_and_back_pressure():
     assert dev.log == [("R", [0x11, 0x22]), ("W", [5, 0x55, 0x66]), ("W", [5]), ("R", [0x55, 0x66])]
 
 
+def test_device_mid_byte_stop_and_repeated_start_recovery():
+    """firmware/i2c_device.pasm recovers cleanly from a mid-byte STOP or repeated
+    START after bits 1..7 of either an address byte or a write data byte."""
+    import sys
+    sys.path.insert(0, str(FW.parent / "docs/i2c-autonomous"))
+    from recovery import interrupted_read
+
+    mh = chip()
+    addr, ptr, val = 0x52, 0x12, 0x71
+    dev = i2cdev.Device(addr, mem={ptr: val})
+    mh.apply(dev.setup_writes(1, asm.assemble((FW / "i2c_device.pasm").read_text(), {"SDA": SDA, "SCL": SCL}), SDA, SCL))
+    mh.start(2)
+    mh.step(30)
+    m = i2cbus.Master(mh.bus_uio, SDA, SCL, HALF)
+
+    cases = 0
+    for field in ("address", "pointer"):
+        for ending in ("repeated START", "STOP"):
+            for bits in range(1, 8):
+                gen = interrupted_read(m, addr, ptr, field, bits, ending)
+                wait = 0
+                got = None
+                for _ in range(100000):
+                    if wait == 0:
+                        try:
+                            wait = next(gen)
+                        except StopIteration as done:
+                            got = done.value
+                            break
+                    wait -= 1
+                    mh.ext_oe, mh.uio = m.low, 0
+                    mh.step()
+                    for ev in mh.pop_all(1):
+                        for b in dev.handle(ev):
+                            mh.push(1, b)
+                assert got == [val], (field, ending, bits, got)
+                cases += 1
+    assert cases == 28
+
+
 def test_device_response_times():
     """How fast the clone answers, from the SCL fall on the bus (no host bus
     traffic during the transfer: the read bytes are queued beforehand)."""

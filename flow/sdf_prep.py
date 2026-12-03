@@ -43,17 +43,19 @@ never by inventing one:
 6. Lookup cost. The reader finds every name by a linear scan of the
    (flat, ~60k cells and ~75k nets) top scope, and an INTERCONNECT costs two
    such lookups over cells and nets: g4's 62k net delays alone took over 15
-   minutes to annotate. A net delay into a cell input that has IOPATHs is
-   folded into those IOPATHs instead (wire + cell delay = the arrival at the
-   cell's output either way); the larger of the wire's rise and fall triple
-   is added to both of the IOPATH's rise and fall, because the output edge
-   of an inverting or non-unate arc doesn't say which input edge caused it
-   (pessimistic by at most the wire's rise/fall difference, which sdf_prep
-   reports). Net delays into inputs without an IOPATH (flip-flop D, clock
-   gate GATE, SRAM address/data/control, top-level outputs) stay
-   INTERCONNECT entries, so late data still arrives late at a flop. g4:
-   59942 of 62313 folded, 1997 kept, 374 diode entries dropped; annotation
-   takes ~3.5 minutes.
+   minutes to annotate. A net delay into a combinational cell input that has
+   IOPATHs is folded into those IOPATHs instead (wire + cell delay = the
+   arrival at the cell's output either way); the larger of the wire's rise and
+   fall triple is added to both of the IOPATH's rise and fall, because the
+   output edge of an inverting or non-unate arc doesn't say which input edge
+   caused it (pessimistic by at most the wire's rise/fall difference, which
+   sdf_prep reports). Net delays into sequential, latch, clock-gate and SRAM
+   cells (any cell matching NO_FOLD_CELL_PREFIXES or carrying a TIMINGCHECK
+   block) are NEVER folded: their CLK/RESET_B/D/GATE/A_CLK inputs keep
+   explicit INTERCONNECT entries so clock-tree leaf arrival, reset arrival,
+   latch gating and SRAM clock arrival are preserved faithfully. Net delays
+   into inputs without an IOPATH (top-level outputs, etc.) also stay
+   INTERCONNECT entries.
 7. COND entries. Icarus ignores `(COND expr (IOPATH ...))` entirely
    (checked on an xor2 with distinct COND and plain delays): each arc takes
    the unconditional IOPATH's delay, which OpenSTA writes for every arc as
@@ -70,6 +72,19 @@ import re
 import sys
 
 DEAD_CELLS = ("sg13cmos5l_antennanp",)
+# Sequential, latch, clock-gate, signal-hold, and SRAM cells: folding an input
+# INTERCONNECT into their IOPATH would shift a leaf clock/reset/gate wire delay
+# past the sampling edge onto the output. Never fold into these cells.
+NO_FOLD_CELL_PREFIXES = (
+    "sg13cmos5l_df",
+    "sg13cmos5l_sdf",
+    "sg13cmos5l_dlh",
+    "sg13cmos5l_dll",
+    "sg13cmos5l_lgcp",
+    "sg13cmos5l_slgcp",
+    "sg13cmos5l_sighold",
+    "RM_IHPSG13_",
+)
 
 
 def main(nl_in, sdf_in, nl_out, sdf_out):
@@ -100,7 +115,14 @@ def main(nl_in, sdf_in, nl_out, sdf_out):
         nvec += 1
     open(nl_out, "w").write(nl2)
 
-    dead = {m[2] for m in re.finditer(r"^\s*(\w+)\s+(\w+)\s*\(", nl2, re.M) if m[1] in DEAD_CELLS}
+    dead = set()
+    no_fold = set()
+    for m in re.finditer(r"^\s*(\w+)\s+(\w+)\s*\(", nl2, re.M):
+        ctype, cname = m[1], m[2]
+        if ctype in DEAD_CELLS:
+            dead.add(cname)
+        if ctype.startswith(NO_FOLD_CELL_PREFIXES):
+            no_fold.add(cname)
 
     def fix_path(path):
         """SDF hierarchical path (flat: instance[.pin]) with escapes -> renamed."""
@@ -120,10 +142,12 @@ def main(nl_in, sdf_in, nl_out, sdf_out):
     INST = re.compile(r"(\s*\(INSTANCE\s+)([^)]+)(\).*)$")
 
     # pass 1: which (instance, pin) pairs start an IOPATH; the COND variants
-    # of each arc
+    # of each arc; and any instance with a TIMINGCHECK block (stateful/clocked)
     arcs, conds, inst, cond, depth = set(), {}, None, False, 0
     for line in lines:
-        if depth or line.strip() == "(TIMINGCHECK":
+        if depth or line.strip().startswith("(TIMINGCHECK"):
+            if not depth and inst is not None:
+                no_fold.add(inst)
             depth += line.count("(") - line.count(")")
             continue
         if m := INST.match(line):
@@ -138,8 +162,8 @@ def main(nl_in, sdf_in, nl_out, sdf_out):
                     conds.setdefault((inst, m[1], m[2]), []).append((m[3], m[4]))
             cond = False
 
-    # pass 2: rename, drop dead-end and fold net delays, drop TIMINGCHECKs,
-    # merge per-bit IOPATHs
+    # pass 2: rename, drop dead-end and fold combinational net delays, drop
+    # TIMINGCHECKs, merge per-bit IOPATHs
     fold = {}               # (instance, pin) -> (rise, fall) of the net delay into it
     out = []
     drop = kept = ntc = nbit = 0
@@ -152,7 +176,7 @@ def main(nl_in, sdf_in, nl_out, sdf_out):
         dinst, _, dpin = dst.rpartition(".")
         if dinst in dead:
             drop += 1
-        elif (dinst, dpin) in arcs:
+        elif (dinst, dpin) in arcs and dinst not in no_fold:
             fold[(dinst, dpin)] = (m[5], m[6] or m[5])     # one triple: rise = fall
         else:
             kept += 1
@@ -207,8 +231,9 @@ def main(nl_in, sdf_in, nl_out, sdf_out):
         if depth_tc:
             depth_tc += line.count("(") - line.count(")")
             continue
-        if line.strip() == "(TIMINGCHECK":
-            depth_tc, ntc = 1, ntc + 1
+        if line.strip().startswith("(TIMINGCHECK"):
+            depth_tc = line.count("(") - line.count(")")
+            ntc += 1
             continue
         m = re.match(r"(\s*)\(IOPATH (\S+) (\w+)\[\d+\] (\([^()]*\)) (\([^()]*\))\)\s*$", line)
         if m:

@@ -309,3 +309,47 @@ def test_the_non_latch_endpoints_are_flops_clock_gate_enables_macro_inputs_and_o
     latch, ends = (t.splitlist(x) for x in t.splitlist(t.getvar("checked")))
     assert list(latch) == ["l1/D"]
     assert sorted(ends) == sorted(["f1/D", "f2/D", "cg/GATE", "m/A_ADDR[0]", "m/A_CLK", "uo_out[0]"])
+
+
+def test_nonlatch_refuses_inputs_changed_during_measurement(tmp_path, fake_sta):
+    """Astra A7: inputs hashed before and after OpenSTA; mid-run changes fail closed."""
+    fake = tmp_path / "fakebin/docker"
+    fake.write_text(fake.read_text() + "\nif env['STA_CORNER'].startswith('nom_fast'):\n"
+                    "    with open(env['STA_NETLIST'], 'a') as changed:\n"
+                    "        changed.write('// changed during STA\\n')\n")
+    wt, rc, out, _ = run(tmp_path, "--period", "20.832")
+    assert rc == 1
+    assert not (out / "receipt.json").exists()
+
+
+def test_archive_retains_nonlatch_sta_inputs(tmp_path, fake_sta):
+    """Astra A5: archiving a nonlatch receipt retains every hashed sta_inputs file."""
+    ar, rec = module("archive_evidence"), module("release_receipts")
+    wt, rc, out, _ = run(tmp_path, "--period", "20.832")
+    assert rc == 0
+    receipt = out / "receipt.json"
+    other = []
+    for kind in ("gl", "sdf", "precheck", "checks"):
+        d = tmp_path / f"r-{kind}"
+        d.mkdir()
+        (d / "receipt.json").write_text("{}")
+        (d / "inputs.json").write_text("{}")
+        other.append(dict(job=kind, kind=kind, path=str(d / "receipt.json"), sha256=rec.digest(d / "receipt.json")))
+    work = tmp_path / "work"
+    (work / "logs").mkdir(parents=True)
+    for name in ("release-evidence.log", "release-check.log", "verdict.json", "source.bundle"):
+        (work / name).write_text(name)
+    root = Path(__file__).resolve().parents[2]
+    verdict = dict(run=str(wt), validation_root=str(tmp_path), work=str(work), runner_root=str(root / "flow"),
+                   exit=0, verdict="RELEASE PASSED (SDF profile v2, slow target 48 MHz)",
+                   receipts=other + [dict(job="nonlatch", kind="nonlatch", path=str(receipt), sha256=rec.digest(receipt))])
+
+    def stub(path, run_wt, kind, validation):
+        return dict(worktree=str(run_wt), validation_root=str(tmp_path), runner_root=str(root / "flow"),
+                    candidate={}, validation={}, runner={}, artifacts={})
+
+    manifest = ar.Manifest("/")
+    ar.collect(verdict, manifest, verify=stub)
+    required = json.loads(receipt.read_text())["sta_inputs"]
+    missing = [name for name in required if str((wt / name).resolve().relative_to("/")) not in manifest.files]
+    assert not missing, missing

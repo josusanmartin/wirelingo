@@ -110,3 +110,32 @@ def test_run_rejects_bad_pin_names(capsys, tmp_path):
         with pytest.raises(SystemExit):
             run.main([str(f), *args])
         assert "error:" in capsys.readouterr().err
+
+
+def test_run_crc_option_computes_crc8(capsys, tmp_path):
+    prog = """.program crc8_out
+.shift_out left
+    pull block
+    ldi r0, 7
+bit:
+    out null, 1
+    jmp r0--, bit
+    mov isr, crc
+    push
+    halt
+"""
+    out = go(capsys, tmp_path, prog, "--crc", "0x07,8,0,1", "--crc-init", "0", "--tx", "0xa5000000", "--cycles", "50")
+    want = 0
+    for b in range(7, -1, -1):
+        fb = ((want >> 7) ^ ((0xA5 >> b) & 1)) & 1
+        want = ((want << 1) & 0xFF) ^ (0x07 if fb else 0)
+    assert f"rx fifo: {want:08x}" in out
+
+
+def test_crc_option_rejects_invalid_specs(capsys, tmp_path):
+    f = tmp_path / "prog.pasm"
+    f.write_text("halt\n")
+    for bad in (["--crc", "0x07,0"], ["--crc", "0x07,33"], ["--crc", "0x07,8,2"], ["--crc-init", "0"]):
+        with pytest.raises(SystemExit) as e:
+            run.main([str(f), *bad])
+        assert e.value.code == 2 and "error:" in capsys.readouterr().err

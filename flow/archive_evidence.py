@@ -83,6 +83,8 @@ def collect(verdict, manifest, *, verify=receipts.verify, repro=(), extras=()):
                 manifest.add(path.parent / name, digest)
             for name, digest in data["candidate"].items():
                 manifest.add(run / name, digest)
+            for name, digest in data["sta_inputs"].items():
+                manifest.add(run / name, digest)
             verified.append(dict(job=entry["job"], kind=entry["kind"], receipt=manifest.add(path),
                                  sha256=entry["sha256"], candidate_files=len(data["candidate"]),
                                  validation_files=0, artifacts=len(data["reports"])))
