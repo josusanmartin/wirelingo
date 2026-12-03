@@ -1,8 +1,9 @@
 {
-  "public_gds_runs": [44134755593, 43787610261],
-  "gds_logs_artifacts": [14377951719, 14201031960],
+  "public_gds_runs": [],
+  "gds_logs_artifacts": [],
   "sdf_sha256_without_date": {
-    "slow": "aa6e788e5a1e393bda772e79fe7dd35e4f01197222dd75a6eb694f814f8ba33e",
-    "typ": "c7856841b8cf261d5d27374ec83de8ef5adeeb0bcd5fe208c9cb082ff861bcaf"
+    "slow": "efb02abe2c609896e96c30603a03e9e37886b0136b1032c7540647b266bb5b1c",
+    "typ": "55ad7f540522752b967ad717697dcad3aea32cbad6a90a4117f9fbac2073406e",
+    "fast": "180742ee455e73365ca71a5ad01642318697d40322250231dc8c296baf96dfe7"
   }
 }

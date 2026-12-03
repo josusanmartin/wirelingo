@@ -1,0 +1,4 @@
+# Receipted 48 MHz non-latch STA on ttihp27a-rel1 (flow/sta_nonlatch.py --period 20.832)
+nom_fast_1p32V_m40C at 20.832 ns: worst non-latch setup slack +4.3158 ns at uo_out[7]; over all endpoints 0 ns; worst latch 0 ns (borrows 0.5598)
+nom_slow_1p08V_125C at 20.832 ns: worst non-latch setup slack +0.9007 ns at _52701_/D; over all endpoints 0 ns; worst latch 0 ns (borrows 0.9771)
+nom_typ_1p20V_25C at 20.832 ns: worst non-latch setup slack +3.8969 ns at uo_out[7]; over all endpoints 0 ns; worst latch 0 ns (borrows 0.7199)

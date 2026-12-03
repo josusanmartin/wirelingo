@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Pulse-Teach Live Cycle Model &amp; Recorded Post-Layout Evidence · Wirelingo</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="wirelingo_core.js"></script>
+  <script defer src="recorded_evidence.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <div class="header-top">
+        <span><strong>Wirelingo</strong> · 3-Core Protocol Emulator (Tiny Tapeout IHP SG13CMOS5L)</span>
+        <nav class="header-links" aria-label="Documentation links">
+          <a href="../../docs/pulse-teach.md">pulse-teach docs</a>
+          <a href="../../docs/live-reload.md">live-reload docs</a>
+          <a href="../../docs/i2c-autonomous.md">i2c-autonomous docs</a>
+          <a href="README.md">offline build &amp; notices</a>
+        </nav>
+      </div>
+      <h1>Teach a pulse-coded sensor by example</h1>
+      <p class="subtitle">
+        Capture an unknown sensor’s pulse exchange on Core 0 (<code>la_capture.pasm</code>), compile timed recognizer firmware into Core 1’s 256-word SRAM bank, and watch in-tolerance requests elicit exact replies while near-miss requests stay silent — or switch to the pinned post-layout SDF gate-level recordings.
+      </p>
+    </div>
+  </header>
+
+  <div class="mode-bar">
+    <div class="wrap">
+      <div class="mode-tabs" role="tablist" aria-label="Simulation mode">
+        <button id="tab-live" class="mode-tab" role="tab" type="button" aria-selected="true" aria-controls="view-live">
+          <span class="dot dot-live" aria-hidden="true"></span>
+          Live JS Cycle Model (compiled from OCaml)
+        </button>
+        <button id="tab-recorded" class="mode-tab recorded-tab" role="tab" type="button" aria-selected="false" aria-controls="view-recorded">
+          <span class="dot dot-recorded" aria-hidden="true"></span>
+          Recorded Post-Layout SDF Simulation (Pinned Evidence)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div id="schema-warning" class="boundary-banner boundary-warn hidden" role="alert"></div>
+
+    <noscript>
+      <div class="boundary-banner boundary-warn">
+        JavaScript is required to run the compiled OCaml cycle model and render SVG waveforms. All CLI reproduction commands are documented in <a href="../../docs/pulse-teach.md">docs/pulse-teach.md</a>.
+      </div>
+    </noscript>
+
+    <!-- ================================================================ TAB 1: LIVE JS CYCLE MODEL -->
+    <section id="view-live" role="tabpanel" aria-labelledby="tab-live">
+      <div class="boundary-banner boundary-live">
+        <span class="badge badge-live">Live JS Cycle Model</span>
+        <span id="live-engine-note">
+          Compiled from <code>ocaml/</code> via <code>js_of_ocaml</code> (32-bit int, Gate-0 verified bit-exact vs native OCaml &amp; Python <code>tools/pe/</code>).
+          Uses direct model register writes (<code>Modelhost.apply</code>); excludes the SPI slave and post-layout SDF gate delays.
+        </span>
+      </div>
+
+      <!-- Controls -->
+      <section class="panel" aria-label="Experiment controls">
+        <div class="panel-head">
+          <h2>1. Choose a lesson or tweak pulse timing</h2>
+          <div class="subtabs" role="group" aria-label="Input source">
+            <button id="src-seed" class="subtab" type="button" aria-pressed="true">Seeded sensor pair</button>
+            <button id="src-custom" class="subtab" type="button" aria-pressed="false">Custom pulse widths</button>
+            <button id="src-hex" class="subtab" type="button" aria-pressed="false">Raw FIFO capture (.hex)</button>
+          </div>
+        </div>
+
+        <!-- Seed sub-panel -->
+        <div id="pane-seed">
+          <div class="control-row">
+            <label class="field seed-field">
+              Decimal or 0x hex seed (lossless string → Zarith, never JS Number)
+              <input id="seed-input" type="text" value="20261126" spellcheck="false" autocomplete="off">
+            </label>
+            <label class="field">
+              Sensor
+              <select id="sensor-select">
+                <option value="0">Sensor A (long reply)</option>
+                <option value="1">Sensor B (compact reply)</option>
+              </select>
+            </label>
+            <label class="field num-field">
+              Tol (± ticks)
+              <input id="seed-tol" type="number" min="0" max="15" value="2">
+            </label>
+          </div>
+          <div class="preset-row">
+            <span class="muted">Presets:</span>
+            <button class="chip" type="button" data-seed="20261126">Default: 20261126</button>
+            <button class="chip" type="button" data-seed="879826646236892377">Holdout (&gt;2⁵³): 879826646236892377</button>
+            <button class="chip" type="button" data-seed="0xb17">Hex: 0xb17</button>
+            <button class="chip" type="button" id="btn-random-seed">Random 64-bit seed</button>
+          </div>
+        </div>
+
+        <!-- Custom pulse editor sub-panel -->
+        <div id="pane-custom" class="hidden">
+          <div class="custom-grid">
+            <div class="custom-group">
+              <p class="custom-group-title">Taught request (ui[0], ticks)</p>
+              <div class="inline-nums">
+                <label class="field num-field">High 1<input id="c-req0" type="number" min="18" max="2000" value="37"></label>
+                <label class="field num-field">Low 1<input id="c-req1" type="number" min="18" max="2000" value="54"></label>
+                <label class="field num-field">High 2<input id="c-req2" type="number" min="18" max="2000" value="31"></label>
+              </div>
+            </div>
+            <div class="custom-group">
+              <p class="custom-group-title">Turnaround &amp; tolerance</p>
+              <div class="inline-nums">
+                <label class="field num-field">Turnaround<input id="c-ta" type="number" min="16" max="2000" value="68"></label>
+                <label class="field num-field">Tol (±)<input id="c-tol" type="number" min="0" max="15" value="2"></label>
+              </div>
+            </div>
+            <div class="custom-group">
+              <p class="custom-group-title">Taught reply (ui[1] → uo[0], ticks)</p>
+              <div class="inline-nums">
+                <label class="field num-field">High 1<input id="c-rep0" type="number" min="7" max="2000" value="49"></label>
+                <label class="field num-field">Low 1<input id="c-rep1" type="number" min="7" max="2000" value="39"></label>
+                <label class="field num-field">High 2<input id="c-rep2" type="number" min="7" max="2000" value="288"></label>
+              </div>
+            </div>
+            <div class="custom-group">
+              <p class="custom-group-title">In-tolerance probe (ui[0])</p>
+              <div class="inline-nums">
+                <label class="field num-field">High 1<input id="c-pin0" type="number" min="10" max="2000" value="39"></label>
+                <label class="field num-field">Low 1<input id="c-pin1" type="number" min="10" max="2000" value="52"></label>
+                <label class="field num-field">High 2<input id="c-pin2" type="number" min="10" max="2000" value="33"></label>
+              </div>
+            </div>
+            <div class="custom-group">
+              <p class="custom-group-title">Out-of-tolerance probe (ui[0])</p>
+              <div class="inline-nums">
+                <label class="field num-field">High 1<input id="c-pout0" type="number" min="10" max="2000" value="37"></label>
+                <label class="field num-field">Low 1<input id="c-pout1" type="number" min="10" max="2000" value="57"></label>
+                <label class="field num-field">High 2<input id="c-pout2" type="number" min="10" max="2000" value="31"></label>
+              </div>
+            </div>
+          </div>
+          <p class="muted" style="margin:0 0 0.75rem;">
+            Taught widths must satisfy <code>width − tol ≥ 16</code> (request), <code>turnaround ≥ 16</code>, and <code>reply ≥ 7</code>. Reply widths &gt; 256 ticks automatically emit a counted hold loop.
+          </p>
+        </div>
+
+        <!-- Raw FIFO hex sub-panel -->
+        <div id="pane-hex" class="hidden">
+          <div class="preset-row">
+            <span class="muted">Load archived gate-level FIFO dump:</span>
+            <button class="chip" type="button" id="btn-load-hex-a">pulse-a.hex (seed 20261126 A)</button>
+            <button class="chip" type="button" id="btn-load-hex-b">pulse-b.hex (seed 20261126 B)</button>
+          </div>
+          <div class="control-row">
+            <label class="field" style="flex:1 1 320px;">
+              Raw 32-bit <code>la_capture.pasm</code> FIFO words (one hex word per line)
+              <textarea id="hex-input" spellcheck="false"></textarea>
+            </label>
+            <label class="field num-field">
+              Tol (± ticks)
+              <input id="hex-tol" type="number" min="0" max="15" value="2">
+            </label>
+          </div>
+        </div>
+
+        <!-- Run / Safety Controls -->
+        <div class="control-row" style="margin-bottom:0.65rem;">
+          <label class="field">
+            Cycle budget / trial
+            <select id="cycle-budget">
+              <option value="10000">10,000 cycles</option>
+              <option value="50000">50,000 cycles</option>
+              <option value="100000" selected>100,000 cycles (default)</option>
+              <option value="250000">250,000 cycles</option>
+            </select>
+          </label>
+          <button id="btn-run" class="btn btn-primary" type="button">Run Capture + Compile + Verify</button>
+          <button id="btn-stop" class="btn btn-stop" type="button" disabled>Stop</button>
+          <button id="btn-reset" class="btn" type="button">Reset Default</button>
+        </div>
+
+        <div class="status-bar" aria-live="polite">
+          <span id="run-badge" class="badge badge-neutral">Ready</span>
+          <span id="run-summary">Initializing compiled OCaml core…</span>
+        </div>
+        <div id="live-error" class="error-box" role="alert"></div>
+      </section>
+
+      <!-- Panel A: Raw Logic-Analyzer Capture Waveform -->
+      <section class="panel" aria-labelledby="cap-title">
+        <div class="panel-head">
+          <h2 id="cap-title">2. Raw logic-analyzer capture (Core 0 running <code>la_capture.pasm</code>)</h2>
+          <span id="cap-meta" class="muted"></span>
+        </div>
+        <div class="scope">
+          <svg id="svg-capture" viewBox="0 0 880 162" role="img" aria-label="Raw Core 0 logic-analyzer capture waveform"></svg>
+        </div>
+        <details>
+          <summary class="muted" style="cursor:pointer;">Inspect raw 32-bit Core 0 RX FIFO words (<code>la_capture</code> records)</summary>
+          <div style="margin-top:0.5rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-start;">
+            <pre id="raw-fifo-words" class="code-box" style="flex:1 1 300px; max-height:140px;"></pre>
+            <button id="btn-copy-fifo" class="btn btn-sm" type="button">Copy FIFO hex</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- Panel B: Learned Spec, SRAM Bank Usage, Compiled .pasm -->
+      <section class="panel" aria-labelledby="spec-title">
+        <div class="panel-head">
+          <h2 id="spec-title">3. Learned pulse specification, SRAM bank usage &amp; compiled <code>.pasm</code></h2>
+          <span id="spec-sha" class="badge badge-neutral"></span>
+        </div>
+        <div class="metrics-strip" id="spec-metrics"></div>
+        <div class="bank-wrap">
+          <div class="panel-head" style="margin-bottom:0.35rem;">
+            <strong style="font-size:0.86rem;">Core 1 instruction SRAM bank (256 words fixed)</strong>
+            <span id="bank-text" class="muted"></span>
+          </div>
+          <div class="bank-bar" aria-hidden="true">
+            <div id="live-bank-code" class="bank-code" style="width:0%"></div>
+          </div>
+          <div class="bank-legend">
+            <span id="live-bank-detail"></span>
+          </div>
+        </div>
+        <div class="panel-head" style="margin-bottom:0.45rem;">
+          <div class="subtabs" style="margin:0;">
+            <button id="code-tab-pasm" class="subtab" type="button" aria-pressed="true">Compiled .pasm</button>
+            <button id="code-tab-words" class="subtab" type="button" aria-pressed="false">Relocated SRAM words (Bank 1)</button>
+          </div>
+          <button id="btn-copy-code" class="btn btn-sm" type="button">Copy</button>
+        </div>
+        <pre id="code-view" class="code-box"></pre>
+      </section>
+
+      <!-- Panel C: Live Side-by-Side In-Tolerance vs Just-Out-of-Tolerance Waveforms -->
+      <section class="panel" aria-labelledby="verify-title">
+        <div class="panel-head">
+          <h2 id="verify-title">4. Live Core 1 substitution waveforms (Direct-loaded OCaml cycle model)</h2>
+          <span id="suite-score" class="badge badge-neutral"></span>
+        </div>
+        <div class="grid-2">
+          <!-- Accepted card -->
+          <div class="panel card-ok" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>In-tolerance request → Reply</h3>
+              <span id="in-outcome-badge" class="badge badge-ok">—</span>
+            </div>
+            <div class="control-row" style="margin-bottom:0.55rem;" id="in-select-wrap">
+              <label class="field" style="flex:1;">
+                Accepted trial
+                <select id="in-trial-select"></select>
+              </label>
+            </div>
+            <div class="scope">
+              <svg id="svg-in" viewBox="0 0 880 236" role="img" aria-label="In-tolerance live simulation waveform"></svg>
+            </div>
+            <p id="in-readout" class="muted" style="margin:0 0 0.55rem;"></p>
+            <table>
+              <thead><tr><th>Interval</th><th>Taught</th><th>Window</th><th>Sent</th></tr></thead>
+              <tbody id="in-table"></tbody>
+            </table>
+          </div>
+
+          <!-- Rejected / silent card -->
+          <div class="panel card-silent" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>Out-of-tolerance request → Silence</h3>
+              <span id="out-outcome-badge" class="badge badge-ok">—</span>
+            </div>
+            <div class="control-row" style="margin-bottom:0.55rem;" id="out-select-wrap">
+              <label class="field" style="flex:1;">
+                Rejection trial
+                <select id="out-trial-select"></select>
+              </label>
+            </div>
+            <div class="scope">
+              <svg id="svg-out" viewBox="0 0 880 236" role="img" aria-label="Out-of-tolerance silence live simulation waveform"></svg>
+            </div>
+            <p id="out-readout" class="muted" style="margin:0 0 0.55rem;"></p>
+            <table>
+              <thead><tr><th>Interval</th><th>Taught</th><th>Window</th><th>Sent</th></tr></thead>
+              <tbody id="out-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Full 13-trial table (Seed mode) -->
+        <div id="suite-table-wrap" style="margin-top:1.1rem;">
+          <h3>All 13 canonical trials for active sensor (click a row to inspect)</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Trial</th>
+                  <th>Sent widths (ticks)</th>
+                  <th>Expected</th>
+                  <th>Observed on uo[0]</th>
+                  <th>Cycles</th>
+                  <th>Check</th>
+                </tr>
+              </thead>
+              <tbody id="suite-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel D: One-click CLI Reproduction -->
+      <section class="panel" aria-labelledby="cli-title">
+        <div class="panel-head">
+          <h2 id="cli-title">5. Reproduce this exact lesson on real RTL or gate-level netlist</h2>
+          <span class="muted">Verified independently with Icarus Verilog + cocotb via <code>docs/judge/replay.py</code></span>
+        </div>
+        <div class="cli-card">
+          <div class="cli-head">
+            <span>Packaged gate-level netlist + slow-corner SDF (post-layout gate-level simulation)</span>
+            <button id="btn-copy-gl" class="btn btn-sm" type="button">Copy command</button>
+          </div>
+          <code id="cli-gl" class="cli-cmd"></code>
+        </div>
+        <div class="cli-card" style="margin-bottom:0;">
+          <div class="cli-head">
+            <span>Pinned public RTL + host pulse-teach compiler</span>
+            <button id="btn-copy-rtl" class="btn btn-sm" type="button">Copy command</button>
+          </div>
+          <code id="cli-rtl" class="cli-cmd"></code>
+        </div>
+        <p id="cli-custom-note" class="muted hidden" style="margin:0.6rem 0 0;">
+          Custom widths are compiled directly by the same <code>pe.pulse_teach</code> algorithm. To replay custom FIFO words locally, save the Raw FIFO hex above to <code>capture.hex</code> and run: <code>PYTHONPATH=tools python3 -m pe.pulse_teach capture.hex --tolerance &lt;T&gt; &gt; sensor.pasm</code>.
+        </p>
+      </section>
+    </section>
+
+    <!-- ================================================================ TAB 2: RECORDED POST-LAYOUT SDF -->
+    <section id="view-recorded" class="hidden" role="tabpanel" aria-labelledby="tab-recorded">
+      <div class="boundary-banner boundary-recorded">
+        <span class="badge badge-recorded">Recorded Post-Layout SDF Simulation</span>
+        <span id="recorded-pin-note">
+          Immutable archived gate-level and slow-corner SDF simulation traces pinned to public revision <code>90bdb465</code> (48 MHz, 20.834 ns clock). Edits in the Live JS Cycle Model never modify these records.
+        </span>
+      </div>
+
+      <section class="panel">
+        <div class="subtabs" role="tablist" aria-label="Pinned post-layout recordings">
+          <button id="rec-tab-pulse" class="subtab" role="tab" type="button" aria-selected="true">pulse-teach (Slow SDF · seed 20261126)</button>
+          <button id="rec-tab-reload" class="subtab" role="tab" type="button" aria-selected="false">live-reload (Functional &amp; Slow SDF)</button>
+          <button id="rec-tab-i2c" class="subtab" role="tab" type="button" aria-selected="false">i2c-autonomous (Functional &amp; Slow SDF)</button>
+        </div>
+
+        <!-- Recorded sub-tab 1: pulse-teach -->
+        <div id="rec-pane-pulse">
+          <div class="panel-head">
+            <h2>Recorded slow-corner SDF: <code>pulse-teach</code> (seed 20261126)</h2>
+            <a href="../../docs/pulse-teach/index.html">Open standalone inspector ↗</a>
+          </div>
+          <p class="muted" style="margin-top:0;">
+            Embedded traces below come from the archived Nov 2026 gate-level netlist (<code>453d0af7…</code>) annotated with slow-corner OpenSTA SDF delays at 48 MHz (<code>20,834 ps</code>/tick): exact requests elicited first rising edges at <code>70.85</code> and <code>65.85</code> ticks (taught: 68 and 63 ticks) with max reply width error <code>80 ps</code>. On the current 50 MHz <code>ttihp27a-rel1</code> netlist (<code>38deb232…</code>), the committed holdout receipt (<code>879826646236892377</code>) measures <code>280 ps</code> max reply width error. (In live seed runs on a fresh chip, <code>exact</code> and <code>recovered</code> send the same request, so 8/8 valid checks exercise 6 distinct request waveforms.)
+          </p>
+          <div class="control-row">
+            <label class="field">Sensor<select id="rec-pulse-sensor"></select></label>
+            <label class="field">Recorded trial<select id="rec-pulse-trial"></select></label>
+          </div>
+          <p id="rec-pulse-source" class="muted" style="margin:0 0 0.4rem;"></p>
+          <div class="scope">
+            <svg id="svg-rec-pulse" viewBox="0 0 880 236" role="img" aria-label="Recorded slow-corner SDF pulse-teach waveform"></svg>
+          </div>
+          <p id="rec-pulse-readout" class="muted"></p>
+          <table>
+            <thead><tr><th>Interval</th><th>Taught</th><th>Accepted range</th><th>Sent</th></tr></thead>
+            <tbody id="rec-pulse-table"></tbody>
+          </table>
+        </div>
+
+        <!-- Recorded sub-tab 2: live-reload -->
+        <div id="rec-pane-reload" class="hidden">
+          <div class="panel-head">
+            <h2>Recorded post-layout simulation: <code>live-reload</code> (Core 2 reloaded while UART &amp; I²C run)</h2>
+            <a href="../../docs/sent-fast/live-reload/index.html">Open standalone inspector ↗</a>
+          </div>
+          <div class="control-row">
+            <label class="field">
+              Corner
+              <select id="rec-reload-corner">
+                <option value="slow">Slow-corner SDF</option>
+                <option value="functional">Packaged functional netlist</option>
+              </select>
+            </label>
+            <label class="field">
+              Window
+              <select id="rec-reload-window">
+                <option value="all">Full trace</option>
+                <option value="0">Window 1: Load SENT (77 words)</option>
+                <option value="1">Window 2: Restore UART (14 words)</option>
+              </select>
+            </label>
+          </div>
+          <div class="metrics-strip" id="rec-reload-metrics"></div>
+          <div class="scope">
+            <svg id="svg-rec-reload" viewBox="0 0 880 216" role="img" aria-label="Recorded live-reload UART, I2C SCL, and Core 2 bank-write waveforms"></svg>
+          </div>
+          <p id="rec-reload-readout" class="muted"></p>
+        </div>
+
+        <!-- Recorded sub-tab 3: i2c-autonomous -->
+        <div id="rec-pane-i2c" class="hidden">
+          <div class="panel-head">
+            <h2>Recorded post-layout simulation: <code>i2c-autonomous</code> (400 kHz EEPROM snapshot &amp; 28/28 recovery)</h2>
+            <a href="../../docs/i2c-autonomous/index.html">Open standalone inspector ↗</a>
+          </div>
+          <div class="metrics-strip" id="rec-i2c-metrics"></div>
+          <div class="bank-wrap">
+            <div class="panel-head" style="margin-bottom:0.35rem;">
+              <strong style="font-size:0.86rem;">Core 1 instruction SRAM bank (256 words)</strong>
+              <span id="rec-i2c-bank-text" class="muted"></span>
+            </div>
+            <div class="bank-bar" aria-hidden="true">
+              <div id="rec-i2c-code" class="bank-code"></div>
+              <div id="rec-i2c-table" class="bank-table"></div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:0.85rem;">
+            <div>
+              <h3>Recorded I²C replay transfer</h3>
+              <div class="control-row">
+                <label class="field">
+                  Corner
+                  <select id="rec-i2c-corner">
+                    <option value="slow">Slow-corner SDF</option>
+                    <option value="functional">Packaged functional netlist</option>
+                  </select>
+                </label>
+                <label class="field" style="flex:1;">
+                  Transfer (13 recorded)
+                  <select id="rec-i2c-transfer"></select>
+                </label>
+              </div>
+              <p id="rec-i2c-transfer-info" class="muted"></p>
+              <h3>12 learned registers (addr 0x52)</h3>
+              <div id="rec-i2c-regs" class="reg-grid"></div>
+            </div>
+            <div>
+              <h3>Interrupted-byte recovery (28 / 28 identical across functional &amp; slow SDF)</h3>
+              <p class="muted" style="margin-top:0;">
+                Pointer initialized to <code>0x12</code> (value <code>0x71</code>). Every 1–7 bit interrupted prefix followed by Repeated START or STOP+START returned byte <code>0x71</code> with identical clock counts.
+              </p>
+              <div style="max-height:240px; overflow-y:auto;">
+                <table>
+                  <thead><tr><th>Interrupted</th><th>Bits</th><th>Boundary</th><th>Clocks</th><th>Read byte</th></tr></thead>
+                  <tbody id="rec-i2c-recovery"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="site-footer">
+      <span>100% offline self-contained static artifact · zero external CDNs/fonts · zero source maps · works identically via <code>file://</code> and HTTP.</span>
+      <span id="footer-pin"></span>
+    </footer>
+  </main>
+</body>
+</html>

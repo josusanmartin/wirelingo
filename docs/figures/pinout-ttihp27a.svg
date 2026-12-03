@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 594" width="1140" height="594" fill="#141923" role="img" aria-label="Wirelingo Tiny Tapeout 8x4 Pinout and Multiplexing">
+<title>Wirelingo Tiny Tapeout 8x4 Pinout and Multiplexing</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1139" height="593" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">PACKAGE PINOUT &amp; PAD MULTIPLEXING</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Tiny Tapeout 8×4 Signal Map — 24 Digital I/O Pads + Dual-Mode Host QSPI</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Mapping between Tiny Tapeout tile pins (ui/uo/uio), 32-pin internal space (P0–P31), QSPI host port, SYNC_BYPASS, and LATE_CLOCK</text>
+<line x1="24" y1="81" x2="1116" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="892.2" y="17" width="223.8" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="1004.1" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">24 DIGITAL PADS · 8 VIRTUAL</text>
+<rect x="385" y="110" width="370" height="358" rx="10" fill="#141923" stroke="#334155" stroke-width="2.0"/>
+<rect x="397" y="122" width="346" height="334" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1.0"/>
+<circle cx="419" cy="144" r="7" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="570.0" y="168" text-anchor="middle" class="kicker" fill="#93C5FD">TINY TAPEOUT TTIHP27A · 8×4 TILES</text>
+<text x="570.0" y="198" text-anchor="middle" class="title" font-size="25" fill="#FFFFFF">WIRELINGO</text>
+<text x="570.0" y="219" text-anchor="middle" class="mono" font-size="11.5" fill="#E2E8F0">tt_um_josusanmartin_protoemu</text>
+<text x="570.0" y="238" text-anchor="middle" class="mono" font-size="10.8" fill="#7DD3FC">ID = 0x50453303  (3 Banks · 3 Cores · v0.3)</text>
+<rect x="411" y="258" width="94" height="58" rx="4" fill="#0F172A" stroke="#60A5FA" stroke-width="1.3"/>
+<text x="458" y="283" text-anchor="middle" class="mono" font-size="10.2" font-weight="700" fill="#60A5FA">Core 0 + Line</text>
+<text x="458" y="303" text-anchor="middle" class="tiny" fill="#CBD5E1">256×32 SRAM</text>
+<rect x="523" y="258" width="94" height="58" rx="4" fill="#0F172A" stroke="#2DD4BF" stroke-width="1.3"/>
+<text x="570" y="283" text-anchor="middle" class="mono" font-size="10.2" font-weight="700" fill="#2DD4BF">Core 1</text>
+<text x="570" y="303" text-anchor="middle" class="tiny" fill="#CBD5E1">256×32 SRAM</text>
+<rect x="635" y="258" width="94" height="58" rx="4" fill="#0F172A" stroke="#FB923C" stroke-width="1.3"/>
+<text x="682" y="283" text-anchor="middle" class="mono" font-size="10.2" font-weight="700" fill="#FB923C">Core 2</text>
+<text x="682" y="303" text-anchor="middle" class="tiny" fill="#CBD5E1">256×32 SRAM</text>
+<rect x="411" y="332" width="318" height="46" rx="4" fill="#0F172A" stroke="#C4B5FD" stroke-width="1.2"/>
+<text x="570.0" y="351" text-anchor="middle" class="mono" font-size="11.0" font-weight="700" fill="#DDD6FE">Source-Sync SPI / QSPI Host Port</text>
+<text x="570.0" y="368" text-anchor="middle" class="tiny" fill="#CBD5E1">193 Mbit/s quad RTL @ 50 MHz · clk/2 board reads</text>
+<rect x="411" y="390" width="152" height="46" rx="4" fill="#0F172A" stroke="#5EEAD4" stroke-width="1.1"/>
+<text x="487" y="409" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#5EEAD4">SYNC_BYPASS</text>
+<text x="487" y="426" text-anchor="middle" class="tiny" fill="#CBD5E1">1-flop vs 2-flop age</text>
+<rect x="577" y="390" width="152" height="46" rx="4" fill="#0F172A" stroke="#FDBA74" stroke-width="1.1"/>
+<text x="653" y="409" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#FDBA74">LATE_CLOCK</text>
+<text x="653" y="426" text-anchor="middle" class="tiny" fill="#CBD5E1">64 pin_out/oe flops</text>
+<line x1="354" y1="147" x2="385" y2="147" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="134" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="134" width="66" height="27" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.1"/>
+<text x="319" y="152" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#4C1D95">ui[7]</text>
+<text x="32" y="152" class="mono" font-size="10.5" font-weight="700" fill="#4C1D95">CS_n</text>
+<text x="104" y="152" class="sm" font-size="10.2" fill="#475569">Host SPI chip select (active low)</text>
+<line x1="354" y1="185" x2="385" y2="185" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="172" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="172" width="66" height="27" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.1"/>
+<text x="319" y="190" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#4C1D95">ui[6]</text>
+<text x="32" y="190" class="mono" font-size="10.5" font-weight="700" fill="#4C1D95">SCK</text>
+<text x="104" y="190" class="sm" font-size="10.2" fill="#475569">Host SPI clk (Mode 0, src-sync)</text>
+<line x1="354" y1="223" x2="385" y2="223" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="210" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="210" width="66" height="27" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.1"/>
+<text x="319" y="228" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#4C1D95">ui[5]</text>
+<text x="32" y="228" class="mono" font-size="10.5" font-weight="700" fill="#4C1D95">MOSI/IO3</text>
+<text x="104" y="228" class="sm" font-size="10.2" fill="#475569">Host 1b MOSI or Quad IO3 in</text>
+<line x1="354" y1="261" x2="385" y2="261" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="248" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="248" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="319" y="266" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">ui[4]</text>
+<text x="32" y="266" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P20 / IO2</text>
+<text x="104" y="266" class="sm" font-size="10.2" fill="#475569">Protocol in (or Quad IO2 in)</text>
+<line x1="354" y1="299" x2="385" y2="299" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="286" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="286" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="319" y="304" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">ui[3]</text>
+<text x="32" y="304" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P19 / IO1</text>
+<text x="104" y="304" class="sm" font-size="10.2" fill="#475569">Protocol in (or Quad IO1 in)</text>
+<line x1="354" y1="337" x2="385" y2="337" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="324" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="324" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="319" y="342" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">ui[2]</text>
+<text x="32" y="342" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P18 / IO0</text>
+<text x="104" y="342" class="sm" font-size="10.2" fill="#475569">Protocol in (or Quad IO0 in)</text>
+<line x1="354" y1="375" x2="385" y2="375" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="362" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="362" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="319" y="380" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">ui[1]</text>
+<text x="32" y="380" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P17</text>
+<text x="104" y="380" class="sm" font-size="10.2" fill="#475569">Protocol in (SYNC_BYP capable)</text>
+<line x1="354" y1="413" x2="385" y2="413" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="24" y="400" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="286" y="400" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="319" y="418" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">ui[0]</text>
+<text x="32" y="418" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P16</text>
+<text x="104" y="418" class="sm" font-size="10.2" fill="#475569">Protocol in (SYNC_BYP capable)</text>
+<line x1="755" y1="147" x2="786" y2="147" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="134" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="134" width="66" height="27" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.1"/>
+<text x="821" y="152" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#4C1D95">uo[7]</text>
+<text x="860" y="152" class="mono" font-size="10.5" font-weight="700" fill="#4C1D95">MISO/IO3</text>
+<text x="932" y="152" class="sm" font-size="10.2" fill="#475569">Host 1b MISO or Quad IO3 out</text>
+<line x1="755" y1="185" x2="786" y2="185" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="172" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="172" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="821" y="190" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">uo[6]</text>
+<text x="860" y="190" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P14 / IO2</text>
+<text x="932" y="190" class="sm" font-size="10.2" fill="#475569">Protocol out (Quad IO2 on reads)</text>
+<line x1="755" y1="223" x2="786" y2="223" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="210" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="210" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="821" y="228" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">uo[5]</text>
+<text x="860" y="228" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P13 / IO1</text>
+<text x="932" y="228" class="sm" font-size="10.2" fill="#475569">Protocol out (Quad IO1 on reads)</text>
+<line x1="755" y1="261" x2="786" y2="261" stroke="#C2410C" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="248" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="248" width="66" height="27" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="821" y="266" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#7C2D12">uo[4]</text>
+<text x="860" y="266" class="mono" font-size="10.5" font-weight="700" fill="#7C2D12">P12 / IO0</text>
+<text x="932" y="266" class="sm" font-size="10.2" fill="#475569">Protocol out (Quad IO0 on reads)</text>
+<line x1="755" y1="299" x2="786" y2="299" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="286" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="286" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="821" y="304" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">uo[3]</text>
+<text x="860" y="304" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P11</text>
+<text x="932" y="304" class="sm" font-size="10.2" fill="#475569">Dedicated protocol output</text>
+<line x1="755" y1="337" x2="786" y2="337" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="324" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="324" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="821" y="342" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">uo[2]</text>
+<text x="860" y="342" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P10</text>
+<text x="932" y="342" class="sm" font-size="10.2" fill="#475569">Dedicated protocol output</text>
+<line x1="755" y1="375" x2="786" y2="375" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="362" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="362" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="821" y="380" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">uo[1]</text>
+<text x="860" y="380" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P9</text>
+<text x="932" y="380" class="sm" font-size="10.2" fill="#475569">Dedicated protocol output</text>
+<line x1="755" y1="413" x2="786" y2="413" stroke="#1D4ED8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="788" y="400" width="328" height="27" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="788" y="400" width="66" height="27" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="821" y="418" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">uo[0]</text>
+<text x="860" y="418" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A">P8</text>
+<text x="932" y="418" class="sm" font-size="10.2" fill="#475569">Dedicated protocol output</text>
+<rect x="24" y="441" width="328" height="27" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1.0"/>
+<text x="36" y="458.5" class="mono" font-size="10.6" font-weight="600" fill="#141923">clk (50/48 MHz)  ·  rst_n (async)  ·  ena</text>
+<rect x="788" y="441" width="328" height="27" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1.0"/>
+<text x="800" y="458.5" class="mono" font-size="10.6" font-weight="600" fill="#141923">P24–P31 = Virtual Pins V0–V7 (on-chip)</text>
+<text x="24" y="490" class="kicker" fill="#134E4A">BIDIRECTIONAL PROTOCOL PADS  (OPEN-DRAIN OD_MASK[7:0] + SYNC_BYPASS[7:0])</text>
+<line x1="570.0" y1="468" x2="570.0" y2="502" stroke="#0F766E" stroke-width="1.8"/>
+<line x1="89.0" y1="502" x2="1055.0" y2="502" stroke="#0F766E" stroke-width="1.3"/>
+<line x1="89.0" y1="502" x2="89.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="24" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="89.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[0] ↔ P0</text>
+<text x="89.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">SDA / D+ / RX0</text>
+<text x="89.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="227.0" y1="502" x2="227.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="162" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="227.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[1] ↔ P1</text>
+<text x="227.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">SCL / D- / RX1</text>
+<text x="227.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="365.0" y1="502" x2="365.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="300" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="365.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[2] ↔ P2</text>
+<text x="365.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">MOSI / RX0*</text>
+<text x="365.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="503.0" y1="502" x2="503.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="438" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="503.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[3] ↔ P3</text>
+<text x="503.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">MISO / RX1*</text>
+<text x="503.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="641.0" y1="502" x2="641.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="576" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="641.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[4] ↔ P4</text>
+<text x="641.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">CRS_DV / IO</text>
+<text x="641.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="779.0" y1="502" x2="779.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="714" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="779.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[5] ↔ P5</text>
+<text x="779.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">General IO</text>
+<text x="779.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="917.0" y1="502" x2="917.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="852" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="917.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[6] ↔ P6</text>
+<text x="917.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">General IO</text>
+<text x="917.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<line x1="1055.0" y1="502" x2="1055.0" y2="514" stroke="#0F766E" stroke-width="1.2"/>
+<rect x="990" y="514" width="130" height="50" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="1055.0" y="533" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#134E4A">uio[7] ↔ P7</text>
+<text x="1055.0" y="548" text-anchor="middle" class="sm" font-size="10.0" fill="#475569">General IO</text>
+<text x="1055.0" y="560" text-anchor="middle" class="tiny" fill="#64748B">OD · SYNC_BYP</text>
+<text x="24" y="582" class="tiny" fill="#64748B">* Example board roles only — every P0–P20 pad is software-assignable. When HOSTCFG.QUAD_EN=0, ui[4:2] and uo[6:4] serve protocol cores full-time.</text>
+</svg>

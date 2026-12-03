@@ -1,4 +1,12 @@
-"""Replay an 8×4 demonstration on RTL or the hash-checked release netlist."""
+"""Replay an 8x4 demonstration on RTL or the hash-checked release netlist.
+
+Runs at 20.834 ns (48.0 MHz). The 50.0 MHz (20.0 ns) slow-corner closure is
+established separately by OpenSTA, the 83/83 extended functional GL suite, and
+the timed slow-corner SDF suites (flow/gl_sdf_test.sh and bench/speed_challenge/).
+Works from a full Git clone, a --depth 1 shallow clone, or a GitHub ZIP archive
+(consistency-checking staged source and fixture files against the in-tree
+docs/judge/source-manifest.json when Git history for SOURCE_REVISION is unavailable).
+"""
 
 import argparse
 from dataclasses import dataclass
@@ -17,8 +25,13 @@ from sdf_identity import verify_sdf
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE_REVISION = "90bdb465f4070cb053211245b1f5cebdd4667d8b"
+SOURCE_REVISION = "ad8f124ce2895b022787e861bcf24ae5cc8ede01"
+SOURCE_MANIFEST = HERE / "source-manifest.json"
 RELEASE_MANIFEST = "evidence/8x4-release-expected.json"
+SNAPSHOT_ROOTS = (
+    "src", "tools", "test", "firmware", RELEASE_MANIFEST,
+    "flow/release_expected.py", "flow/build_manifest.py", "flow/sdf_prep.py",
+)
 
 
 @dataclass(frozen=True)
@@ -49,19 +62,112 @@ DEMOS = {
          "docs/baseline-protocols/i2c_controller.py"),
         ("i2c_snapshot.json", "i2c_snapshot_capture.hex", "i2c_recovery.json"),
     ),
+    "bmc8": Demo(
+        "cold-bmc8", "bmc8_demo", ("test_bmc8_withheld_suite",),
+        ("docs/cold-bmc8/bmc8_demo.py", "docs/cold-bmc8/oracle.py",
+         "docs/cold-bmc8/load_bmc8.py", "docs/cold-bmc8/bmc8_rx.pasm",
+         "docs/cold-bmc8/bmc8_tx.pasm"),
+        ("bmc8_receipt.json",),
+    ),
 }
 
 
-def snapshot(repository, scratch, output, demo):
-    git = ["git", "-C", repository]
-    files = subprocess.check_output(
-        [*git, "ls-tree", "-rz", "--name-only", SOURCE_REVISION, "--", "src", "tools",
-         "test", "firmware", RELEASE_MANIFEST, "flow/release_expected.py",
-         "flow/build_manifest.py", "flow/sdf_prep.py"],
-        text=True,
-    ).split("\0")
-    files = [path for path in files if path and not path.startswith("firmware/swd")
-             and path not in ("tools/pe/swd.py", "test/model/test_swd.py")]
+def _filtered_paths(paths: list[str]) -> list[str]:
+    return [
+        path for path in paths
+        if path and not path.startswith("firmware/swd")
+        and path not in ("tools/pe/swd.py", "test/model/test_swd.py")
+    ]
+
+
+def _git_has_revision(repository: Path, rev: str) -> bool:
+    proc = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return proc.returncode == 0
+
+
+def write_source_manifest(repository: Path, rev: str) -> None:
+    """Generate docs/judge/source-manifest.json for shallow-clone and ZIP replays."""
+    git = ["git", "-C", str(repository)]
+    files = _filtered_paths(
+        subprocess.check_output(
+            [*git, "ls-tree", "-rz", "--name-only", rev, "--", *SNAPSHOT_ROOTS],
+            text=True,
+        ).split("\0")
+    )
+    fixture_set = sorted({rel for d in DEMOS.values() for rel in d.fixtures})
+    all_paths = sorted(set(files) | set(fixture_set))
+    digests: dict[str, str] = {}
+    for rel in all_paths:
+        blob = subprocess.check_output([*git, "show", f"{rev}:{rel}"])
+        digests[rel] = hashlib.sha256(blob).hexdigest()
+    manifest = {
+        "source_revision": rev,
+        "snapshot_files": sorted(files),
+        "sha256": digests,
+    }
+    SOURCE_MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"Wrote {SOURCE_MANIFEST} ({len(digests)} files pinned to {rev[:12]}).")
+
+
+def _snapshot_from_manifest(repository: Path, scratch: Path, output: Path, demo: Demo) -> Path:
+    if not SOURCE_MANIFEST.is_file():
+        raise ValueError(
+            f"Git commit {SOURCE_REVISION[:7]} is not in {repository} (shallow clone or ZIP) "
+            f"and {SOURCE_MANIFEST.name} is missing. Run from a full Git clone."
+        )
+    manifest = json.loads(SOURCE_MANIFEST.read_text())
+    if manifest.get("source_revision") != SOURCE_REVISION:
+        raise ValueError(
+            f"{SOURCE_MANIFEST.name} revision {manifest.get('source_revision', '')[:7]} "
+            f"does not match SOURCE_REVISION {SOURCE_REVISION[:7]}"
+        )
+    expected = manifest["sha256"]
+    source = scratch / "source"
+    source.mkdir()
+
+    def copy_checked(rel: str, root: Path) -> bytes:
+        src = root / rel
+        if not src.is_file():
+            raise ValueError(f"missing pinned file {rel} in {root}")
+        data = src.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        exp = expected.get(rel)
+        if exp is None:
+            raise ValueError(f"file {rel} is absent from {SOURCE_MANIFEST.name}")
+        if digest != exp:
+            raise ValueError(f"digest mismatch for {rel} against pinned revision {SOURCE_REVISION[:7]}")
+        target = source / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        return data
+
+    for rel in manifest["snapshot_files"]:
+        copy_checked(rel, repository)
+
+    receipt = []
+    fixture_root = HERE.parents[1]
+    for rel in demo.fixtures:
+        data = copy_checked(rel, fixture_root)
+        receipt.append(f"{hashlib.sha256(data).hexdigest()}  {Path(rel).name}")
+    (output / "fixture-digests.txt").write_text("\n".join(receipt) + "\n")
+    (output / "revision.txt").write_text(f"{SOURCE_REVISION} (consistency-checked via {SOURCE_MANIFEST.name})\n")
+    return source
+
+
+def snapshot(repository: Path, scratch: Path, output: Path, demo: Demo) -> Path:
+    if not _git_has_revision(repository, SOURCE_REVISION):
+        return _snapshot_from_manifest(repository, scratch, output, demo)
+
+    git = ["git", "-C", str(repository)]
+    files = _filtered_paths(
+        subprocess.check_output(
+            [*git, "ls-tree", "-rz", "--name-only", SOURCE_REVISION, "--", *SNAPSHOT_ROOTS],
+            text=True,
+        ).split("\0")
+    )
     archive = scratch / "source.tar"
     subprocess.run([*git, "archive", f"--output={archive}", SOURCE_REVISION, "--", *files], check=True)
     source = scratch / "source"
@@ -72,6 +178,14 @@ def snapshot(repository, scratch, output, demo):
     receipt = []
     for relative in demo.fixtures:
         contents = (HERE.parents[1] / relative).read_bytes()
+        expected_blob = subprocess.run(
+            [*git, "show", f"{SOURCE_REVISION}:{relative}"],
+            capture_output=True,
+        )
+        if expected_blob.returncode != 0:
+            raise ValueError(f"fixture {relative} missing from pinned revision {SOURCE_REVISION[:7]}")
+        if contents != expected_blob.stdout:
+            raise ValueError(f"fixture digest mismatch for {relative} against pinned revision {SOURCE_REVISION[:7]}")
         target = source / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(contents)
@@ -114,7 +228,9 @@ def stage_artifact(artifact, source, scratch, output):
             cwd=source, stdout=receipt, stderr=subprocess.STDOUT,
         )
     if result.returncode:
-        raise ValueError("release artifact identity check failed (see identity.txt)")
+        detail = (output / "identity.txt").read_text().strip().splitlines()
+        msg = detail[-1] if detail else "hash mismatch"
+        raise ValueError(f"release artifact identity check failed: {msg}")
     return netlist
 
 
@@ -141,10 +257,12 @@ def stage_models(pdk, source, scratch, output):
     return staged
 
 
-def stage_delays(sdf, netlist, source, scratch, output):
+def stage_delays(sdf, netlist, source, scratch, output, expected_corner="slow"):
     manifest = json.loads((HERE / "sdf-public.json").read_text())
     raw = sdf.read_bytes()
     corner, digest = verify_sdf(raw, manifest["sdf_sha256_without_date"])
+    if expected_corner and corner != expected_corner:
+        raise ValueError(f"SDF corner mismatch: expected {expected_corner}, got {corner}")
     (output / "sdf-identity.txt").write_text(f"{corner}-corner SDF without DATE: {digest}\n")
     original = scratch / "raw.sdf"
     original.write_bytes(raw)
@@ -169,12 +287,21 @@ def check_annotation(log, sdf):
         raise ValueError(f"SDF annotation entry missing or repeated (see {log.name})")
 
 
-def replay(source, output, name, demo, netlist, pdk, sdf, seed=None):
+def replay(source, output, name, demo, netlist, pdk, sdf, seed=None, corner="slow"):
     test = source / "test"
     log = output / f"{name}.log"
     xml = f"{name}.xml"
     env = {**os.environ, "PWD": str(test), "PYTHONPATH": str(source / "docs" / demo.directory),
            "WIRELINGO_DEMO_DELAYED": "1" if sdf else "0"}
+    if netlist:
+        expected = json.loads((source / RELEASE_MANIFEST).read_text())
+        env["BMC8_NETLIST_SHA256"] = expected.get("netlist_sha256", "")
+        corner_names = {
+            "slow": "nom_slow_1p08V_125C",
+            "typ": "nom_typ_1p20V_25C",
+            "fast": "nom_fast_1p32V_m40C",
+        }
+        env["BMC8_SDF_CORNER"] = corner_names.get(corner, corner) if sdf else "functional"
     if seed is not None:
         env["WIRELINGO_PULSE_SEED"] = str(seed)
     backend = ["GATES=no"]
@@ -206,15 +333,28 @@ def main():
                         help="demonstration to run (default: live-reload)")
     parser.add_argument("--seed", type=lambda value: int(value, 0),
                         help="choose the pulse-teach training waveforms (decimal or 0x hex)")
-    parser.add_argument("--source", type=Path, required=True,
-                        help=f"Wirelingo Git checkout containing public revision {SOURCE_REVISION[:7]}")
-    parser.add_argument("--rtl", action="store_true", help="run the pinned public RTL")
+    parser.add_argument("--source", type=Path,
+                        help=f"Wirelingo checkout (full clone, shallow clone, or ZIP; pinned to {SOURCE_REVISION[:7]})")
+    parser.add_argument("--rtl", action="store_true", help="run the pinned public RTL (48 MHz / 20.834 ns)")
     parser.add_argument("--release-artifact", type=Path,
                         help="tt_submission ZIP or extracted directory from the public GDS build")
     parser.add_argument("--pdk-root", type=Path, help="directory containing the hash-checked IHP models")
     parser.add_argument("--sdf", type=Path, help="hash-checked raw OpenSTA delay file")
-    parser.add_argument("--out", type=Path, required=True, help="new directory for logs, receipts and traces")
+    parser.add_argument("--corner", choices=("slow", "typ", "fast"), default="slow",
+                        help="required SDF corner when --sdf is passed (default: slow)")
+    parser.add_argument("--out", type=Path, help="new directory for logs, receipts and traces")
+    parser.add_argument("--write-manifest", action="store_true",
+                        help="maintainer helper: regenerate source-manifest.json from SOURCE_REVISION")
     args = parser.parse_args()
+
+    if args.write_manifest:
+        if not args.source:
+            parser.error("--write-manifest requires --source")
+        write_source_manifest(args.source, SOURCE_REVISION)
+        return
+
+    if not args.source or not args.out:
+        parser.error("--source and --out are required")
     if args.seed is not None and args.demo != "pulse-teach":
         parser.error("--seed selects training waveforms for --demo pulse-teach")
     if args.rtl and any((args.release_artifact, args.pdk_root, args.sdf)):
@@ -224,8 +364,11 @@ def main():
 
     demo = DEMOS[args.demo]
     output = args.out.resolve()
+    created_out = False
+    sim_started = False
     try:
         output.mkdir()
+        created_out = True
         with tempfile.TemporaryDirectory(prefix="wirelingo-live-reload-") as directory:
             scratch = Path(directory)
             source = snapshot(args.source, scratch, output, demo)
@@ -234,12 +377,17 @@ def main():
                 netlist = stage_artifact(args.release_artifact, source, scratch, output)
                 pdk = stage_models(args.pdk_root, source, scratch, output)
                 if args.sdf:
-                    netlist, delays = stage_delays(args.sdf, netlist, source, scratch, output)
-            replay(source, output, args.demo, demo, netlist, pdk, delays, args.seed)
+                    netlist, delays = stage_delays(args.sdf, netlist, source, scratch, output, args.corner)
+            sim_started = True
+            replay(source, output, args.demo, demo, netlist, pdk, delays, args.seed, args.corner)
     except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as exc:
+        # Clean up preflight-only output dirs so retries with fixed inputs don't hit FileExistsError;
+        # keep output once simulation starts so simulation logs are preserved for diagnosis.
+        if created_out and not sim_started:
+            shutil.rmtree(output, ignore_errors=True)
         parser.exit(1, f"Replay failed: {exc}\n")
     mode = "RTL" if args.rtl else "Gate-level"
-    print(f"{mode} {args.demo} replay passed. Results in {output}")
+    print(f"{mode} {args.demo} replay passed (20.834 ns / 48 MHz). Results in {output}")
 
 
 if __name__ == "__main__":

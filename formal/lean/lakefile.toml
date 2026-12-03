@@ -1,6 +1,6 @@
 name = "wirelingo"
 version = "0.1.0"
-defaultTargets = ["Wirelingo", "wait_probe", "event_probe", "gating_probe"]
+defaultTargets = ["Wirelingo", "wait_probe", "event_probe", "gating_probe", "uart_tx_cert_check"]
 moreLeanArgs = ["-DwarningAsError=true"]
 
 [[lean_lib]]
@@ -17,3 +17,7 @@ root = "EventMain"
 [[lean_exe]]
 name = "gating_probe"
 root = "GatingMain"
+
+[[lean_exe]]
+name = "uart_tx_cert_check"
+root = "UartTxCertMain"

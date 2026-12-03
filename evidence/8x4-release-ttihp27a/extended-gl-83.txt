@@ -1,0 +1,14 @@
+# Extended functional gate-level verification on ttihp27a netlist 38deb232f35d7ca0...
+# Simulator: Icarus Verilog 14.0 + cocotb 2.1.0 + native sigrok-cli 0.7.2 (for test_blind and test_post_freeze)
+# Profile: PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 GATES=yes IMEM=sram
+
+test_hostport_edges :  3 /  3 PASS
+test_eth10_48       :  3 /  3 PASS  (incl. concurrent 48 MHz Full-Speed USB + 10BASE-T Ethernet)
+test_blind          : 17 / 17 PASS  (incl. sigrok-cli parallel decoder)
+test_post_freeze    : 16 / 16 PASS  (incl. sigrok-cli DMX512, I2S, PWM, NEC, Wiegand, LIN, DALI, Modbus, MIDI, CEC, ISO7816, SMBus/I2C, RC-5)
+test_blind2_a       :  9 /  9 PASS
+test_blind2_b       : 12 / 12 PASS
+test_blind2_c       : 10 / 10 PASS
+test_blind2_d       : 13 / 13 PASS
+---------------------------------
+TOTAL               : 83 / 83 PASS (0 failures, 0 skips)

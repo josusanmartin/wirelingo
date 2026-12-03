@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 744" width="1120" height="744" fill="#141923" role="img" aria-label="Wirelingo ISA v0.3 32-bit Instruction Encoding Matrix">
+<title>Wirelingo ISA v0.3 32-bit Instruction Encoding Matrix</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="743" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">ISA v0.3 MACHINE ENCODING MATRIX  (VERIFIED AGAINST tools/pe/isa.py)</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Fixed-Width 32-Bit Instruction Word Format — All 14 Opcodes</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Uniform [31:27] opcode and [26:19] side-set/delay across every instruction; v0.3 extensions occupy previously reserved bits</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="887.0" y="17" width="209.0" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="991.5" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">32-BIT FIXED · 14 OPCODES</text>
+<text x="24" y="110" class="kicker" fill="#475569">MNEMONIC</text>
+<text x="166.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">31</text>
+<line x1="152.0" y1="112" x2="152.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="196.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">30</text>
+<line x1="181.4" y1="112" x2="181.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="225.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">29</text>
+<line x1="210.8" y1="112" x2="210.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="254.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">28</text>
+<line x1="240.2" y1="112" x2="240.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="284.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">27</text>
+<line x1="269.6" y1="112" x2="269.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="313.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">26</text>
+<line x1="299.0" y1="112" x2="299.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="343.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">25</text>
+<line x1="328.4" y1="112" x2="328.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="372.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">24</text>
+<line x1="357.8" y1="112" x2="357.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="401.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">23</text>
+<line x1="387.2" y1="112" x2="387.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="431.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">22</text>
+<line x1="416.6" y1="112" x2="416.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="460.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">21</text>
+<line x1="446.0" y1="112" x2="446.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="490.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">20</text>
+<line x1="475.4" y1="112" x2="475.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="519.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">19</text>
+<line x1="504.8" y1="112" x2="504.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="548.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">18</text>
+<line x1="534.2" y1="112" x2="534.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="578.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">17</text>
+<line x1="563.6" y1="112" x2="563.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="607.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">16</text>
+<line x1="593.0" y1="112" x2="593.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="637.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">15</text>
+<line x1="622.4" y1="112" x2="622.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="666.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">14</text>
+<line x1="651.8" y1="112" x2="651.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="695.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">13</text>
+<line x1="681.2" y1="112" x2="681.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="725.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">12</text>
+<line x1="710.6" y1="112" x2="710.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="754.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">11</text>
+<line x1="740.0" y1="112" x2="740.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="784.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">10</text>
+<line x1="769.4" y1="112" x2="769.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="813.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">9</text>
+<line x1="798.8" y1="112" x2="798.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="842.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">8</text>
+<line x1="828.2" y1="112" x2="828.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="872.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">7</text>
+<line x1="857.6" y1="112" x2="857.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="901.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">6</text>
+<line x1="887.0" y1="112" x2="887.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="931.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">5</text>
+<line x1="916.4" y1="112" x2="916.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="960.5" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">4</text>
+<line x1="945.8" y1="112" x2="945.8" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="989.9" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">3</text>
+<line x1="975.2" y1="112" x2="975.2" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="1019.3" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">2</text>
+<line x1="1004.6" y1="112" x2="1004.6" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="1048.7" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">1</text>
+<line x1="1034.0" y1="112" x2="1034.0" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<text x="1078.1" y="106" text-anchor="middle" class="tiny" font-weight="600" fill="#64748B">0</text>
+<line x1="1063.4" y1="112" x2="1063.4" y2="636" stroke="#E2E6EE" stroke-width="0.7"/>
+<line x1="153.0" y1="92" x2="298.0" y2="92" stroke="#141923" stroke-width="1.4"/>
+<text x="225.5" y="89" text-anchor="middle" class="tiny" font-weight="700" fill="#141923">OPCODE [31:27]</text>
+<line x1="300.0" y1="92" x2="533.2" y2="92" stroke="#4C1D95" stroke-width="1.4"/>
+<text x="416.6" y="89" text-anchor="middle" class="tiny" font-weight="700" fill="#4C1D95">SIDE-SET / DELAY [26:19]</text>
+<line x1="535.2" y1="92" x2="1091.8" y2="92" stroke="#1E3A8A" stroke-width="1.4"/>
+<text x="813.5" y="89" text-anchor="middle" class="tiny" font-weight="700" fill="#1E3A8A">OPERAND PAYLOAD [18:0]</text>
+<text x="24" y="143" class="mono" font-size="12.2" font-weight="700" fill="#141923">JMP</text>
+<rect x="152.5" y="126" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="143" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00000 (0)</text>
+<rect x="299.5" y="126" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="143" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="126" width="116.6" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="593.0" y="143" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">cond</text>
+<rect x="652.3" y="126" width="146.0" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="725.3" y="143" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#7C2D12">sel (!t=1)</text>
+<rect x="799.3" y="126" width="293.0" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="945.8" y="143" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">addr [9:0]</text>
+<text x="24" y="175" class="mono" font-size="12.2" font-weight="700" fill="#141923">CALL</text>
+<rect x="152.5" y="158" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="175" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01101 (13)</text>
+<rect x="299.5" y="158" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="175" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="158" width="116.6" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="593.0" y="175" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">cond</text>
+<rect x="652.3" y="158" width="146.0" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="725.3" y="175" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#7C2D12">sel (!t=1)</text>
+<rect x="799.3" y="158" width="293.0" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="945.8" y="175" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">addr [9:0]</text>
+<text x="24" y="207" class="mono" font-size="12.2" font-weight="700" fill="#141923">WAIT</text>
+<rect x="152.5" y="190" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="207" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00001 (1)</text>
+<rect x="299.5" y="190" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="207" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="190" width="87.19999999999999" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="578.3" y="207" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">kind 0–6</text>
+<rect x="622.9" y="190" width="146.0" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="695.9" y="207" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">idx</text>
+<rect x="769.9" y="190" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="784.1" y="207" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">to</text>
+<rect x="799.3" y="190" width="57.8" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="828.2" y="207" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#7C2D12">tr</text>
+<rect x="858.0999999999999" y="190" width="28.4" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="872.3" y="207" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E293B">cl</text>
+<rect x="887.5" y="190" width="28.4" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="901.7" y="207" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#4C1D95">qe</text>
+<rect x="916.9" y="190" width="28.4" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="931.1" y="207" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#4C1D95">qp</text>
+<rect x="946.3" y="190" width="146.0" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="1019.3" y="207" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#4C1D95">qpin</text>
+<text x="24" y="239" class="mono" font-size="12.2" font-weight="700" fill="#141923">WAIT diff</text>
+<rect x="152.5" y="222" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="239" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00001 (1)</text>
+<rect x="299.5" y="222" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="239" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="222" width="87.19999999999999" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="578.3" y="239" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">kind = 7</text>
+<rect x="622.9" y="222" width="57.8" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="651.8" y="239" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">rref</text>
+<rect x="681.6999999999999" y="222" width="87.19999999999999" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="725.3" y="239" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0</text>
+<rect x="769.9" y="222" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="784.1" y="239" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">to</text>
+<rect x="799.3" y="222" width="57.8" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="828.2" y="239" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#7C2D12">tr</text>
+<rect x="858.0999999999999" y="222" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="975.2" y="239" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#4C1D95">mask [7:0]</text>
+<text x="24" y="271" class="mono" font-size="12.2" font-weight="700" fill="#141923">IN</text>
+<rect x="152.5" y="254" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="271" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00010 (2)</text>
+<rect x="299.5" y="254" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="271" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="254" width="116.6" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="593.0" y="271" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">src [3:0]</text>
+<rect x="652.3" y="254" width="293.0" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="798.8" y="271" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<rect x="946.3" y="254" width="146.0" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="1019.3" y="271" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">count (0=32)</text>
+<text x="24" y="303" class="mono" font-size="12.2" font-weight="700" fill="#141923">OUT</text>
+<rect x="152.5" y="286" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="303" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00011 (3)</text>
+<rect x="299.5" y="286" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="303" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="286" width="116.6" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="593.0" y="303" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">dst [3:0]</text>
+<rect x="652.3" y="286" width="293.0" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="798.8" y="303" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<rect x="946.3" y="286" width="146.0" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="1019.3" y="303" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">count (0=32)</text>
+<text x="24" y="335" class="mono" font-size="12.2" font-weight="700" fill="#141923">PUSH</text>
+<rect x="152.5" y="318" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="335" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00100 (4)</text>
+<rect x="299.5" y="318" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="335" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="318" width="28.4" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="548.9" y="335" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E3A8A">if</text>
+<rect x="564.0999999999999" y="318" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="578.3" y="335" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">bk</text>
+<rect x="593.5" y="318" width="498.79999999999995" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="842.9" y="335" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<text x="24" y="367" class="mono" font-size="12.2" font-weight="700" fill="#141923">PULL</text>
+<rect x="152.5" y="350" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="367" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00101 (5)</text>
+<rect x="299.5" y="350" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="367" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="350" width="28.4" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="548.9" y="367" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E3A8A">ie</text>
+<rect x="564.0999999999999" y="350" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="578.3" y="367" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">bk</text>
+<rect x="593.5" y="350" width="498.79999999999995" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="842.9" y="367" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<text x="24" y="399" class="mono" font-size="12.2" font-weight="700" fill="#141923">MOV</text>
+<rect x="152.5" y="382" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="399" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00110 (6)</text>
+<rect x="299.5" y="382" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="399" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="382" width="116.6" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="593.0" y="399" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">dst [3:0]</text>
+<rect x="652.3" y="382" width="57.8" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="681.2" y="399" text-anchor="middle" class="mono" font-size="9.0" font-weight="600" fill="#7C2D12">op 3=tbl</text>
+<rect x="711.1" y="382" width="116.6" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="769.4" y="399" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">src [3:0]</text>
+<rect x="828.6999999999999" y="382" width="263.59999999999997" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="960.5" y="399" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<text x="24" y="431" class="mono" font-size="12.2" font-weight="700" fill="#141923">SET</text>
+<rect x="152.5" y="414" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="431" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">00111 (7)</text>
+<rect x="299.5" y="414" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="431" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="414" width="28.4" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="548.9" y="431" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E3A8A">pd</text>
+<rect x="564.0999999999999" y="414" width="381.2" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="754.7" y="431" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<rect x="946.3" y="414" width="146.0" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="1019.3" y="431" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">value [4:0]</text>
+<text x="24" y="463" class="mono" font-size="12.2" font-weight="700" fill="#141923">LDI</text>
+<rect x="152.5" y="446" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="463" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01000 (8)</text>
+<rect x="299.5" y="446" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="463" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="446" width="28.4" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="548.9" y="463" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E293B">0</text>
+<rect x="564.0999999999999" y="446" width="57.8" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="593.0" y="463" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">rd</text>
+<rect x="622.9" y="446" width="469.4" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="857.6" y="463" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">imm16 [15:0]</text>
+<text x="24" y="495" class="mono" font-size="12.2" font-weight="700" fill="#141923">CMPW</text>
+<rect x="102" y="482" width="38.0" height="16" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.9"/><text x="121.0" y="493.0" text-anchor="middle" class="mono" font-size="10.0" font-weight="600" fill="#7C2D12">v0.3</text>
+<rect x="152.5" y="478" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="495" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01000 (8)</text>
+<rect x="299.5" y="478" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="495" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="478" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="548.9" y="495" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">1</text>
+<rect x="564.0999999999999" y="478" width="57.8" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="593.0" y="495" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#7C2D12">hi</text>
+<rect x="622.9" y="478" width="57.8" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="651.8" y="495" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">rd</text>
+<rect x="681.6999999999999" y="478" width="410.59999999999997" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="887.0" y="495" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">imm16 [13:0]</text>
+<text x="24" y="527" class="mono" font-size="12.2" font-weight="700" fill="#141923">ALU</text>
+<rect x="152.5" y="510" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="527" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01001 (9)</text>
+<rect x="299.5" y="510" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="527" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="510" width="87.19999999999999" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="578.3" y="527" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">aop [2:0]</text>
+<rect x="622.9" y="510" width="57.8" height="27" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.95"/>
+<text x="651.8" y="527" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#134E4A">rd</text>
+<rect x="681.6999999999999" y="510" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="695.9" y="527" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">im</text>
+<rect x="711.1" y="510" width="381.2" height="27" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="0.95"/>
+<text x="901.7" y="527" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#365314">imm13 / [1:0] rs</text>
+<text x="24" y="559" class="mono" font-size="12.2" font-weight="700" fill="#141923">PIN</text>
+<rect x="152.5" y="542" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="559" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01010 (10)</text>
+<rect x="299.5" y="542" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="559" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="542" width="57.8" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="563.6" y="559" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E3A8A">act</text>
+<rect x="593.5" y="542" width="351.79999999999995" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="769.4" y="559" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<rect x="946.3" y="542" width="146.0" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="1019.3" y="559" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#4C1D95">pin [4:0]</text>
+<text x="24" y="591" class="mono" font-size="12.2" font-weight="700" fill="#141923">FLAG</text>
+<rect x="102" y="578" width="38.0" height="16" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.9"/><text x="121.0" y="589.0" text-anchor="middle" class="mono" font-size="10.0" font-weight="600" fill="#7C2D12">v0.3</text>
+<rect x="152.5" y="574" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="591" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01011 (11)</text>
+<rect x="299.5" y="574" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="591" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="574" width="28.4" height="27" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.95"/>
+<text x="548.9" y="591" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#1E3A8A">cl</text>
+<rect x="564.0999999999999" y="574" width="28.4" height="27" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.95"/>
+<text x="578.3" y="591" text-anchor="middle" class="mono" font-size="8.8" font-weight="600" fill="#7C2D12">tg</text>
+<rect x="593.5" y="574" width="410.59999999999997" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="798.8" y="591" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved)</text>
+<rect x="1005.0999999999999" y="574" width="87.19999999999999" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.95"/>
+<text x="1048.7" y="591" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#4C1D95">idx</text>
+<text x="24" y="623" class="mono" font-size="12.2" font-weight="700" fill="#141923">HALT</text>
+<rect x="152.5" y="606" width="146.0" height="27" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.0"/>
+<text x="225.5" y="623" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#141923">01100 (12)</text>
+<rect x="299.5" y="606" width="234.2" height="27" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="416.6" y="623" text-anchor="middle" class="mono" font-size="10.4" fill="#4C1D95">side [26:27-k] / delay</text>
+<rect x="534.7" y="606" width="557.6" height="27" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="0.95"/>
+<text x="813.5" y="623" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#1E293B">0 (reserved) — stops core until host restart</text>
+<rect x="24" y="650" width="1072" height="80" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<text x="36" y="669" class="kicker" fill="#475569">SRC / DST OPERAND CODES (4-BIT)</text>
+<text x="36" y="688" class="code" font-size="11.0" fill="#141923">0:R0   1:R1   2:R2   3:R3   4:PINS   5:PINDIRS   6:ISR   7:OSR</text>
+<text x="36" y="705" class="code" font-size="11.0" fill="#141923">8:NULL   9:STATUS   10:FLAGS   11:PC (bank-rel)   12:CRC   13:LINE (Core 0)   14:LR   15:TICKS (v0.3)</text>
+<text x="36" y="722" class="tiny" fill="#64748B">v0.3 additions (backward-compatible with v0.2): CMPW (op 8 [18]=1), JMP/CALL !t (cond=0, sel=1), MOV [tbl] (op=3), FLAG tog ([17]=1), TICKS (src=15)</text>
+</svg>

@@ -6,7 +6,10 @@ host compiler turns the measured request intervals into comparisons and the
 reply intervals into timed output instructions. A core then answers matching
 requests with the teaching peer inactive and the SPI host idle.
 
-[Open the offline pulse exchange inspector](pulse-teach/index.html). Select
+[Open the offline pulse exchange inspector](pulse-teach/index.html) (or try the
+[interactive offline `js_of_ocaml` browser studio](../web/pulse-teach/index.html)
+to edit widths, inspect generated assembly, and run live cycle-accurate trials
+directly in your browser with zero network access). Select
 **Interval 2 too long** to see the replacement leave its output low when an
 input misses its timing window by one tick. Select **Valid request after
 rejections** to see it answer again. The file picker accepts a recording
@@ -69,14 +72,16 @@ writes.extend(host.load_program(1, program, profile=PKG3))
 writes.extend(host.start_writes(1 << 1))
 ```
 
-To run the packaged netlist, use the release archive and the pinned PDK
-models from the [gate-level setup](live-reload.md#reproduce-the-gate-level-captures).
-Supply the slow SDF for the delay-annotated replay.
+To run the packaged `ttihp27a` release netlist (`38deb232…`), fetch the pinned
+IHP `89d42ee6` PDK models and supply the release archive and slow-corner SDF as
+described in the [gate-level setup](live-reload.md#reproduce-the-gate-level-captures-ttihp27a-release)
+(works from a full clone, a `--depth 1` shallow clone, or a GitHub ZIP via `docs/judge/source-manifest.json`).
 
 ```sh
-python3 docs/judge/replay.py --source . --demo pulse-teach \
+python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk
+python3 docs/judge/replay.py --source . --demo pulse-teach --seed 879826646236892377 \
   --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
-  --sdf slow.sdf --out pulse-slow
+  --sdf slow.sdf --corner slow --out pulse-slow
 ```
 
 ## What the default seed exercises
@@ -107,7 +112,15 @@ the taught 68 and 63 ticks. The largest absolute reply width error on those
 two requests was 80 ps. The fixture rejected two deliberately broken
 responders, one that widened the lower acceptance boundary and one that
 lengthened a reply pulse by one tick. The inspector opens with the
-[recorded slow-corner run](pulse-teach/record.js).
+[recorded slow-corner run](pulse-teach/record.js) (archived 2026-11-16 netlist `453d0af7…`, `80 ps` max reply-width error on the two exact requests).
+
+### Holdout seed `879826646236892377` (`ttihp27a-rel1`)
+
+On 26 November 2026 (team-reported selection date, bound to the earlier 3-core release candidate), an AI reviewer agent picked holdout seed `879826646236892377` (which exceeds JavaScript's exact `2^53` integer range, testing lossless string transport in the offline Studio). Replayed on the frozen December `ttihp27a-rel1` release through `docs/judge/replay.py --demo pulse-teach --seed 879826646236892377` at `20.834 ns` (`48 MHz`):
+
+- **Sensors generated:** A (`request [37, 64, 42]`, turnaround `83`, `reply [35, 47, 307]`, `47/256` words) and B (`request [81, 44, 47]`, turnaround `57`, `reply [43, 41, 66]`, `45/256` words).
+- **Frozen 3-core RTL:** 8/8 valid replies (`0 ps` max reply-width error) and 18/18 rejected inputs strictly LOW (12 near-miss width errors ±3 ticks + 2 other-sensor + 2 truncated + 2 extra-pulse). Receipt: [evidence/8x4-release-ttihp27a/pulse-teach-holdout/rtl/](../evidence/8x4-release-ttihp27a/pulse-teach-holdout/rtl/pulse_exchange.json).
+- **Authenticated `ttihp27a-rel1` slow-corner SDF (`nom_slow_1p08V_125C`, netlist `38deb232…`):** 8/8 valid replies (**`280 ps`** max reply-width error across all 8 valid trials, `< 2.7%` of the `10,416 ps` half-clock budget) and 18/18 rejected inputs strictly LOW. Receipt: [evidence/8x4-release-ttihp27a/pulse-teach-holdout/slow-sdf/](../evidence/8x4-release-ttihp27a/pulse-teach-holdout/slow-sdf/pulse_exchange.json).
 
 ### Edges between clock ticks
 

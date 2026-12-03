@@ -1,0 +1,220 @@
+{
+  "clock_ns": 20.834,
+  "gates": "no",
+  "sdf_delayed": false,
+  "netlist_sha256": "",
+  "sdf_corner": "",
+  "pos_pass": 12,
+  "pos_total": 12,
+  "neg_pass": 8,
+  "neg_total": 8,
+  "back_to_back_req_gap_us": 50.0,
+  "glitch_recovery_req_gap_us": 30.0,
+  "back_to_back_50us_checked": true,
+  "glitch_30us_recovery_checked": true,
+  "turnaround_min_us": 19.9799,
+  "turnaround_max_us": 19.9971,
+  "max_pulse_err_pct": 0.0032,
+  "vectors": [
+    {
+      "name": "pos_0x00",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 0.0,
+      "reply_hex": "5aa5fc",
+      "turnaround_us": 19.9857,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 58,
+      "reply_first_edge_us": 159.9857,
+      "reply_last_edge_us": 301.9903
+    },
+    {
+      "name": "pos_0xFF",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a5a0f",
+      "turnaround_us": 19.9919,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 56,
+      "reply_first_edge_us": 159.9919,
+      "reply_last_edge_us": 301.9964
+    },
+    {
+      "name": "pos_0xAA",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a0fa3",
+      "turnaround_us": 19.9841,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 56,
+      "reply_first_edge_us": 159.9841,
+      "reply_last_edge_us": 301.9886
+    },
+    {
+      "name": "pos_0x55",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5af050",
+      "turnaround_us": 19.9971,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 54,
+      "reply_first_edge_us": 159.9971,
+      "reply_last_edge_us": 302.0016
+    },
+    {
+      "name": "pos_0x81",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a2472",
+      "turnaround_us": 19.9893,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 54,
+      "reply_first_edge_us": 159.9893,
+      "reply_last_edge_us": 301.9938
+    },
+    {
+      "name": "pos_0x7E",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5adb81",
+      "turnaround_us": 19.9815,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 56,
+      "reply_first_edge_us": 159.9815,
+      "reply_last_edge_us": 301.986
+    },
+    {
+      "name": "pos_0x3C",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a9948",
+      "turnaround_us": 19.9945,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 54,
+      "reply_first_edge_us": 159.9945,
+      "reply_last_edge_us": 301.999
+    },
+    {
+      "name": "pos_0xC3",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a66bb",
+      "turnaround_us": 19.9867,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 58,
+      "reply_first_edge_us": 159.9867,
+      "reply_last_edge_us": 301.9912
+    },
+    {
+      "name": "pos_jitter_minus6pct",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5acce4",
+      "turnaround_us": 19.9828,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 56,
+      "reply_first_edge_us": 151.5828,
+      "reply_last_edge_us": 293.5873
+    },
+    {
+      "name": "pos_jitter_plus6pct",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a3317",
+      "turnaround_us": 19.9869,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 56,
+      "reply_first_edge_us": 168.3869,
+      "reply_last_edge_us": 310.3914
+    },
+    {
+      "name": "neg_wrong_addr",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_crc_lsb_flip",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_crc_msb_flip",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_truncated_12bits",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_sync_1p0T",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_sync_2p5T",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_idle_glitch",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 30.0,
+      "edges": 0
+    },
+    {
+      "name": "pos_recovery_after_glitch_30us",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a9f5a",
+      "turnaround_us": 19.9799,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 58,
+      "reply_first_edge_us": 159.9799,
+      "reply_last_edge_us": 301.9844
+    },
+    {
+      "name": "neg_rate_2x_slow",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "pos_recovery_after_all_faults",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5aff7d",
+      "turnaround_us": 19.9865,
+      "max_pulse_err_pct": 0.0032,
+      "reply_edge_count": 62,
+      "reply_first_edge_us": 159.9865,
+      "reply_last_edge_us": 301.991
+    }
+  ]
+}

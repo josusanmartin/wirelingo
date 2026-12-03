@@ -1,0 +1,7 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1796307644" />
+    <testcase name="test_taught_pulse_exchange" classname="pulse_demo" file="docs/pulse-teach/pulse_demo.py" lineno="118" time="819.1515891551971" sim_time_ns="1543768.149" ratio_time="1884.5939743486433" />
+    <testcase name="test_pulse_request_phases" classname="pulse_demo" file="docs/pulse-teach/pulse_demo.py" lineno="166" time="75.33410716056824" sim_time_ns="1040640.0700000003" ratio_time="13813.664344384737" />
+  </testsuite>
+</testsuites>

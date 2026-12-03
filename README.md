@@ -1,194 +1,199 @@
-# Wirelingo: a programmable protocol emulator ASIC
+# Wirelingo
 
-Wirelingo is an entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/):
-a chip with **three small processor cores built for bit-banging**, on IHP SG13CMOS5L through Tiny
-Tapeout (8x4 tiles, 48 MHz). No protocol is fixed in the silicon. UART, SPI, I2C, CAN, USB and
-10BASE-T are programs in [`firmware/`](firmware/), assembled on a PC ([docs/asm.md](docs/asm.md))
-and loaded over SPI into each core's 256-instruction SRAM ([docs/isa.md](docs/isa.md) is the spec).
+<p align="center">
+  <img src="docs/figures/hero-overview.svg" alt="Wirelingo overview: 3-core programmable protocol emulator ASIC targeting Tiny Tapeout ttihp27a" width="100%"/>
+</p>
 
-**Can it run protocols it was not designed for?** With the RTL frozen each time, protocols were
-written in firmware alone: 14 on the earlier 2-core chip, and then **all 19 of a published candidate
-list**: two drawn by a rule, SENT after the 3-core release, and the 16 that remained, attempted on
-the release chip by fresh agents with no choice left in the matter. Of the 19, 11 fit in the role
-stated and 8 are working subsets with their limits stated (ATA PIO needs 16 bidirectional pads; the
-chip has 8). None was dropped. Evidence: model, RTL simulation and functional gate level on the
-release netlist ([below](#tested-after-the-freeze)).
+Wirelingo (`protoemu` in the source) is an entry for the [Jane Street Protocol Emulator ASIC Competition](https://blog.janestreet.com/protocol-emulator-asic-competition/) targeting Tiny Tapeout `ttihp27a` (IHP SG13CMOS5L 130 nm, 8×4 tiles, `1.225 mm²`, ID `0x50453303`). No protocol is fixed in silicon. Three bit-banging cores—each with a private 256×32 instruction SRAM bank, joinable 8/16-word FIFOs, a 1..32-bit hardware CRC tap, and qualified timeout-bounded `WAIT` instructions—run protocols assembled offline ([docs/asm.md](docs/asm.md)) and loaded over 1-bit or quad SPI ([docs/isa.md](docs/isa.md)).
 
-It has not been fabricated. Every result names its evidence level: model, RTL simulation, formal,
-gate level, or RTL in FPGA fabric. FPGA is not silicon.
+Wirelingo was built by one person with no prior chip-design background, directing AI coding agents (Claude and Codex) checked by an adversarial verifier agent that assumes claims are wrong and files pass/fail reports ([evidence/verifier/](evidence/verifier/README.md), [docs/methodology.md](docs/methodology.md)). Three local clean-tree hardens (`cand1`, `rel1`, `rel2`) reproduced the exact `ttihp27a` netlist (`38deb232…`) and date-zeroed GDS (`912e91f4…`) bit for bit, closing 50.0 MHz at all corners with zero timing waivers and passing 10/10 official Tiny Tapeout precheck rules.
 
-<a id="two-demonstrations"></a>
+> **Epistemic status — read first:** Wirelingo has not been fabricated. Every result below states its exact evidence level (*cycle model*, *RTL simulation*, *SymbiYosys formal*, *Hardcaml equivalence*, *Lean 4 proof*, *functional gate-level*, *slow-corner SDF gate-level*, or *RTL in FPGA fabric*). On the Kria KV260 FPGA board: the earlier 2-core v0.2 RTL ran real Linux USB host enumeration and a Linux network-stack test over an internal frame-at-a-time FPGA fabric bridge (no Ethernet cable, PHY/comparator, or PMOD signal); 3-core v0.3 KV260 runs cover internal fabric smoke tests and a `193.6 Mbit/s` 64-word QSPI write only. FPGA is not silicon.
 
-## Reprogram the frozen chip
+---
 
-**Reprogram one core while the others run.** In gate-level simulation of the release netlist at
-48 MHz, the host rewrites core 2 from a UART receiver to the SENT receiver and back. Core 0 keeps
-sending UART and core 1 finishes I2C reads during both writes: three protocols at once.
+## Try One Replay in a Minute
 
-![UART and I2C pin activity during both writes to core 2](docs/figures/live-reload.svg)
-
-**Capture an I2C device, then stand in for it.** Core 0 records an EEPROM's traffic. The host turns
-the capture into a program for core 1, which then answers for the EEPROM at 400 kHz with SPI idle
-(RTL and gate-level simulation; [docs/i2c-autonomous.md](docs/i2c-autonomous.md)). I2C runs as
-controller, target and sniffer; USB is a device only.
-
-**Teach a pulse-coded sensor by example.** Choose a seed to train two different sensors. Wirelingo records the request and reply, then runs the learned timing program with the host idle. Try a pulse just outside the acceptance window and watch the output stay low. [Run the experiment](docs/pulse-teach.md) · [Inspect the waveforms](docs/pulse-teach/index.html).
-
-![Wirelingo's architecture: a host assembles firmware and loads it over SPI into three cores, each with its own 256-word instruction SRAM and FIFOs; core 0 also runs the line unit; pin routing connects the cores to the digital pads](docs/figures/architecture-8x4.svg)
-
-## What is new here
-
-* **WAITs that cannot hang or miss an edge.** Any WAIT can time out, edges are tracked every clock,
-  and a second pin can qualify one: `wait fall SDA if pin SCL == 1` is an I2C START detector.
-* **A line unit that software configures:** NRZ, NRZI or Manchester, bit stuffing, end of packet and
-  receive clock recovery, so one core runs full-speed USB or 10BASE-T receive ([settings](docs/line-unit-settings.md)).
-* **A timing checker for firmware.** Deadlines written beside the code (USB's ACK, 8 to 26 clocks
-  after the host's packet) are checked over every path of the program ([docs/timing-check.md](docs/timing-check.md)).
-* **A verifier whose failures are published.** A separate agent reruns and attacks each item sent
-  to it: 52 PASS and 31 FAIL reports ([evidence/verifier](evidence/verifier/README.md)).
-* **A release identity.** GitHub's build must reproduce the release netlist and GDS hashes, or the
-  workflow fails ([docs/release.md](docs/release.md#github-rebuilds-the-gds-to-the-same-hash)).
-
-| | RP2040 PIO engine | Wirelingo |
-|---|---|---|
-| Program space | 32 instructions shared by 4 state machines | 256 per core, private |
-| WAIT | one pin or IRQ level, no timeout | level or edge, second-pin qualifier, timeout |
-| Arithmetic | X and Y counters, 5-bit immediates | four 16-bit registers, ALU, 16-bit immediates, CALL/RET |
-| Protocol help | shift registers | CRC tap of 1 to 32 bits; line unit on core 0 |
-| Where PIO is better | 133 MHz, 16-bit instructions, on-chip bus and DMA | 48 MHz, 32-bit instructions, external SPI host |
-
-Wirelingo is not faster than PIO and its programs are not smaller. What changes is how much of a
-protocol runs in the engine, handshakes included ([docs/pio-comparison.md](docs/pio-comparison.md), on the cycle model).
-
-## Tested after the freeze
-
-* **14 protocols on the earlier 2-core chip (v0.2):** DMX512, LIN, NEC and RC-5 infrared, I2S,
-  Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI, a quadrature encoder, HDMI-CEC,
-  ISO 7816-3 T=0 and SMBus with PEC: 21 programs, checked by sigrok's decoders where one exists.
-  Their 16 tests pass in RTL simulation and on that chip's gate-level netlist (also with SDF delays),
-  all three rounds ran on that RTL in FPGA fabric, and on today's 3-core chip the 16 pass in RTL
-  simulation (GitHub's CI) and on the release netlist at gate level, also with typical-corner SDF
-  delays ([receipts](evidence/8x4-release-20261116/post-freeze-gl-20261126/README.md)). The rounds
-  recorded 25 limits of the instruction set; v0.3 answers the ones that fit its area and
-  verification budget (a third core, a tick counter, a table read, `jmp !t`, a 16-bit compare) and
-  the rest stand ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md#what-v03-did-about-the-limits)).
-* **Two protocols drawn by a rule, given to a fresh agent:** HD44780 fits. ATA PIO does not fit as
-  specified (16 bidirectional lines; the chip has 8), and an 8-bit subset does. Model, RTL
-  simulation and gate level on the release netlist ([docs/blind-test.md](docs/blind-test.md)).
-* **The 16 that remained on that list, every one attempted** (2026-11-26, the list public since
-  2026-11-17): 9 fit and 7 are working subsets, among them KNX TP1 (225 of 256 words), PROFIBUS FDL
-  up to 1.5 Mbit/s, BiSS-C on two cores, Modbus ASCII and DMX RDM. Where an analog modem holds the
-  difficulty (HART, AS-Interface, PSI5), the page says the digital side is the easy half. 461 tests,
-  cycle model and RTL simulation at 48 MHz; the 44 RTL tests also pass at gate level on the release
-  netlist, without delays. The instruction-set limits and doc gaps the agents hit are listed
-  ([docs/blind-test-2.md](docs/blind-test-2.md)).
-* **SENT, after the 3-core release:** a 77-word SENT (SAE J2716) receiver, written with `src/`
-  unchanged, runs in gate-level simulation of the release netlist, also with slow-corner delays
-  ([docs/live-reload.md](docs/live-reload.md)). A timing shortfall in the release's I2C controller
-  was fixed in firmware alone (model and RTL simulation; [docs/release.md](docs/release.md#firmware-changes-after-the-release)).
-
-## What runs on it
-
-**Gate level** is the 3-core release netlist unless it says fo6, the earlier 6x4 chip. **FPGA** runs
-used the earlier two-core RTL. † marks a run of an earlier version of that firmware. **Any**: the
-bit rate is a divider setting; most RTL results were simulated at 50 MHz, the suite's default.
-The 3-core RTL that ships has passed board smoke tests in FPGA fabric (2026-11-17: bring-up, CRC32
-on all three cores, the quad host port, demos between cores) but none of these rows' protocols
-against a far end yet ([docs/kv260-3core-bench.md](docs/kv260-3core-bench.md)).
-
-| Protocol | Firmware | Clock | Evidence |
-|---|---|---|---|
-| UART 8N1 | `uart_tx`, `uart_rx` | any | model, RTL, gate level, FPGA† |
-| SPI master, modes 0-3, 4 clocks per SCK | `spi_master*` | any | model; RTL and gate level (mode 0); FPGA (all modes) |
-| I2C master, target, sniffer | `i2c_master`, `i2c_device`, `i2c_sniff` | any | model; RTL (master, target); gate level (master†, target); FPGA (all three; master†) |
-| Logic analyzer, then a clone of the captured I2C device | `la_capture` + `i2c_device` | any | model, RTL, gate level, FPGA |
-| USB device, low and full speed; one that enumerates with no host software | `usb_ls_rx` + `usb_ls_tx`, `usb_ls_dev`, `usb_fs_dev`, `usb_enum`, `usb_enum_ep1` | 48 MHz exactly | model, RTL, gate level (`usb_fs_dev`, `usb_enum` also with SDF; `usb_enum_ep1`† full speed only); FPGA† (`usb_ls_dev`, `usb_fs_dev`, `usb_enum`; the last two also against Linux) |
-| 10BASE-T: transmit, receive, FCS in the engine, carrier sense, match and reply | `eth10_tx`, `eth10_rx`, `eth10_*_fcs`, `eth10_tx_cs`, `eth10_match`, `eth10_reply` | 40 or 50 MHz (`eth10_rx_fcs`: 50) | model; RTL (not `eth10_match`); gate level (transmit, receive, FCS; carrier sense on fo6); FPGA (transmit, receive, `eth10_match`; ARP, ping and UDP echo against Linux, one frame at a time) |
-| 10BASE-T in firmware alone, at the USB clock, on any core | `eth10_48_tx`, `eth10_48_tx_fcs`, `eth10_48_rx`, `eth10_48_echo_*` | 48 MHz exactly | model, RTL, gate level (no SDF); jitter margins below 802.3's ([docs/eth10-48.md](docs/eth10-48.md)) |
-| CAN 2.0A, JTAG, 1-Wire, PS/2, WS2812 | `can_*`, `jtag`, `onewire`, `ps2_device`, `ws2812` | any | model, FPGA (all five; `can_rx`†) |
-| The 14 post-freeze protocols above | 21 programs | any | model, RTL, gate level (also with typical-corner SDF; fo6 at all corners), FPGA |
-| MDIO, a QSFP-style module map, PMBus; pulse timestamps | `mdio_*`, `smbus_host`, `pps_capture` | any | model, RTL |
-| UART to a PC over USB | `usb_uart_*` | 48 MHz exactly | model; RTL and gate level (fo6) for three of four |
-
-Static timing (STA) closes 48 MHz at every corner, 50 MHz at the typical and fast corners only. Full
-table, with RMII and the blind-test programs: [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven).
-
-**For USB and Ethernet, what the chip does itself.** USB: the line unit does NRZI, bit stuffing, the
-end of packet and receive clock recovery; the core checks CRC16 through its CRC tap as the bits
-arrive and answers ACK or NAK with no host involved; `usb_enum` answers a PC's whole enumeration by
-itself. 10BASE-T: the line unit decodes Manchester and tracks the sender's phase; firmware appends
-and checks the 32-bit FCS in the engine (receive at 50 MHz).
-
-## Limits
-
-* Not fabricated: nothing has been measured through the real pads. Every far end is a model, a
-  decoder or a replayed waveform, except Linux's USB host and network stack in FPGA runs of the
-  earlier 2-core RTL.
-* USB needs a 48 MHz clock and the line unit's 10BASE-T 40 or 50 MHz. 50 MHz closes timing at the
-  typical and fast corners only, and 802.3's full receive jitter needs 50 MHz. The firmware-only
-  10BASE-T programs run beside full-speed USB at 48 MHz (model and RTL simulation), with less
-  jitter margin than 802.3 asks in both directions ([docs/eth10-48.md](docs/eth10-48.md#limits)).
-* 10BASE-T receive needs an external comparator circuit that is designed and not built; USB and
-  10BASE-T transmit need the resistors and magnetics in [docs/info.md](docs/info.md#external-hardware).
-* The line unit serves core 0 only, and its menu of codings is fixed. USB is device only. CAN has
-  no error counters or bus-off.
-* Host-port reads at SCK = clk need pads faster than Tiny Tapeout's estimate for this process; at
-  half the clock they have margin ([docs/isa.md §6.1](docs/isa.md#61-host-port-spi-1-bit-or-quad)).
-  The 48 MHz margin (+0.43 ns at the slow corner) belongs to this placement.
-
-## Verification and release
-
-A Python cycle model and the RTL, two implementations of one spec, run random programs side by
-side, compared every cycle. Formal proofs cover the FIFOs, host port, core invariants and line unit.
-To check the tests themselves, 403 bugs are planted one at a time (69 in the RTL, 54 in firmware,
-the rest in the model, tools and scripts), and each must make a named test fail. GitHub's CI killed
-367 of 367 at the shipping commit; 36 have been added since ([docs/verification-story.md](docs/verification-story.md)).
-
-A clean harden (layout build) of the shipping commit `2c97c15` passed the release check on
-2026-11-16: signoff, STA at every corner, gate level with and without SDF delays, Tiny Tapeout's
-precheck, and equivalence of the netlist to the RTL. GitHub rebuilds it and checks the release
-hashes (netlist `453d0af7…`, GDS with its dates zeroed `357ea15b…`). The build is pinned to the
-tool versions it was signed off with; the precheck of the shuttle's current flow passes on it, and
-a trial re-harden on those newer versions closes with four configuration values pinned
-([what differs from Tiny Tapeout's template](docs/release-evidence.md#what-differs-from-the-templates-workflow-and-why)).
-None of this is silicon
-([docs/release.md](docs/release.md), [records](evidence/8x4-release-20261116/README.md)).
-
-![The 3-core 8x4 release layout, the three SRAM banks along the bottom edge](docs/8x4-layout.png)
-
-## Verilog, with an equivalent Hardcaml description
-
-A **Hardcaml** description of the whole chip ([`ocaml/rtl/`](ocaml/rtl/)) is proven equivalent to
-the hand-written Verilog in [`src/`](src/) that the chip is built from: `EQUIVALENT` on 10763 of
-10763 compared points, with 10 of 10 planted bugs caught (formal, 2026-11-17, at the shipping
-commit). The Verilog came first (2026-09-30) and the port follows it (2026-11-02). The port
-synthesizes to a different netlist (395 more cells, +1.3 %), so it is a second, checked description
-and not what is hardened ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
-
-## Built with AI agents
-
-One person with no prior chip-design experience directed AI agents (Claude in Claude Code, and Codex
-models) that wrote the spec, RTL, firmware, tests and these pages. Claims are checked against
-evidence an agent can't talk its way past, and a separate verifier agent takes each item sent to it
-cold and files a PASS or a FAIL. Which model did what: [docs/methodology.md](docs/methodology.md).
-
-## Try it
+`docs/judge/replay.py` stages a snapshot of the pinned source and fixtures (authenticated via Git on full clones, or consistency-checked against the in-tree `docs/judge/source-manifest.json` on `--depth 1` shallow clones or GitHub ZIP archives) and runs at 48 MHz (`20.834 ns`; 50 MHz slow-corner closure is established separately by OpenSTA, the 83/83 extended functional GL suite, and the timed slow-corner SDF suites `flow/gl_sdf_test.sh` and `bench/speed_challenge/`).
 
 ```sh
 pip install -r test/requirements.txt
-PYTHONPATH=tools python -m pytest test/model/test_line.py test/model/test_usb_fs.py  # firmware on the model
-cd test && make    # RTL simulation through the SPI port; needs Icarus Verilog
+# 1. Teach two unknown pulse sensors from holdout seed 879826646236892377 on pinned 3-core RTL (~20 s):
+python3 docs/judge/replay.py --source . --demo pulse-teach --seed 879826646236892377 --rtl --out out-pulse-rtl
+
+# 2. Or replay on a hash-checked ttihp27a submission directory + slow-corner SDF:
+python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk
+python3 docs/judge/replay.py --source . --demo pulse-teach --seed 879826646236892377 \
+  --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
+  --sdf slow.sdf --corner slow --out out-pulse-slow
+
+# 3. Also available: --demo live-reload | --demo i2c-autonomous | --demo bmc8
+#    Model unit tests & full 3-core SPI RTL testbench:
+PYTHONPATH=tools python3 -m pytest test/model/test_line.py test/model/test_usb_fs.py
+(cd test && make)
 ```
 
-The second ends with cocotb's table of 33 tests and `FAIL=0` ([more commands](docs/verification.md#verification-in-one-paragraph)).
-To write a program of your own and watch its pins on the cycle model with one command,
-`python -m pe.run`: [docs/first-program.md](docs/first-program.md).
+Hosted GitHub Actions `ttihp27a` artifact IDs are pending the first public `ttihp27a` CI run; supply a local `tt_submission` directory and `slow.sdf` until published.
 
-**Read more:** [docs/README.md](docs/README.md) (an index of every page) · [docs/summary.md](docs/summary.md)
-(the short version) · [docs/guide.md](docs/guide.md) (each claim, its evidence, its command) ·
-[docs/explain-wirelingo.md](docs/explain-wirelingo.md) (for readers new to hardware) ·
-[docs/info.md](docs/info.md) (datasheet, demo board, external parts).
+---
 
-The SRAM power and PDN plumbing comes from PRISM ([kdp1965/ihp-um-janestreet-prism](https://github.com/kdp1965/ihp-um-janestreet-prism),
-Apache-2.0), as each file taken from it says. Code identifiers such as
-`tt_um_josusanmartin_protoemu` keep the project's earlier name, protoemu.
+## Five Post-Freeze Experiments on Frozen Silicon
+
+All five experiments keep `src/` (`158eb9d`, 18 tracked files) unchanged.
+
+### 1. Teach an Unknown Pulse Sensor by Example (`pulse-teach`)
+
+Pick any 64-bit seed to generate two unseen pulse-coded sensors. Core 0 records raw pin edges with `la_capture`; `tools/pe/pulse_teach.py` infers the acceptance window and compiles standalone Core 1 firmware; host SPI goes idle. On 26 November 2026 (team-reported selection date, bound to the earlier 3-core release candidate), an AI reviewer agent picked holdout seed `879826646236892377` (above JavaScript's `2^53` integer ceiling); we reproduced that exact holdout on both frozen 3-core RTL and authenticated December `ttihp27a-rel1` slow-corner SDF (`nom_slow_1p08V_125C`, `38deb232…`). Wirelingo answered 8 of 8 valid requests (`0 ps` RTL / `280 ps` max reply-width error on `ttihp27a` slow SDF) and stayed LOW on 18 of 18 invalid requests (12 near-miss widths ±3 ticks, 2 other-sensor, 2 truncated, 2 extra-pulse). Receipts: [evidence/8x4-release-ttihp27a/pulse-teach-holdout/](evidence/8x4-release-ttihp27a/pulse-teach-holdout/slow-sdf/pulse_exchange.json) · [docs/pulse-teach.md](docs/pulse-teach.md) · [Offline OCaml/JS Studio](web/pulse-teach/index.html) · [Archived 2026-11-16 trace inspector](docs/pulse-teach/index.html).
+
+<p align="center">
+  <img src="docs/figures/pulse-teach-story.svg" alt="Pulse-teach post-freeze workflow: capture on Core 0, compile for Core 1, 8/8 valid replies and 18/18 silent rejections" width="100%"/>
+</p>
+
+<a id="two-demonstrations"></a>
+
+### 2. Reprogram Core 2 Live While UART and I²C Keep Running (`live-reload`)
+
+Because each core owns a private 256-word SRAM bank, the host halts and reprograms Core 2 over SPI without stalling Cores 0 or 1. In 48 MHz gate-level simulation, Core 2 hot-swaps from a UART receiver to a 77-word post-freeze SAE J2716 SENT receiver (`414.9 µs` write) and back to UART (`78.9 µs` write) while Core 0 streams 8N1 UART on `uo[0]` and Core 1 completes two I²C EEPROM reads on `uio[0:1]`. On `ttihp27a-rel1` (`38deb232…`) slow-corner SDF, max UART interval error is `280 ps` (`< 2.7%` of the `10,416 ps` half-clock limit) and `0 ps` SCL error (archived Nov 2026 `453d0af7…` inspector trace: `0 ps` functional / `80 ps` slow SDF; [docs/live-reload.md](docs/live-reload.md)).
+
+<p align="center">
+  <img src="docs/figures/live-reload.svg" alt="UART and I2C pin activity continuing uninterrupted during both live SPI writes to Core 2" width="100%"/>
+</p>
+
+### 3. Capture, Clone & Recover Under I²C Wire Faults (`i2c-autonomous`)
+
+Core 0 captures an I²C EEPROM exchange; the host compiles a standalone target image for Core 1, which answers for the EEPROM at 400 kHz with host SPI idle ([docs/i2c-autonomous.md](docs/i2c-autonomous.md)). When an AI review agent caught `firmware/i2c_device.pasm` wedging on a mid-byte `STOP` or repeated `START`, rewriting `rxbits` in firmware saved 9 instructions and recovered 28 of 28 interrupted transfers byte for byte on both functional and slow-corner SDF gate-level netlists.
+
+### 4. Unseen Framing Challenge (`BMC-8`) & 19-Protocol Candidate List
+
+- **Fresh-context AI agent challenge (`BMC-8`):** We wrote a specification for a 250 kbit/s Bi-Phase Mark transponder (`T = 4.0 µs`, illegal `1.5T = 6.0 µs` H/L sync mark, 24-bit `[ADDR, DATA, CRC-8/SMBUS]` frame, autonomous `20.0 ± 2.0 µs` reply, zero host SPI) and launched a fresh-context AI agent (zero prior conversation history; team-reported `21 min 35 s` wall time) in the repository with `spec.md`, `docs/isa.md`, `docs/asm.md`, `tools/pe/`, and `test/`/`src/` available for self-testing, while `oracle.py` was kept separate. Role separation is team-attested (`spec.md` and `oracle.py` were committed 53 minutes after the implementation commit on the development branch; the six agent-authored files were not modified afterward). The agent wrote a 2-core, 141-word transponder (`93 + 48` words) using the v0.3 hardware CRC-8 tap, `TICKS`, virtual pins `V0..V7`, and `Flag F0`. Originally evaluated on 19 withheld cases (11/11 + 8/8) and extended on 2026-12-03 to 20 cases adding exact measured `50.0 µs` back-to-back REQ gap overlapping Core 1's active reply and `30.0 µs` post-glitch valid recovery—12/12 positive frames (including `±6%` sender jitter) and 8/8 fault frames strictly silent—the unchanged firmware passes the cycle model (`run_model.py`), 48 MHz frozen RTL, functional GL, and `ttihp27a-rel1` slow-corner SDF (`19.9855–20.0027 µs` turnaround, `0.0172%` max TX pulse error; [docs/cold-bmc8/README.md](docs/cold-bmc8/README.md)).
+
+<p align="center">
+  <img src="docs/figures/bmc8-cold-challenge.svg" alt="BMC-8 post-freeze framing challenge architecture and wire frame anatomy" width="100%"/>
+</p>
+
+<a id="tested-after-the-freeze"></a>
+
+- **19-protocol candidate list:** After the 3-core RTL freeze, fresh AI agents attempted all 19 protocols on the published candidate list (two drawn by rule in [docs/blind-test.md](docs/blind-test.md), SENT in [docs/live-reload.md](docs/live-reload.md), and 16 in [docs/blind-test-2.md](docs/blind-test-2.md)). 11 fit in the full stated role and 8 are working bounded subsets with documented limits (for example, ATA PIO specifies 16 bidirectional data lines while the chip has 8; analog modems such as HART/PSI5 cover the digital baseband). Zero were dropped.
+- **14 earlier protocols on frozen v0.2:** DMX512, LIN, NEC/RC-5 IR, I2S, Wiegand, DShot600, DALI, Modbus RTU, MIDI, quadrature encoder, HDMI-CEC, ISO 7816-3 T=0, and SMBus with PEC (21 programs, 16 RTL tests passing on 3-core RTL and GL). Their 25 documented ISA limits directly motivated ISA v0.3's five backward-compatible extensions ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md)).
+
+### 5. Frozen-Silicon Digital Throughput Scaling (`100 Mbit/s → 1.000 Gbit/s` Burst)
+
+Because `ttihp27a` closes 50.0 MHz across all corners, `bench/speed_challenge/` authenticates all 18 tracked `src/` files, the release netlist (`38deb232…`), date-normalized SDF corner, and all 5 IHP PDK Verilog models before every Gate 3 run ([bench/speed_challenge/LEADERBOARD.md](bench/speed_challenge/LEADERBOARD.md)). All 14 of 14 challengers pass Gate 3 on authenticated `ttihp27a-rel1` 50.0 MHz slow-corner SDF (`nom_slow_1p08V_125C`, digital simulation—not measured through real pads), accompanied by an unconfounded 100 MHz (`10.0 ns`) slow-SDF negative timing control (with host SCK held at 20 ns so SPI setup succeeds before the datapath fails):
+
+- **Burst pin rates (`tx600`, `tx750_15bit`, `fd1000_20pin`):** `fd1000_20pin` drives all 20 protocol pins simultaneously for `48` clocks (`0.96 µs`) per round (`1,000.0 Mbit/s` active pin rate, `843.75 Mbit/s` framed, `743.75 Mbit/s` application payload; dual IEEE CRC-32; excluding host staging/drain—roughly `58 Mbit/s` averaged over a full ~926-clock round). `tx750_15bit` drives all 15 output pins (`750.0 Mbit/s` active pin rate, `656.25 Mbit/s` framed, `593.75 Mbit/s` application payload). Typical-corner `14.0 ns` (`71.43 MHz`) appendix (`nom_typ_1p20V_25C`): `1.071 Gbit/s` TX and `1.429 Gbit/s` aggregate burst.
+- **Continuous 400 Mbit/s RX (`rx400_fletcher_match`):** 3-core 6-clock phase-interleaved loop on shared `uio[7:0]` (zero `SYNC_BYPASS`, zero host SPI), verified over a finite `4,620 B` stream (including 1518 B frames) with 96-bit HW Fletcher-32×3 error detection (9/9 single-bit-flip model tests; 1 corrupted frame in GL) and `180 ns` (`9`-clock) external-pin (`7`-clock core) cut-through match latency.
+- **Host-coupled 200 Mbit/s MII-50 Ethernet (`mii50_tx_200m`, `mii50_rx_200m`):** Tested 8-frame RX batch (`3,428 B` at a 36-clock IFG—Core 1 pushes 1 length/frame via `push noblock` into an 8-entry FIFO drained post-batch—covering all `N%4` phases, all-zero payloads, and 4 valid-FCS frames containing `0xBEEF`/`0xA55A0001` words) using out-of-band `IRQ` pulse-width framing + Core 1 exact length (`200.0 Mbit/s` quad data-phase peak; `183.7 Mbit/s` measured elapsed host goodput; physical Tiny Tapeout reads are expected to require `SCK <= clk/2`, ~100 Mbit/s, under the unmeasured ~10 ns pad round-trip).
+
+<p align="center">
+  <img src="docs/figures/speed-challenge-1g.svg" alt="Frozen-silicon 100 Mbit/s to 1.000 Gbit/s speed ladder and 3-core 6-clock 400 Mbit/s RX pipeline on slow-corner SDF" width="100%"/>
+</p>
+
+---
+
+## Architecture, Pinout, ISA v0.3 & Timing Primitives
+
+<p align="center">
+  <img src="docs/figures/architecture-8x4.svg" alt="Wirelingo 8x4 Three-Core System Microarchitecture" width="100%"/>
+</p>
+
+| Dimension | RP2040 PIO Engine | Wirelingo (8×4, 3-Core ISA v0.3) |
+|---|---|---|
+| Program space | 32 × 16-bit instructions shared across 4 SMs | 256 × 32-bit private SRAM per core (768 words total) |
+| `WAIT` primitives | Single pin or IRQ level; no timeout | Level / rise / fall / edge / diff + 2nd-pin qualifier + 16-bit timeout |
+| Registers & ALU | Two 32-bit counters (`X`, `Y`), 5-bit immediates | 4× 16-bit regs (`R0–R3`), 16-bit ALU, `CMPW`, `TICKS`, `CALL/RET`, table read |
+| Protocol offload | Shift registers (`OSR`/`ISR`) | Shift regs + 1..32-bit hardware CRC tap + Core 0 Line Unit (NRZ/NRZI/Manch/CDR) |
+| Where PIO wins | 133 MHz, 16-bit code density, on-chip DMA | 50 MHz, 32-bit instructions, external SPI/QSPI host |
+
+Wirelingo is neither faster than PIO nor smaller in code bytes; what changes is how much of a protocol—framing, CRCs, arbitration, turnarounds, fault recovery—executes autonomously inside the engine ([docs/pio-comparison.md](docs/pio-comparison.md)).
+
+<p align="center">
+  <img src="docs/figures/isa-bitfields.svg" alt="Wirelingo ISA v0.3 32-bit Fixed-Width Instruction Encoding Matrix" width="100%"/>
+</p>
+
+<p align="center">
+  <img src="docs/figures/pinout-ttihp27a.svg" alt="Tiny Tapeout 8x4 24-Pad Pinout and Dual-Mode QSPI Multiplexing" width="100%"/>
+</p>
+
+<p align="center">
+  <img src="docs/figures/wait-timing-waveforms.svg" alt="Cycle-exact timing waveforms: qualified edge WAIT, timeout WAIT, and Quad-SPI snap/commit/cancel" width="100%"/>
+</p>
+
+---
+
+## Silicon Floorplan & Post-PnR Signoff (`ttihp27a`, Zero Waivers)
+
+Hardened on the official `ttihp27a` flow (`LibreLane 3.1.0.dev4`, IHP Open PDK `89d42ee6`, `tt-support-tools` `21568ef7`, preset `rt10-8x4-ttihp27a`, `TIMING_VIOLATION_CORNERS="*"`). Unlike the earlier `3.1.0.dev3` build (which closed 48 MHz at slow corner), the `ttihp27a` build closes 50.0 MHz across all three corners and clears a 2.5× tightened `0.25 ns` hold-uncertainty OpenSTA audit with zero violations.
+
+<p align="center">
+  <img src="docs/figures/die-floorplan-annotated.svg" alt="ttihp27a Routed Floorplan and Post-PnR Signoff Scoreboard" width="100%"/>
+</p>
+
+<p align="center">
+  <img src="docs/8x4-layout-ttihp27a.png" alt="KLayout GDSII render of the routed 8x4 ttihp27a layout showing 3 bottom-edge SRAM macros" width="92%"/>
+</p>
+
+| Corner & Period | Non-Latch Setup Worst Slack | Hold Worst Slack (`0.10 ns` unc.) | Tightened Hold (`0.25 ns` unc.) | Setup / Hold Vio | DRC / LVS / Ant |
+|---|---:|---:|---:|---:|---:|
+| `nom_slow_1p08V_125C` @ 50.0 MHz (`20.000 ns`) | `+0.0687 ns` (`_52701_/D`) | `+0.7609 ns` | `+0.6109 ns` | `0 / 0` | `0 / 0 / 0` |
+| `nom_slow_1p08V_125C` @ 48.0 MHz (`20.832 ns`) | `+0.9007 ns` (`_52701_/D`) | `+0.7609 ns` | `+0.6109 ns` | `0 / 0` | `0 / 0 / 0` |
+| `nom_typ_1p20V_25C` @ 50.0 MHz (`20.000 ns`) | `+3.4809 ns` (`sck`) / `+6.31 ns` (`clk`) | `+0.4336 ns` | `+0.2836 ns` | `0 / 0` | `0 / 0 / 0` |
+| `nom_fast_1p32V_m40C` @ 50.0 MHz (`20.000 ns`) | `+3.8998 ns` (`sck`) / `+6.20 ns` (`clk`) | `+0.2257 ns` | `+0.0757 ns` (`_52750_/D`) | `0 / 0` | `0 / 0 / 0` |
+
+Physical summary: `1,724.16 × 710.64 µm` (`1.225 mm²`), `43,427` stdcells (`55.2%` stdcell util / `60.7%` incl. 3 SRAM macros), `3,882` sequential cells, `79` ICGs, `2.669 m` routed wirelength, `344,621` vias, `15.71 mW` total power (`34.1 µW` leakage), `0.417 mV` worst static IR drop, `0` max slew/cap/fanout violations, `LATE_CLOCK` delaying `64` output/OE registers across `21` branches (`flow/sram_clock_advance.tcl`). Earlier 6×4 (`fo6`) and 2-core 8×4 chronology: [docs/history.md](docs/history.md).
+
+---
+
+## What Runs on It (Geometry, Clock, Peer & Limits)
+
+Every row separates 2-core v0.2 KV260 FPGA runs from 3-core v0.3 KV260 fabric smoke tests and 3-core gate-level / SDF simulations. Full inventory: [docs/status.md](docs/status.md#what-runs-on-it-and-how-far-each-is-proven).
+
+| Protocol / Capability | Geometry | Clock | Peer / Simulator | Evidence & Limits |
+|---|---|---|---|---|
+| Pulse-teach (seed-driven learning) | 3-core 8×4 v0.3 | 48 MHz | Model, RTL, `ttihp27a` slow SDF | Holdout `879826646236892377`: 8/8 valid (`280 ps` SDF), 18/18 silent ([docs/pulse-teach.md](docs/pulse-teach.md)) |
+| Live Core-2 hot-swap (SENT ↔ UART) | 3-core 8×4 v0.3 | 48 MHz | Model, RTL, GL func & slow SDF | Core 0 UART + Core 1 I²C uninterrupted (`280 ps` UART / `0 ps` SCL on `ttihp27a` slow SDF; [docs/live-reload.md](docs/live-reload.md)) |
+| I²C controller, target, sniffer & clone | 3-core 8×4 v0.3 | any | Model, RTL, GL func & slow SDF; v0.2 FPGA | 400 kHz autonomous clone + 28/28 mid-byte STOP/START reads recovered ([docs/i2c-autonomous.md](docs/i2c-autonomous.md)) |
+| BMC-8 post-freeze transponder | 3-core 8×4 v0.3 | 48 MHz | Model, RTL, GL func & slow SDF | 141 words / 2 cores by fresh-context AI agent; 12/12 pos (`0.0172%` SDF, 50 µs IFG, 30 µs glitch recovery) + 8/8 silent ([docs/cold-bmc8/README.md](docs/cold-bmc8/README.md)) |
+| 19-protocol candidate list | 3-core 8×4 v0.3 | 48 MHz | Model, RTL, GL func (SENT slow SDF) | 11 full-role + 8 bounded subset (0 dropped) ([docs/blind-test.md](docs/blind-test.md), [docs/blind-test-2.md](docs/blind-test-2.md)) |
+| 14 earlier post-freeze protocols | v0.2 & 3-core v0.3 | 48/50 MHz | Model, RTL, sigrok, GL + typ SDF; v0.2 FPGA | 21 programs / 16 RTL tests pass on 3-core RTL & GL ([docs/post-freeze-protocols.md](docs/post-freeze-protocols.md)) |
+| USB LS/FS device & autonomous enum | v0.2 FPGA · v0.3 SDF | 48 MHz exact | v0.2 KV260 vs real Linux USB host; v0.3 3-corner SDF | v0.2 FPGA: 32/32 attaches, 66,000 reads vs real Linux USB host. v0.3: 3-corner SDF pass (not yet re-run vs Linux) |
+| 10BASE-T Ethernet (`eth10_*`, `eth10_48_*`) | v0.2 FPGA · v0.3 GL | 50 MHz (`48` fw) | v0.2 KV260 Linux fabric bridge; v0.3 RTL + GL | v0.2 FPGA: Linux ARP/ping/UDP over internal frame-at-a-time FPGA fabric bridge (no cable/PHY/PMOD). v0.3: 50 MHz STA + GL; RX comparator unbuilt |
+| RMII 100 Mbit/s (`rmii_tx/rx/match`) | 3-core 8×4 v0.3 | 50 MHz | Model, RTL, `ttihp27a` slow SDF | 100 Mbit/s digital RX/TX + cut-through match on frozen silicon ([docs/rmii-study.md](docs/rmii-study.md)) |
+| UART, SPI, CAN, JTAG, 1-Wire, PS/2, WS2812 | v0.2 FPGA · v0.3 RTL/GL | any | Model, RTL, sigrok, GL (UART/SPI), v0.2 FPGA | UART/SPI also GL; CAN omits error counters/bus-off |
+| 3-core KV260 board bring-up | 3-core 8×4 v0.3 | 50 MHz | Kria KV260 FPGA fabric (internal) | Internal fabric smoke, 3-core CRC32, inter-core demos, `193.6 Mbit/s` 64-word QSPI write (no external interop; [docs/kv260-3core-bench.md](docs/kv260-3core-bench.md)) |
+
+---
+
+## Verification Stack & What the Audit Caught
+
+<p align="center">
+  <img src="docs/figures/verification-pyramid.svg" alt="Seven Independent Verification Layers Below an Explicit Unfabricated-Silicon Boundary" width="100%"/>
+</p>
+
+- **3-core RTL lockstep & mutation suite:** Random programs, pin stimulus, and host traffic run side by side on the Python cycle model and 3-core RTL. In `test/mutants.py`, 419 bugs are planted one at a time (84 in the RTL, 55 in firmware, the rest in the model, tools and scripts); for the prior `2c97c15` release, GitHub CI killed 367 of 367 at the shipping commit; 52 have been added since ([docs/verification-story.md](docs/verification-story.md)).
+- **SymbiYosys formal proofs (18/18 PASS):** k-induction on FIFOs (depths 4 & 8 + `rxf_head2`), host port vs. pin-level reference (13/13 CDC & protocol mutants killed), core safety + host-FIFO reservation invariants (16/16 mutants killed), line unit (`1..32` bits), and clock-gating equivalence (`pe_cg_equiv`).
+- **Hardcaml / OCaml second RTL (`ocaml/rtl/`):** Formally proved `EQUIVALENT` to `src/` at 10,763/10,763 compared points (3-core, 10/10 mutants) and 7,978/7,978 (2-core, 10/10 mutants), plus 272M+ cycles of model lockstep with 0 mismatches and 33/33 `self_check.sh` planted bugs caught. Because Hardcaml synthesis uses 395 more cells (+1.4% stdcell area), SystemVerilog `src/` remains the shipping tape-out source ([docs/hardcaml-port.md](docs/hardcaml-port.md)).
+- **Official `ttihp27a` precheck & routed-netlist equivalence:** 10/10 official Tiny Tapeout `ttihp27a` precheck rules pass. `formal/equiv/equiv_check.sh --mutants` proves the routed `ttihp27a` netlist (`38deb232…`) formally `EQUIVALENT` to RTL (10,754/10,754 points proven, 0 unproven, `ABC &cec` equivalent, 59 cell types with 50 combinational models matched to Liberty, 9/9 planted netlist mutants caught).
+- **Lean 4 proofs ([formal/lean/README.md](formal/lean/README.md)):** 118 theorems across 9 separate manual-specification modules (`0 sorry`, standard Lean foundations `{propext, Classical.choice, Quot.sound}`—not a Verilog-to-Lean RTL extraction). Includes a finite-deadline certificate checker (`DeadlineCert`) and `firmware/uart_tx.pasm` proof (`UartTx`) over a 4-deep FIFO model and logical TX pin across all 256 bytes and all legal fractional divider phases. Separately, Python differential simulation cross-checks `tools/pe/sim.py` across 539 frames (`207,657` clocks) in both the 4/4/4 model geometry and the shipping 3/3/8 geometry (`1,078` frames total), with 23/23 failing negative controls (including 1-tick delay mutants and dropped divider carry). Earlier finite checks (`541,184` transitions) and a pre-26-Nov `uart_rx` RTL witness are archived in [docs/lean-verification.md](docs/lean-verification.md).
+- **Pre-push audit catches fixed before freeze/release:** Beyond the earlier verifier catches ([docs/verification-story.md](docs/verification-story.md#what-the-checks-caught)), two pre-push AI audits caught and forced fixes for: (1) an in-band `0xBEEF` payload collision in `mii50_rx_200m` (replaced with out-of-band `IRQ` pulse-width framing + 4 valid-FCS `0xBEEF` regression frames), (2) missing `50 µs` IFG and `30 µs` post-glitch adjacencies in `BMC-8` (added and verified 12/12 + 8/8 on `ttihp27a` slow SDF), (3) missing `ttihp27a` slow-SDF receipt for holdout seed `879826646236892377` (run and committed, updating error from the archived netlist's `80 ps` to `ttihp27a`'s measured `280 ps`), (4) two false-green failure paths in `web/pulse-teach/app.js`, and (5) shallow-clone/ZIP replay support and full Gate 3 netlist/SDF/PDK authentication.
+
+---
+
+## Limits
+
+- **Not fabricated:** No pad capacitance, external comparator, or physical-silicon measurement exists.
+- **KV260 FPGA scope:** Real Linux USB host enumeration ran on earlier 2-core v0.2 RTL; v0.2 Linux Ethernet ran over an internal frame-at-a-time FPGA fabric bridge (no cable/PHY/comparator); 3-core v0.3 KV260 runs cover internal fabric smoke tests and `193.6 Mbit/s` 64-word QSPI writes only.
+- **External circuits:** 10BASE-T receive needs an external comparator circuit (designed, unbuilt); USB and 10BASE-T transmit need series resistors / magnetics ([docs/info.md](docs/info.md#external-hardware)).
+- **Host-port pad timing:** Reads at `SCK = clk` need pads faster than Tiny Tapeout's ~10 ns round-trip estimate; reads at `SCK = clk/2` retain margin ([docs/isa.md §6.1](docs/isa.md#61-host-port-spi-1-bit-or-quad)).
+- **Line unit & CAN:** Line unit serves Core 0 only with a fixed selectable menu; USB is device-only; CAN omits error counters/bus-off.
+- **Icarus SDF:** Simulates net and cell delays (with `flow/sdf_prep.py` preserving all sequential/latch/CG/SRAM interconnects), not Verilog `TIMINGCHECK` setup/hold assertions (3,964 blocks dropped by Icarus; static setup/hold closure is established by OpenSTA + the `0.25 ns` hold audit).
+
+---
+
+## Technical Manual, Wall Poster & Reference Card
+
+- **[Technical Reference Manual (PDF)](manual/wirelingo-manual.pdf)** — Wide-margin monograph covering architecture, `ttihp27a` physical signoff, ISA v0.3, host port, post-freeze proofs, speed scaling, and judge replay
+- **[Wall Poster (A3 Landscape PDF)](manual/wirelingo-wall-poster-A3.pdf)** — 3-core microarchitecture, GDS render, signoff table, 24-pad pinout, and 32-bit ISA encoding matrix on one sheet
+- **[Architectural Reference Card ("Green Card", 2-Page Duplex PDF)](manual/wirelingo-reference-card.pdf)** — Side A: pinout, GDS render & ISA matrix; Side B: MMIO register map, condition/WAIT/ALU tables, QSPI timing & protocol cookbook
+- Vector diagrams in [`docs/figures/`](docs/figures/) are rendered by [`manual/gen_diagrams.py`](manual/gen_diagrams.py) from `tools/pe/isa.py`, [`manual/floorplan_data.json`](manual/floorplan_data.json) (extracted from the routed `ttihp27a` DEF by [`manual/extract_floorplan.py`](manual/extract_floorplan.py)), and `docs/sent-fast/live-reload-slow.json`.
+
+Full documentation map: [docs/README.md](docs/README.md) · Historical 6×4 & 2-core chronology: [docs/history.md](docs/history.md) · Release evidence: [docs/release.md](docs/release.md).

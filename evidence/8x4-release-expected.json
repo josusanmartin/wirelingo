@@ -1,15 +1,15 @@
 {
  "schema": "protoemu-release-expected-1",
- "build": "the 3-core 8x4 release candidate (runs aqp-rt10, aqp-rt10s, aqp-rt10s4 and aqp-rt10s5-pre)",
- "netlist_sha256": "453d0af7bea77dd59421b9391c737312aee8c10b9eb024d213f65e1e8e468b08",
- "gds_normalized_sha256": "357ea15b4546ef28c7a9b35d62377c2702262da9396c2711c8654c4dea8c470a",
- "late_clock": {"registers": 64, "branches": 23},
- "nonlatch_floor_ns": 0.3,
- "slow_mhz": 48,
+ "build": "the 3-core 8x4 ttihp27a release (LibreLane 3.1.0.dev4, IHP-Open-PDK 89d42ee6, runs cand1, rel1, rel2)",
+ "netlist_sha256": "38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a",
+ "gds_normalized_sha256": "912e91f48677d4c2a6f995395f7d15be08f5c70ebd15271a2c68835a229ec109",
+ "late_clock": {"registers": 64, "branches": 21},
+ "nonlatch_floor_ns": 0.05,
+ "slow_mhz": 50,
  "records": {
-  "netlist_sha256": "evidence/8x4-release-candidate-20261115/rt10s5-pre/release-check.log (shipping build: netlist)",
-  "gds_normalized_sha256": "evidence/8x4-release-candidate-20261115/gds-normalized.txt",
-  "late_clock": "evidence/8x4-release-candidate-20261115/late-clock.txt",
-  "nonlatch_floor_ns": "the release floor; the candidate has +0.4304 ns (evidence/8x4-release-candidate-20261115/rt10s5-pre/sta-nonlatch.txt)"
+  "netlist_sha256": "evidence/8x4-release-ttihp27a/equiv-rel1.txt (and evidence/8x4-release-ttihp27a/tt-submission-hashes.txt)",
+  "gds_normalized_sha256": "evidence/8x4-release-ttihp27a/gds-normalized.txt",
+  "late_clock": "evidence/8x4-release-ttihp27a/late-clock.txt",
+  "nonlatch_floor_ns": "the 50 MHz release floor; rel1 has +0.0687 ns at 50 MHz (evidence/8x4-release-ttihp27a/sta-nonlatch-50mhz.txt) and +0.9007 ns at 48 MHz (evidence/8x4-release-ttihp27a/sta-nonlatch-48mhz.txt)"
  }
 }

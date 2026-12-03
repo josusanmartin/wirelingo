@@ -16,16 +16,21 @@ logic. Each core executes one 32-bit instruction per tick and has:
 * 8-word FIFOs to the host, which can be joined into one 16-word TX FIFO.
 
 This chip is the **8x4 build with three cores and three SRAM banks**, ISA
-v0.3, at a **48 MHz** project clock. Its layout passes signoff and Tiny
-Tapeout's precheck, and static timing meets 48 MHz at every corner. Nothing
-has been fabricated. Full-speed USB needs exactly 48 MHz; the 10BASE-T
-programs that use the line unit need 40 or 50 MHz, and 50 MHz is not met at
-the slow corner, so with the line unit USB and 10BASE-T cannot run at the
-same time. Firmware-only programs (`eth10_48_*`) do 10BASE-T at 48 MHz
-beside full-speed USB, on the cycle model and in RTL simulation only and
-with less jitter margin than 802.3 asks for
-([eth10-48.md](eth10-48.md)). Details:
-[release.md](release.md).
+v0.3, hardened on the official Tiny Tapeout **`ttihp27a`** shuttle flow
+(`LibreLane 3.1.0.dev4`, IHP Open PDK `89d42ee6`, `tt-support-tools` `21568ef7`).
+Its layout passes signoff (`0` routing/KLayout DRC, `0` LVS, `0` antenna) and
+all **10/10** official Tiny Tapeout precheck rules, and static timing meets
+**50.0 MHz** at all three corners (`+0.0687 ns` worst non-latch slow setup,
+`+0.9007 ns` at 48 MHz, and `+0.0757 ns` fast hold even under a 2.5× tightened
+`0.25 ns` hold-uncertainty audit). Nothing has been fabricated. Full-speed USB
+requires an exact 48 MHz clock; line-unit 10BASE-T uses 40 or 50 MHz, so with
+the line unit USB and 10BASE-T still use different clocks. Firmware-only
+programs (`eth10_48_*`) run 10BASE-T at 48 MHz beside full-speed USB on the
+cycle model, RTL, and `ttihp27a` functional gate-level netlist (`test_eth10_48`),
+with less jitter margin than 802.3 asks for ([eth10-48.md](eth10-48.md)).
+Details: [release.md](release.md). Print-grade documentation:
+`manual/wirelingo-manual.pdf` (10-page monograph), `manual/wirelingo-wall-poster-A3.pdf`,
+and `manual/wirelingo-reference-card.pdf`.
 
 Programs live in on-chip SRAM: each core has its own bank of 256 instructions.
 In the pin table, P*n* is logical pin *n*, the number firmware uses: P0-P7
@@ -82,11 +87,14 @@ three more (the packed and the two declared-length UART receivers) on
 2026-11-26; they
 need an FPGA rerun before those results apply to them. None of it has run on
 silicon yet.
-The release build's netlist is formally proved equivalent to the v0.3
-RTL (10754 of 10754 points, 9 of 9 planted netlist bugs caught), as the
-historical fo6 netlist is to its v0.2 RTL: functionally, for every input and
-state, under the assumptions listed in `docs/equivalence.md`. Timing is
-checked separately, by STA.
+The `ttihp27a` release build's routed netlist (`38deb232…`) is formally proved
+equivalent to the v0.3 RTL (`10,754` of `10,754` points proven, `0` unproven,
+`59` cell types with `50` combinational models matched to Liberty, `9` of `9`
+planted netlist bugs caught), as the historical fo6 netlist is to its v0.2 RTL:
+functionally, for every input and state, under the assumptions listed in
+`docs/equivalence.md`. Timing is checked separately by STA and slow-corner SDF
+simulation (including the fresh-context AI agent `BMC-8` transponder `12/12 + 8/8`
+and the `100 Mbit/s → 1.000 Gbit/s` frozen-silicon speed suite `14/14`).
 
 The full specification is in `docs/isa.md` in the repository.
 
@@ -256,11 +264,10 @@ derived from the specifications, not yet validated on silicon):
   values, package pins and a finite FCS-checked capture service. Its schematic
   is proposed and unbuilt; the passing receive tests use a binary digital input.
   External RX tests use 50 MHz and the original TX mode uses 40 MHz. A digital
-  internal TX→RX loopback now passes at 50 MHz with TX divider 1.25 and RX
+  internal TX→RX loopback passes at 50 MHz with TX divider 1.25 and RX
   period 5. Its TX half cells are 40/60 ns; that mode has no established
-  electrical compliance or simultaneous board result. The release clock is
-  48 MHz; 50 MHz closes STA at the typical and fast corners, not the slow
-  one.
+  electrical compliance or simultaneous board result. On the `ttihp27a` release
+  build, 50.0 MHz closes STA across all three corners (slow, typical, and fast).
 * **UART over USB to a PC (overlap4, envelope3 and the one-byte mailbox):**
   48 MHz project clock. USB as for the low-speed device above: D+ on `uio[0]`,
   D- on `uio[1]`, 27 Ω in series with each, 1.5 kΩ from D- to 3.3 V. The UART

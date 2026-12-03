@@ -1,7 +1,7 @@
-"""Fetch a hash-checked OpenSTA timing file from the public Tiny Tapeout build.
+"""Fetch a hash-checked OpenSTA timing file from a public Tiny Tapeout build.
 
-The build's GDS_logs artifact needs GitHub CLI signed in, and GitHub deletes it
-on 2027-02-15; after that, pass a saved GDS_logs ZIP with --archive."""
+Requires either a public GitHub Actions GDS_logs artifact recorded in sdf-public.json
+(via signed-in GitHub CLI) or a local GDS_logs ZIP passed with --archive."""
 
 import argparse
 from http.client import HTTPException
@@ -19,7 +19,7 @@ from sdf_identity import verify_sdf
 
 MANIFEST = Path(__file__).with_name("sdf-public.json")
 ARTIFACTS = "https://api.github.com/repos/josusanmartin/wirelingo/actions/artifacts"
-CORNER_DIRS = {"slow": "nom_slow_1p08V_125C", "typ": "nom_typ_1p20V_25C"}
+CORNER_DIRS = {"slow": "nom_slow_1p08V_125C", "typ": "nom_typ_1p20V_25C", "fast": "nom_fast_1p32V_m40C"}
 MAX_WIRE_BYTES = 16 * 1024**2
 MAX_SDF_BYTES = 64 * 1024**2
 ZIP_TAIL_BYTES = 256 * 1024
@@ -167,6 +167,8 @@ def main():
             raise ValueError(f"output already exists: {args.out}")
         archive = args.archive
         if archive is None:
+            if not artifacts:
+                raise ValueError("no public GitHub Actions GDS run recorded in sdf-public.json yet; pass --archive <GDS_logs.zip>")
             run = args.run if args.run is not None else next(iter(artifacts))
             opener = build_opener(NoRedirect())
             archive = RemoteZip(opener, download_url(opener, artifacts[run]))

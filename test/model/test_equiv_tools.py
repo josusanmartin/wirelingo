@@ -64,6 +64,33 @@ def test_banner_comments_do_not_swallow_modules():
     assert [n for n, _ in cells.split_modules(cells.strip_comments(text))] == ["a", "b"]
 
 
+def test_strip_use_power_pins_evaluates_pdk_power_pin_guards():
+    # IHP PDK 89d42ee6 wraps VDD/VSS ports and power-gating checks in `ifdef USE_POWER_PINS
+    raw = (
+        "module sg13cmos5l_a21o_1 (X, A1, A2, B1\n"
+        "    `ifdef USE_POWER_PINS , VDD, VSS `endif\n"
+        "  );\n"
+        "  output X;\n"
+        "  input A1, A2, B1;\n"
+        "  `ifdef USE_POWER_PINS inout VDD, VSS; `endif\n"
+        "  wire raw_X;\n"
+        "`ifdef USE_POWER_PINS\n"
+        "  wire power_good = (VDD === 1'b1) && (VSS === 1'b0);\n"
+        "  assign X = power_good ? raw_X : 1'bx;\n"
+        "`else\n"
+        "  buf (X, raw_X);\n"
+        "`endif\n"
+        "endmodule\n"
+    )
+    cleaned = cells.strip_use_power_pins(cells.strip_comments(raw))
+    mods = cells.split_modules(cleaned)
+    assert len(mods) == 1 and mods[0][0] == "sg13cmos5l_a21o_1"
+    body = mods[0][1]
+    assert cells.ports_of(body) == [("X", "output"), ("A1", "input"), ("A2", "input"), ("B1", "input")]
+    assert "buf (X, raw_X);" in body
+    assert "USE_POWER_PINS" not in body and "power_good" not in body and "VDD" not in body
+
+
 FSM_LOG = r"""
 Extracting FSM `\u_host.phase' from module `\tt_um_josusanmartin_protoemu'.
   found $adff cell for state register: $flatten\u_host.$procdff$14494

@@ -180,14 +180,15 @@ let validate_image ?(data = []) core words base wrap profile =
   let hi = lo + profile.bank_words in
   if not (lo <= base && base < hi && base + List.length words <= hi)
   then value_error "program exceeds core's fixed instruction bank";
-  if wrap < 0 || wrap lsr 32 <> 0 then value_error "invalid wrap encoding";
+  if wrap < 0 || (Sys.int_size > 32 && Int64.shift_right_logical (Int64.of_int wrap) 32 <> 0L)
+  then value_error "invalid wrap encoding";
   let bottom = wrap land 0xFFFF in
-  let top = wrap lsr 16 in
+  let top = (wrap lsr 16) land 0xFFFF in
   if not (base <= bottom && bottom <= top && top < base + List.length words)
   then value_error "wrap must lie inside the loaded image";
   List.iteri
     (fun i w ->
-       let op = w lsr 27 in
+       let op = (w lsr 27) land 31 in
        if (op = 0 || op = 13)
           && (not (List.mem i data))
           && not (lo <= w land 0x3FF && w land 0x3FF < hi)
@@ -205,27 +206,30 @@ let wrap_of (prog : Asm.program) base =
 ;;
 
 let load_program ?(profile = tapeout) ?base core (prog : Asm.program) o =
+  if prog.words = [] then value_error "program must not be empty";
   let base =
     match base with
     | Some b -> b
     | None ->
       (match prog.origin with
-       | Some b -> Z.to_int b
+       | Some b ->
+         if Z.lt b Z.zero || Z.geq b (Z.of_int 1024)
+         then value_error "relocation base must be in 0..1023"
+         else Z.to_int b
        | None -> core * 256)
   in
-  if prog.words = [] then value_error "program must not be empty";
   let words = relocate prog base in
   let wrap = wrap_of prog base in
   validate_image ~data:prog.data core words base wrap profile;
   let c = core_config prog o in
   let reg off = core_reg core off in
-  List.mapi (fun i w -> z (base + i), z w) words
+  List.mapi (fun i w -> z (base + i), Isa.z_of_u32 w) words
   @ [ z (reg 0), c.clkdiv
     ; z (reg 1), c.pinctrl0
     ; z (reg 2), c.pinctrl1
     ; z (reg 3), c.shiftctrl
     ; z (reg 4), z base
-    ; z (reg 5), z wrap
+    ; z (reg 5), Isa.z_of_u32 wrap
     ]
 ;;
 

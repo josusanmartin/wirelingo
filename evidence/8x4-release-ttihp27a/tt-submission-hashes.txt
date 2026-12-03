@@ -1,0 +1,19 @@
+# tt_submission layout hashes across 3 independent clean hardens (cand1, rel1, rel2)
+# Tooling: LibreLane 3.1.0.dev4, IHP-Open-PDK 89d42ee6d2fd9b50b86a1aada6fee6673c3e6008, tt-support-tools 21568ef7dc774bfadfd3ff6793f36f8437d088b2
+# Shipping tree for rel1 & rel2: c87d067d70f8029fa3a565ea3fbd9f7fd83716bb (commit 158eb9d23de0e12c0b6359adfb4a4ce7ca32dfc2)
+# Note: cand1 ran on an earlier clean tree whose src/ differed only under `ifdef FORMAL guards; all 3 produce bit-exact identical physical outputs below.
+
+ttihp27a-cand1:
+  .oas  04348d64e104f316b220c61ec0e32474de9c73c1bcc4c6c5e793533b9ba5df6e
+  .lef  113ffcf85482343e882554cc7dc86642423f35822fc6848aba0438557082e0d0
+  .v    38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a
+
+ttihp27a-rel1:
+  .oas  04348d64e104f316b220c61ec0e32474de9c73c1bcc4c6c5e793533b9ba5df6e
+  .lef  113ffcf85482343e882554cc7dc86642423f35822fc6848aba0438557082e0d0
+  .v    38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a
+
+ttihp27a-rel2:
+  .oas  04348d64e104f316b220c61ec0e32474de9c73c1bcc4c6c5e793533b9ba5df6e
+  .lef  113ffcf85482343e882554cc7dc86642423f35822fc6848aba0438557082e0d0
+  .v    38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a

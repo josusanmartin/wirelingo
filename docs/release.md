@@ -13,31 +13,17 @@ The settings, searches and timing work behind the layout:
 
 ## Status
 
-**Release build:** 8x4 tiles, three cores, three 256-word instruction
-SRAM banks and 8-word FIFOs, implementing ISA v0.3, at a 48 MHz project
-clock. A clean harden of the shipping commit `2c97c15` passed the release
-check on 2026-11-16, at the levels STA, gate level, precheck and formal
-equivalence; not silicon
-([below](#physical-status-the-3-core-8x4-release-build),
-[records](../evidence/8x4-release-20261116/README.md)). The 2-core 8x4
-build is not a live option: its receipted build predates the CRC retime now
-in the RTL, a 2-core harden of the current RTL misses 48 MHz at the slow
-corner by 0.433 ns (STA), and that work stopped on 2026-11-13
-([records](../evidence/8x4-search-20261111/README.md)). The 6x4, 2-core run
-fo6 further down is historical v0.2 evidence; its physical results do not
-certify the 8x4 design.
+**Current `ttihp27a` release build (2026-12-02/03):** 8×4 tiles, three cores, three 256-word instruction SRAM banks and 8-word FIFOs, implementing ISA v0.3, closing **50.0 MHz across all three corners** (`nom_slow_1p08V_125C`, `nom_typ_1p20V_25C`, `nom_fast_1p32V_m40C`) on the official shuttle flow (`LibreLane 3.1.0.dev4`, `IHP-Open-PDK 89d42ee6`, `tt-support-tools 21568ef7`, zero waivers). Twin clean hardens on the exact frozen shipping commit `S = 158eb9d` (`rel1`, `rel2`, tree `c87d067d`) — plus `cand1` on an earlier clean tree differing only under `` `ifdef FORMAL `` guards — reproduce bit-exact identical final netlists (`38deb232…`), dates-zeroed GDS (`912e91f4…`), `.oas` (`04348d64…`), `.lef` (`113ffcf8…`), `late_clock` (`64 registers, 21 branches`), and date-zeroed slow/typ/fast SDFs. Worst non-latch slow setup slack is **`+0.0687 ns`** at 50.0 MHz (`+0.9007 ns` at 48.0 MHz), fast hold stays **`+0.0757 ns`** even under a 2.5× tightened `0.25 ns` hold-uncertainty audit, official precheck passes **10/10**, formal netlist equivalence proves **10,754/10,754** points (`9/9` planted netlist mutants caught), extended functional GL passes **83/83** tests with native `sigrok-cli` decoders, and the full 9-receipt release qualification returns **`RELEASE PASSED (SDF profile v2, slow target 50 MHz)`** ([records](../evidence/8x4-release-ttihp27a/README.md)). Nothing has been fabricated.
 
-![The 8x4 layout](8x4-layout.png)
+![The 8x4 ttihp27a layout](8x4-layout-ttihp27a.png)
 
-*The 3-core 8x4 release layout: the `gds_render` PNG that GitHub's GDS
-workflow made from the GDS it built on `main` at `00cd1c6` (run 44034950929,
-whose hash step matched the release identity; artifact `gds_render`,
-17242 x 7106 pixels, sha256 `a85e8bc7…`), scaled to 1600 x 659 with Lanczos
-filtering and a 256-colour palette to keep the file under 1 MB. The three
-instruction SRAMs are the blocks along the bottom edge; standard-cell logic
-fills the rest.*
+*The 3-core 8×4 `ttihp27a` release layout (`ttihp27a-cand1`/`rel1`/`rel2`, netlist `38deb232…`, dates-zeroed GDS `912e91f4…`). Three `RM_IHPSG13_1P_256x32` SRAM macros sit along the bottom edge (Banks 0, 2, 1); all 43 Tiny Tapeout spine pins sit along the top-left edge (`x = 29.8–191.0 µm`).*
+
+**Prior `3.1.0.dev3` release build (2026-11-16, archived):** Earlier 48 MHz build on `LibreLane 3.1.0.dev3` / PDK `2bbec755` (`2c97c15`, netlist `453d0af7…`, GDS `357ea15b…`, [records](../evidence/8x4-release-20261116/README.md)). The archived Nov 2026 48 MHz section and earlier 6×4 `fo6` (v0.2) records below remain preserved verbatim for historical provenance.
 
 ## Physical status: the 3-core 8x4 release build
+
+*(Historical 2026-11-16 archived `3.1.0.dev3` / 48 MHz record; superseded by the 50.0 MHz `ttihp27a` release build summarized above.)*
 
 Evidence levels: static timing (STA), gate-level simulation (functional and
 with SDF delays), Tiny Tapeout's precheck, and formal equivalence under the
@@ -72,40 +58,41 @@ records: [docs/physical.md](physical.md#the-3-core-release-candidate-2026-11-15)
   [records](../evidence/8x4-release-20261116/README.md)). It has not been fabricated. Nothing through the real pads
   has been measured.
 
-## GitHub rebuilds the GDS to the same hash
+## GitHub rebuilds and current `ttihp27a` status
 
 The repository's GDS workflow (`.github/workflows/gds.yaml`) builds the chip on
 GitHub's hosted runners, in three jobs to stay under GitHub's 6 h job limit,
 and a step of its last job compares the build with the release identity
 ([evidence/8x4-release-expected.json](../evidence/8x4-release-expected.json)):
-the final netlist's sha256 and the GDS's sha256 with its dates zeroed. Every
-green build so far printed both as matching, netlist `453d0af7…` and GDS
-`357ea15b…`: at `a84401f`, at the shipping commit `2c97c15`, at `bc8882b` and
-at `00cd1c6`, on a test branch and on `main`. Tiny Tapeout's precheck, a
-separate job, passed in each of those runs and took 251 to 330 min of the
-360 min limit. Since 2026-11-26 that job runs the precheck of the shuttle's
-own flow instead, pinned by commit; run by hand on runner1 it passes all ten
-of its checks on the release layout in about 15 min, and no GitHub run of it
-exists yet
-([records](../evidence/8x4-release-20261116/official-precheck-20261126/README.md)).
-The build itself stays on the versions it was signed off with; a trial
-re-harden of the shipping commit on the shuttle's current versions passes
-with four configuration values pinned and no RTL change
-([what differs from the template, and why](release-evidence.md#what-differs-from-the-templates-workflow-and-why)).
+the final netlist's sha256 and the GDS's sha256 with its dates zeroed.
+
+- **Current `ttihp27a` release (`158eb9d`, netlist `38deb232…`, GDS `912e91f4…`):**
+  Three local clean-tree hardens (`cand1`, `rel1`, `rel2`) reproduced the
+  exact netlist and date-zeroed GDS hashes bit-for-bit, and `rel1` passed all
+  10 official Tiny Tapeout precheck checks plus `RELEASE PASSED (SDF profile v2,
+  slow target 50 MHz)`. No GitHub Actions hosted build of `ttihp27a` has run
+  yet; pushing the release branch will trigger the first hosted rebuild.
+- **Earlier archived 2026-11-16 release (`2c97c15`, netlist `453d0af7…`, GDS `357ea15b…`):**
+  Every green hosted build of that earlier release matched `453d0af7…` and
+  `357ea15b…` at `a84401f`, `2c97c15`, `bc8882b`, and `00cd1c6`
+  ([records](../evidence/8x4-release-20261116/README.md)). Since 2026-11-26
+  the precheck job runs the shuttle's own flow pinned by commit (~15 min
+  locally).
+
 Details and times:
 [release-evidence.md](release-evidence.md#the-3-core-8x4-release-candidate);
 the route if a job ever hits the limit, not tried here:
 [the custom GDS fallback](release-evidence.md#the-fallback-route-a-local-harden-and-tiny-tapeouts-custom-gds-action);
-[records](../evidence/8x4-release-20261116/README.md).
+[current `ttihp27a` records](../evidence/8x4-release-ttihp27a/README.md);
+[archived 2026-11-16 records](../evidence/8x4-release-20261116/README.md).
 
 ## Firmware changes after the release
 
-Firmware is loaded over SPI, so changing it changes no part of the chip. The
-build inputs (`src/`, `flow/`, `info.yaml`) are those of `2c97c15`, and
-`flow/build_manifest.py compare` reports the same build. Five programs that
-shipped with the release have changed since (`git diff --stat 2c97c15 HEAD --
-firmware/` also lists six `uart_rx_*` and `usb_uart_*` sources whose comment
-lines alone were reworded, and the programs added since):
+Firmware is loaded over SPI, so changing it changes no part of the chip. For
+the current `ttihp27a` release (`158eb9d`), all updated firmware listed below
+was already present in `firmware/` at release qualification time (`rel1`
+83/83 extended functional GL + 50 MHz slow-corner SDF suites); the notes below preserve the
+historical changelog relative to the archived `2c97c15` release:
 
 * **`i2c_master`: the release's 100 kHz image was short of Standard-mode.**
   On the cycle model at CLKDIV 60 and 48 MHz, the `I2C_MASTER` image of
@@ -164,10 +151,13 @@ lines alone were reworded, and the programs added since):
 
 ## The receipts' archives
 
-Raw records are in [evidence/](../evidence/README.md). The release receipts'
-archives (the 3-core release's, sha256 `1ff19b7d…`, and fo6's,
-`wirelingo-release-evidence-7685aba-fo6.tar.gz`, sha256 `868c5d3a…`) are not
-in git and not yet published: the repository has no GitHub release yet.
+Raw records are in [evidence/](../evidence/README.md). The current `ttihp27a`
+release receipts archive (`wirelingo-release-evidence-158eb9d-ttihp27a.tar.gz`,
+sha256 `7bff1c78…`, verified locally across all 1,108 payloads) and the
+archived historical bundles (the 2026-11-16 3-core bundle `1ff19b7d…` and
+fo6's `wirelingo-release-evidence-7685aba-fo6.tar.gz`, sha256 `868c5d3a…`)
+are kept private outside git because raw build logs contain local filesystem
+prefixes and tar owner metadata.
 
 ## Historical physical design (IHP SG13CMOS5L, 6x4 run fo6)
 
@@ -231,9 +221,11 @@ in git and not yet published: the repository has no GitHub release yet.
 * [Ethernet receive bench](eth10-receiver.md): a bounded capture service
   and a proposed comparator/squelch circuit, not yet built.
 * [RMII study](rmii-study.md): 100 Mbit/s through an external PHY, at a
-  50 MHz clock (the release clock is 48 MHz; 50 MHz closes STA at the typical and fast corners, not the slow one). RX and TX
-  work in the model and RTL simulation, one direction at a time; no PHY, pad or
-  board has been tried, and the clock path outside the macro is open.
+  50 MHz clock (the earlier 2026-11-16 release closed STA at 48 MHz slow and
+  50 MHz typ/fast; the current `ttihp27a` release `158eb9d` closes STA at
+  50.0 MHz slow with `+0.0687 ns` setup slack). RX and TX work in the model,
+  RTL, and `ttihp27a` slow-corner SDF simulation; no PHY, pad or board has
+  been tried, and the clock path outside the macro is open.
 * [10BASE-T on a network](eth10-network.md): ARP, ping and UDP echo at the
   pads on the model, RTL and fo6's netlist, and Linux's own stack pinging the model
   through a TAP. No cable yet.

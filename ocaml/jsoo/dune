@@ -1,0 +1,6 @@
+(executable
+ (name wirelingo_core)
+ (modes js)
+ (enabled_if
+  (= %{profile} jsoo))
+ (libraries wirelingo_asm wirelingo_sim wirelingo_pulse js_of_ocaml zarith_stubs_js))

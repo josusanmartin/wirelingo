@@ -138,7 +138,7 @@ let write l off v =
   | 0 ->
     l.cfg <- v land 0x7FFF;
     if en l = 0 then reset l
-  | 1 -> l.div <- v land 0xFFFFFFFF
+  | 1 -> l.div <- v land Isa.m32
   | 2 -> l.pins <- v land 0x1F1F
   | _ -> ()
 ;;

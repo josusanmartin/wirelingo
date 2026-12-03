@@ -246,7 +246,7 @@ let () =
       let base_v =
         match !base, prog.origin with
         | Some b, _ -> b
-        | None, Some z -> Z.to_int z
+        | None, Some z -> if Z.fits_int z then Z.to_int z else -1
         | None, None -> !core * 256
       in
       if !mode = `Listing
@@ -329,7 +329,7 @@ let () =
             "pe.load(core=%d, base=%d, words=[%s],\n"
             !core
             base_v
-            (String.concat ", " (List.map (Printf.sprintf "0x%x") words));
+            (String.concat ", " (List.map (fun w -> "0x" ^ Isa.u32_hex w) words));
           Printf.printf
             "        clkdiv=%s, pinctrl0=%s, pinctrl1=%s,\n"
             (py_hex c.clkdiv)

@@ -93,13 +93,57 @@ let p_toggle = 2
 let p_hiz = 3
 let pin_actions = [| "lo"; "hi"; "toggle"; "hiz" |]
 
+(* 32-bit unsigned word helpers: bit-exact on both 64-bit native (63-bit int)
+   and 32-bit js_of_ocaml (32-bit signed int). Every u32 word in [int] holds its
+   32 logical bits in positions 31..0 with higher bits zero on 64-bit targets. *)
+let m32 = (0xFFFF lsl 16) lor 0xFFFF
+let u32_mask n = if n <= 0 then 0 else if n >= 32 then m32 else m32 lsr (32 - n)
+let z_i32_min = Z.neg (Z.shift_left Z.one 31)
+let z_u32_limit = Z.shift_left Z.one 32
+let z_u32_mask = Z.pred z_u32_limit
+
+let u32_of_z v =
+  let m = Z.logand v z_u32_mask in
+  let lo = Z.to_int (Z.logand m (Z.of_int 0xFFFF)) in
+  let hi = Z.to_int (Z.shift_right m 16) in
+  (hi lsl 16) lor lo
+;;
+
+let z_of_u32 w =
+  let lo = w land 0xFFFF in
+  let hi = (w lsr 16) land 0xFFFF in
+  Z.logor (Z.shift_left (Z.of_int hi) 16) (Z.of_int lo)
+;;
+
+let u32_of_int64 x =
+  let hi = Int64.to_int (Int64.logand (Int64.shift_right_logical x 16) 0xFFFFL) in
+  let lo = Int64.to_int (Int64.logand x 0xFFFFL) in
+  (hi lsl 16) lor lo
+;;
+
+let u32_to_int64 w =
+  let hi = Int64.of_int ((w lsr 16) land 0xFFFF) in
+  let lo = Int64.of_int (w land 0xFFFF) in
+  Int64.logor (Int64.shift_left hi 16) lo
+;;
+
+let u32_hex8 w = Printf.sprintf "%04x%04x" ((w lsr 16) land 0xFFFF) (w land 0xFFFF)
+
+let u32_hex w =
+  let hi = (w lsr 16) land 0xFFFF in
+  let lo = w land 0xFFFF in
+  if hi = 0 then Printf.sprintf "%x" lo else Printf.sprintf "%x%04x" hi lo
+;;
+
+let u32_to_string w = Int64.to_string (u32_to_int64 w)
+
 (* MOV ops (v0.3: 3 = table read, `mov osr, [src]`) *)
 let m_none = 0
 let m_inv = 1
 let m_rev = 2
 let m_tbl = 3
-let enc op sd operand = (op lsl 27) lor (sd lsl 19) lor operand
-let bits v hi lo = (v lsr lo) land ((1 lsl (hi - lo + 1)) - 1)
+let enc op sd operand = ((op land 31) lsl 27) lor ((sd land 0xFF) lsl 19) lor (operand land 0x7FFFF)
+let bits v hi lo = (v lsr lo) land u32_mask (hi - lo + 1)
 
 (* v0.3 additions (docs/isa.md sections 5, 8), each in encoding space v0.2
    reserved or ignored *)
@@ -214,5 +258,5 @@ let disasm word =
   then pr "flag %s %d%s" (if bits x 18 18 = 1 then "clr" else "set") (bits x 2 0) sfx
   else if op = op_halt
   then pr "halt%s" sfx
-  else pr ".word 0x%08x" word
+  else pr ".word 0x%s" (u32_hex8 word)
 ;;

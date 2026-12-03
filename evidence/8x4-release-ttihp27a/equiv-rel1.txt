@@ -1,0 +1,15 @@
+==== equivalence: tt_um_josusanmartin_protoemu (ttihp27a-rel1/runs/wokwi)
+netlist sha256      38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a
+checker             Yosys 0.69+158 (git sha1 a1a0ad7d4-dirty, Release, Clang /usr/bin/clang++ 21.1.8); LibreLane 3.1.0.dev4
+cells               59 types used; 50 combinational models = Liberty functions
+rtl parameters      AW=8, BANK_AW=8, FIFO_LOG2=3, IDX=2'00, IDX=2'01, IDX=2'10, LOG2=3, NBANKS=3, NCORES=3, W=32
+state elements      flops gold 2349 / gate 2346: matched 2346 {'final-net': 2289, 'simulation-pair': 54, 'fsm-name': 3} (41 inverted)
+                    instances (latches, clock gates, SRAMs) 1618/1618 by name; FSMs re-encoded: ['u_host.phase']
+gold-only flops     4 (proven unobservable): u_chip.ctrl_data[7], u_chip.ctrl_data[11], u_host.sh[31], u_host.cmd[7]
+fsm bits paired     _53671_ <- fsm:u_host.phase#0 pol 1 (hypothesis round 2, by compared outputs: 0 mismatching bits, against fsm:u_host.phase#1 pol 1: 210)
+compared points     {'port': 24, 'D': 2346, 'C': 2346, 'R': 2346, 'I:icg': 158, 'I:latch': 3072, 'I:sram': 462}
+ABC &cec            equivalent (RTL x values free)
+equiv_simple        10754/10754 proven, unproven: []
+mutants             m0:caught, m1:caught, m2:caught, m3:caught, m4:caught, m5:caught, m6:caught, m7:caught, m8:caught
+time                {'inputs': 0.1, 'cells': 1.1, 'gold': 1.6, 'gate': 16.6, 'synth-netlist': 5.2, 'match': 70.3, 'abc': 52.2, 'simple': 634.4, 'mutants': 363.5, 'total': 1145.2}
+VERDICT             EQUIVALENT

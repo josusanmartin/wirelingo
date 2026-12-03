@@ -1,0 +1,87 @@
+name: release-smoke
+on: [push, workflow_dispatch]
+
+jobs:
+  judge-and-benchmarks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt pytest
+
+      - name: Verify judge source-manifest.json (revision + all 414 SHA-256 digests) and ZIP replay
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, re
+          from pathlib import Path
+          rev = re.search(r'^SOURCE_REVISION\s*=\s*"([0-9a-f]{40})"', Path("docs/judge/replay.py").read_text(), re.M).group(1)
+          m = json.loads(Path("docs/judge/source-manifest.json").read_text())
+          assert m["source_revision"] == rev, f"manifest {m['source_revision']} != replay.py {rev}"
+          for rel, exp in m["sha256"].items():
+              got = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
+              assert got == exp, f"digest mismatch for {rel}: {got} != {exp}"
+          print(f"OK: source-manifest.json matches SOURCE_REVISION {rev[:12]} ({len(m['sha256'])}/414 SHA-256 digests verified)")
+          EOF
+          mkdir -p /tmp/ci-zip-tree
+          git archive HEAD | tar -x -C /tmp/ci-zip-tree
+          python3 /tmp/ci-zip-tree/docs/judge/replay.py --source /tmp/ci-zip-tree --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-zip-pulse
+
+      - name: Judge RTL replays (pulse-teach default + holdout, live-reload, i2c-autonomous, bmc8)
+        run: |
+          python3 docs/judge/replay.py --source . --demo pulse-teach --rtl --out /tmp/ci-pulse-default
+          python3 docs/judge/replay.py --source . --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-pulse-holdout
+          python3 docs/judge/replay.py --source . --demo live-reload --rtl --out /tmp/ci-live-reload
+          python3 docs/judge/replay.py --source . --demo i2c-autonomous --rtl --out /tmp/ci-i2c
+          python3 docs/judge/replay.py --source . --demo bmc8 --rtl --out /tmp/ci-bmc8
+
+      - name: BMC-8 standalone cycle model & oracle self-check
+        run: |
+          python3 docs/cold-bmc8/oracle.py
+          python3 docs/cold-bmc8/run_model.py
+
+      - name: Speed challenge hygiene tests and Gate 1 (all 14 challengers)
+        run: |
+          python3 -m pytest -q bench/speed_challenge/test_speed_challenge.py
+          python3 bench/speed_challenge/bench_speed.py --challenger all --gate 1
+
+      - name: Pulse-teach browser bundle parity (JS vs Python)
+        run: |
+          node --version
+          python3 ocaml/test/gate0_parity.py --bundle web/pulse-teach/wirelingo_core.js
+
+      - name: Manual diagram consistency check
+        run: |
+          python3 manual/gen_diagrams.py --check
+
+  lean-proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install elan and pinned Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean 4 proofs, audit axioms, and run differential checks
+        run: formal/lean/verify.sh

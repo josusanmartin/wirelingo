@@ -1,0 +1,315 @@
+{
+  "seed": 879826646236892377,
+  "clock_ps": 20834,
+  "tolerance_ticks": 2,
+  "images": [
+    {
+      "request": [
+        37,
+        64,
+        42
+      ],
+      "turnaround": 83,
+      "reply": [
+        35,
+        47,
+        307
+      ],
+      "code_words": 47,
+      "assembly_sha256": "9e39cfd6893966b6b228ab310e267363eedee4d34a5fd95948a83c6e3d6850a7",
+      "trials": {
+        "other_sensor": {
+          "request_ticks": [
+            81,
+            44,
+            47
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "truncated": {
+          "request_ticks": [
+            37
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "extra_pulse": {
+          "request_ticks": [
+            37,
+            64,
+            42,
+            18,
+            24
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "exact": {
+          "request_ticks": [
+            37,
+            64,
+            42
+          ],
+          "reply_edges_ps_after_request": [
+            1786885,
+            2515795,
+            3495273,
+            9891031
+          ],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_0_-1": {
+          "request_ticks": [
+            34,
+            64,
+            42
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_0_+1": {
+          "request_ticks": [
+            40,
+            64,
+            42
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_1_-1": {
+          "request_ticks": [
+            37,
+            61,
+            42
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_1_+1": {
+          "request_ticks": [
+            37,
+            67,
+            42
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_2_-1": {
+          "request_ticks": [
+            37,
+            64,
+            39
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "outside_2_+1": {
+          "request_ticks": [
+            37,
+            64,
+            45
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 13312926
+        },
+        "lower_limit": {
+          "request_ticks": [
+            35,
+            62,
+            40
+          ],
+          "reply_edges_ps_after_request": [
+            1786885,
+            2515795,
+            3495273,
+            9891031
+          ],
+          "observed_until_ps_after_request": 13312926
+        },
+        "upper_limit": {
+          "request_ticks": [
+            39,
+            66,
+            44
+          ],
+          "reply_edges_ps_after_request": [
+            1786885,
+            2515795,
+            3495273,
+            9891031
+          ],
+          "observed_until_ps_after_request": 13312926
+        },
+        "recovered": {
+          "request_ticks": [
+            37,
+            64,
+            42
+          ],
+          "reply_edges_ps_after_request": [
+            1786885,
+            2515795,
+            3495273,
+            9891031
+          ],
+          "observed_until_ps_after_request": 13312926
+        }
+      }
+    },
+    {
+      "request": [
+        81,
+        44,
+        47
+      ],
+      "turnaround": 57,
+      "reply": [
+        43,
+        41,
+        66
+      ],
+      "code_words": 45,
+      "assembly_sha256": "4b57bbf6d73c7ce26e38d4f4d120a9fc7f4e9e49dcf863e122f22a798eb75e95",
+      "trials": {
+        "other_sensor": {
+          "request_ticks": [
+            37,
+            64,
+            42
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "truncated": {
+          "request_ticks": [
+            81
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "extra_pulse": {
+          "request_ticks": [
+            81,
+            44,
+            47,
+            18,
+            24
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "exact": {
+          "request_ticks": [
+            81,
+            44,
+            47
+          ],
+          "reply_edges_ps_after_request": [
+            1245201,
+            2140783,
+            2995257,
+            4370021
+          ],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_0_-1": {
+          "request_ticks": [
+            78,
+            44,
+            47
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_0_+1": {
+          "request_ticks": [
+            84,
+            44,
+            47
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_1_-1": {
+          "request_ticks": [
+            81,
+            41,
+            47
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_1_+1": {
+          "request_ticks": [
+            81,
+            47,
+            47
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_2_-1": {
+          "request_ticks": [
+            81,
+            44,
+            44
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "outside_2_+1": {
+          "request_ticks": [
+            81,
+            44,
+            50
+          ],
+          "reply_edges_ps_after_request": [],
+          "observed_until_ps_after_request": 8396102
+        },
+        "lower_limit": {
+          "request_ticks": [
+            79,
+            42,
+            45
+          ],
+          "reply_edges_ps_after_request": [
+            1245201,
+            2140783,
+            2995257,
+            4370021
+          ],
+          "observed_until_ps_after_request": 8396102
+        },
+        "upper_limit": {
+          "request_ticks": [
+            83,
+            46,
+            49
+          ],
+          "reply_edges_ps_after_request": [
+            1245201,
+            2140783,
+            2995257,
+            4370021
+          ],
+          "observed_until_ps_after_request": 8396102
+        },
+        "recovered": {
+          "request_ticks": [
+            81,
+            44,
+            47
+          ],
+          "reply_edges_ps_after_request": [
+            1245201,
+            2140783,
+            2995257,
+            4370021
+          ],
+          "observed_until_ps_after_request": 8396102
+        }
+      }
+    }
+  ]
+}

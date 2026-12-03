@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 626" width="1120" height="626" fill="#141923" role="img" aria-label="Wirelingo ttihp27a Routed Die Floorplan and Signoff Summary">
+<title>Wirelingo ttihp27a Routed Die Floorplan and Signoff Summary</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="625" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">PHYSICAL FLOORPLAN &amp; POST-PNR SIGNOFF  (DEF 8ef12aadf241…)</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Routed Geometry — 1,724.16 × 710.64 µm (1.225 mm², 8×4 Tiles)</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Die, SRAM macro, FIFO-latch p10–p90 bounds, and 43 north-edge pins loaded from manual/floorplan_data.json (extracted from rel1 DEF)</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="872.2" y="17" width="223.8" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="984.1" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">0 DRC · 0 LVS · 50 MHz SLOW</text>
+<rect x="96.0" y="128.0" width="965.5" height="398.0" fill="#F8FAFC" stroke="#141923" stroke-width="2"/>
+<line x1="208.0" y1="128.0" x2="208.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="208.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">200 µm</text>
+<line x1="320.0" y1="128.0" x2="320.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="320.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">400 µm</text>
+<line x1="432.0" y1="128.0" x2="432.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="432.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">600 µm</text>
+<line x1="544.0" y1="128.0" x2="544.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="544.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">800 µm</text>
+<line x1="656.0" y1="128.0" x2="656.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="656.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">1000 µm</text>
+<line x1="768.0" y1="128.0" x2="768.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="768.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">1200 µm</text>
+<line x1="880.0" y1="128.0" x2="880.0" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="880.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">1400 µm</text>
+<text x="96.0" y="542.0" text-anchor="middle" class="tiny" fill="#64748B">0</text>
+<text x="1061.5" y="542.0" text-anchor="end" class="tiny" font-weight="700" fill="#141923">1724.16 µm</text>
+<line x1="96.0" y1="526.0" x2="1061.5" y2="526.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="88.0" y="530.0" text-anchor="end" class="tiny" fill="#64748B">0 µm</text>
+<line x1="96.0" y1="428.0" x2="1061.5" y2="428.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="88.0" y="432.0" text-anchor="end" class="tiny" fill="#64748B">175 µm</text>
+<line x1="96.0" y1="330.0" x2="1061.5" y2="330.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="88.0" y="334.0" text-anchor="end" class="tiny" fill="#64748B">350 µm</text>
+<line x1="96.0" y1="232.0" x2="1061.5" y2="232.0" stroke="#E2E6EE" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="88.0" y="236.0" text-anchor="end" class="tiny" fill="#64748B">525 µm</text>
+<text x="88.0" y="132.0" text-anchor="end" class="tiny" font-weight="700" fill="#141923">710.6 µm</text>
+<rect x="97.6" y="130.1" width="962.3" height="393.7" fill="#EEF2F6" fill-opacity="0.55" stroke="#94A3B8" stroke-width="0.8" stroke-dasharray="4,2"/>
+<rect x="122.1" y="407.4" width="312.9" height="97.4" rx="5" fill="#EFF6FF" fill-opacity="0.88" stroke="#1D4ED8" stroke-width="1.3" stroke-dasharray="4,2"/>
+<text x="278.5" y="428.5" text-anchor="middle" class="lbl" font-size="11.2" fill="#1E3A8A">Core 0 FIFO Latches</text>
+<text x="278.5" y="442.5" text-anchor="middle" class="tiny" fill="#1E3A8A">537 cells · above Bank 0</text>
+<rect x="963.7" y="144.9" width="82.8" height="139.7" rx="5" fill="#F0FDFA" fill-opacity="0.88" stroke="#0F766E" stroke-width="1.3" stroke-dasharray="4,2"/>
+<text x="1005.1" y="210.1" text-anchor="middle" class="lbl" font-size="11.2" fill="#134E4A">Core 1 FIFOs</text>
+<text x="1005.1" y="224.1" text-anchor="middle" class="tiny" fill="#134E4A">537 cells</text>
+<rect x="846.7" y="384.1" width="191.1" height="67.8" rx="5" fill="#FFF7ED" fill-opacity="0.88" stroke="#C2410C" stroke-width="1.3" stroke-dasharray="4,2"/>
+<text x="942.3" y="415.1" text-anchor="middle" class="lbl" font-size="11.2" fill="#7C2D12">Core 2 FIFO Latches</text>
+<text x="942.3" y="429.1" text-anchor="middle" class="tiny" fill="#7C2D12">537 cells · above Bank 1</text>
+<rect x="230.4" y="170.4" width="660.8" height="196.0" rx="8" fill="#FFFFFF" fill-opacity="0.84" stroke="#334155" stroke-width="1.1"/>
+<text x="560.8" y="223.6" text-anchor="middle" class="title" font-size="15.0" fill="#141923">Shared Sea-of-Gates Execution &amp; Control Fabric</text>
+<text x="560.8" y="243.7" text-anchor="middle" class="sub" font-size="12.2" fill="#475569">Cores 0–2 ALUs/Shifters/WAITs · Core 0 Line Unit · Source-Sync QSPI Host Port · Pin Mux · CTS Clock Tree</text>
+<text x="560.8" y="265.0" text-anchor="middle" class="code" font-size="11.2" fill="#141923">43,427 stdcells  ·  3,882 sequential  ·  25,678 comb  ·  79 ICGs  ·  587 antenna diodes</text>
+<text x="560.8" y="284.0" text-anchor="middle" class="code" font-size="11.2" fill="#141923">Metal2 61.4%  ·  Metal3 67.2%  ·  Metal4 11.7%  ·  2.669 m wirelength  ·  344,621 vias</text>
+<text x="560.8" y="303.1" text-anchor="middle" class="code" font-size="11.2" fill="#7C2D12">LATE_CLOCK: 64 output/OE registers delayed across 21 branches  ·  Worst IR drop: 0.42 mV</text>
+<rect x="98.4" y="457.3" width="233.3" height="66.5" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.8"/>
+<text x="215.1" y="480.3" text-anchor="middle" class="lbl" font-size="12.0" fill="#365314">IMEM BANK 0 (Core 0)</text>
+<text x="215.1" y="497.3" text-anchor="middle" class="mono" font-size="10.0" fill="#365314">RM_IHPSG13_1P_256x32 (416.6×118.8 µm)</text>
+<text x="215.1" y="512.3" text-anchor="middle" class="tiny" fill="#365314">x = 4.32 µm, y = 3.78 µm (FS)</text>
+<rect x="98.4" y="450.3" width="233.3" height="4.5" fill="#FEFCE8" stroke="#A16207" stroke-width="0.6"/>
+<rect x="825.5" y="457.3" width="233.3" height="66.5" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.8"/>
+<text x="942.2" y="480.3" text-anchor="middle" class="lbl" font-size="12.0" fill="#365314">IMEM BANK 1 (Core 1)</text>
+<text x="942.2" y="497.3" text-anchor="middle" class="mono" font-size="10.0" fill="#365314">RM_IHPSG13_1P_256x32 (416.6×118.8 µm)</text>
+<text x="942.2" y="512.3" text-anchor="middle" class="tiny" fill="#365314">x = 1302.72 µm, y = 3.78 µm (FS)</text>
+<rect x="825.5" y="450.3" width="233.3" height="4.5" fill="#FEFCE8" stroke="#A16207" stroke-width="0.6"/>
+<rect x="461.8" y="457.3" width="233.3" height="66.5" rx="3" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.8"/>
+<text x="578.5" y="480.3" text-anchor="middle" class="lbl" font-size="12.0" fill="#365314">IMEM BANK 2 (Core 2)</text>
+<text x="578.5" y="497.3" text-anchor="middle" class="mono" font-size="10.0" fill="#365314">RM_IHPSG13_1P_256x32 (416.6×118.8 µm)</text>
+<text x="578.5" y="512.3" text-anchor="middle" class="tiny" fill="#365314">x = 653.28 µm, y = 3.78 µm (FS)</text>
+<rect x="461.8" y="450.3" width="233.3" height="4.5" fill="#FEFCE8" stroke="#A16207" stroke-width="0.6"/>
+<line x1="112.7" y1="122.0" x2="112.7" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="114.8" y1="122.0" x2="114.8" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="117.0" y1="122.0" x2="117.0" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="119.1" y1="122.0" x2="119.1" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="121.3" y1="122.0" x2="121.3" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="123.4" y1="122.0" x2="123.4" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="125.6" y1="122.0" x2="125.6" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="127.7" y1="122.0" x2="127.7" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="129.9" y1="122.0" x2="129.9" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="132.0" y1="122.0" x2="132.0" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="134.2" y1="122.0" x2="134.2" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="136.3" y1="122.0" x2="136.3" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="138.5" y1="122.0" x2="138.5" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="140.6" y1="122.0" x2="140.6" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="142.8" y1="122.0" x2="142.8" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="144.9" y1="122.0" x2="144.9" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="147.1" y1="122.0" x2="147.1" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="149.2" y1="122.0" x2="149.2" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="151.4" y1="122.0" x2="151.4" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="153.5" y1="122.0" x2="153.5" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="155.7" y1="122.0" x2="155.7" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="157.8" y1="122.0" x2="157.8" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="160.0" y1="122.0" x2="160.0" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="162.1" y1="122.0" x2="162.1" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="164.3" y1="122.0" x2="164.3" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="166.4" y1="122.0" x2="166.4" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="168.6" y1="122.0" x2="168.6" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="170.7" y1="122.0" x2="170.7" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="172.9" y1="122.0" x2="172.9" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="175.0" y1="122.0" x2="175.0" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="177.2" y1="122.0" x2="177.2" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="179.3" y1="122.0" x2="179.3" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="181.5" y1="122.0" x2="181.5" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="183.6" y1="122.0" x2="183.6" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="185.8" y1="122.0" x2="185.8" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="187.9" y1="122.0" x2="187.9" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="190.1" y1="122.0" x2="190.1" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="192.2" y1="122.0" x2="192.2" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="194.4" y1="122.0" x2="194.4" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="196.5" y1="122.0" x2="196.5" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="198.7" y1="122.0" x2="198.7" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="200.8" y1="122.0" x2="200.8" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<line x1="203.0" y1="122.0" x2="203.0" y2="128.0" stroke="#6D28D9" stroke-width="1.1"/>
+<rect x="111.7" y="121.0" width="92.3" height="4" rx="1.5" fill="#6D28D9"/>
+<line x1="157.8" y1="120.0" x2="157.8" y2="108.0" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="112.7" y="104.0" class="mono" font-size="10.8" font-weight="700" fill="#4C1D95">43 TT Spine Pins (x = 29.8–191.0 µm, top edge): uio, uo, ui, clk, rst_n, ena</text>
+<rect x="24" y="554" width="258" height="58" rx="5" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="34" y="571" class="kicker" fill="#1E3A8A">50.0 MHz SLOW CLOSURE</text>
+<text x="34" y="590" class="mono" font-size="12.0" font-weight="700" fill="#141923">+0.0687 ns non-latch</text>
+<text x="34" y="605" class="tiny" fill="#1E3A8A">48 MHz: +0.9007 ns (2.1× old)</text>
+<rect x="295" y="554" width="258" height="58" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.1"/>
+<text x="305" y="571" class="kicker" fill="#134E4A">HOLD (0.25 ns UNC.)</text>
+<text x="305" y="590" class="mono" font-size="12.0" font-weight="700" fill="#141923">+0.0757 ns fast</text>
+<text x="305" y="605" class="tiny" fill="#134E4A">0.10 ns unc: +0.226 ns fast</text>
+<rect x="566" y="554" width="258" height="58" rx="5" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.1"/>
+<text x="576" y="571" class="kicker" fill="#365314">PHYSICAL SIGNOFF</text>
+<text x="576" y="590" class="mono" font-size="12.0" font-weight="700" fill="#141923">0 DRC · 0 LVS · 0 Ant</text>
+<text x="576" y="605" class="tiny" fill="#365314">0 slew/cap/fanout · 55.2% util</text>
+<rect x="837" y="554" width="258" height="58" rx="5" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.1"/>
+<text x="847" y="571" class="kicker" fill="#4C1D95">POWER &amp; IR DROP</text>
+<text x="847" y="590" class="mono" font-size="12.0" font-weight="700" fill="#141923">15.7 mW · 34 µW leak</text>
+<text x="847" y="605" class="tiny" fill="#4C1D95">Worst IR: 0.42 mV (avg 0.04)</text>
+</svg>

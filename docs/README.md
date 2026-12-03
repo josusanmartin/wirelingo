@@ -23,7 +23,12 @@ fabric. Nothing here is silicon.
 | [first-program.md](first-program.md) | Write a program, run it on the cycle model with one command, check its timing, export it for the board |
 | [live-reload.md](live-reload.md) | One core reprogrammed while two others keep running (gate-level simulation) |
 | [i2c-autonomous.md](i2c-autonomous.md) | An I2C device captured, then replaced by a core, with SPI idle |
-| [pulse-teach.md](pulse-teach.md) | Two pulse-coded sensor exchanges taught from logic-analyzer captures, then replayed with SPI idle |
+| [pulse-teach.md](pulse-teach.md) | Two pulse-coded sensor exchanges taught from logic-analyzer captures, then replayed with SPI idle (plus offline OCaml browser studio in `web/pulse-teach/index.html`) |
+| [cold-bmc8/README.md](cold-bmc8/README.md) | Fresh-context AI agent unseen framing challenge (`BMC-8` 250 kbit/s + CRC-8): 141 words, 12/12 positive (incl. exact 50 µs IFG & 30 µs post-glitch recovery) + 8/8 silent on model, RTL, GL func, and slow-corner SDF |
+| [../bench/speed_challenge/LEADERBOARD.md](../bench/speed_challenge/LEADERBOARD.md) | Hash-locked frozen-silicon digital speed suite: 14/14 challengers (`100 Mbit/s → 1.000 Gbit/s` digital burst) verified on authenticated 50 MHz slow-corner `ttihp27a` SDF |
+| [../formal/lean/README.md](../formal/lean/README.md) | Lean 4 finite-deadline certificate checker (`DeadlineCert`) and `firmware/uart_tx.pasm` proof (`UartTx`, 118 theorems across 9 modules, 0 `sorry`, 23/23 negative controls) |
+| [../manual/wirelingo-manual.pdf](../manual/wirelingo-manual.pdf) | Print-grade 10-page Technical Reference Manual, plus A3 Wall Poster (`manual/wirelingo-wall-poster-A3.pdf`) and 2-page Duplex Green Card (`manual/wirelingo-reference-card.pdf`) |
+| [history.md](history.md) | Historical 6×4 (`fo6`) and 2-core 8×4 build chronology archived from the README |
 | [info.md](info.md) | The Tiny Tapeout datasheet: pins, how to test on the demo board, external parts |
 
 ## Reference
@@ -71,6 +76,6 @@ fabric. Nothing here is silicon.
 | [rules-check.md](rules-check.md) | The entry read against the competition's rules (2026-11-03, with later notes) |
 | [team-integration-checklist.md](team-integration-checklist.md) | A hand-off note between agent teams (October 2026) |
 | [hardware-day.md](hardware-day.md) | The runbook for a bench day with the FPGA board |
-| [lean-verification.md](lean-verification.md), [lean-verification-history.md](lean-verification-history.md) | Finite checks in Lean on the 2-core design, and their archived history |
+| [lean-verification.md](lean-verification.md), [lean-verification-history.md](lean-verification-history.md) | Lean 4 manual-specification proofs (WAIT/Event/Gating/SideSet/PinOwnership/RxAutopush + `DeadlineCert`/`UartTx` finite-deadline suite) and archived history |
 | [uart-rx-timing.md](uart-rx-timing.md), [uart-capture-host.md](uart-capture-host.md), [spi-packed-host.md](spi-packed-host.md) | Host-workflow notes for UART capture and packed SPI |
 | [usb-uart-coexist.md](usb-uart-coexist.md), [usb-uart-byte.md](usb-uart-byte.md), [usb-uart-batch4.md](usb-uart-batch4.md), [usb-uart-envelope3.md](usb-uart-envelope3.md), [usb-uart-overlap4.md](usb-uart-overlap4.md) | Variants of one optional demonstration: UART to a PC over USB |

@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 666" width="1120" height="666" fill="#141923" role="img" aria-label="Wirelingo Cycle-Exact Hardware Timing Primitives">
+<title>Wirelingo Cycle-Exact Hardware Timing Primitives</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="665" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">HARDWARE TIMING PRIMITIVES  (CYCLE-EXACT DIGITAL WAVEFORMS)</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Qualified Edge WAITs, Non-Hanging Timeouts, and Zero-Loss QSPI Reservations</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Three primitives that let protocol handshakes run directly inside the cores without polling loops or silent FIFO drops</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="901.8" y="17" width="194.20000000000002" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="998.9" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">SINGLE-CYCLE RESOLUTION</text>
+<rect x="24" y="96" width="528" height="226" rx="6" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="38" y="114" class="kicker" fill="#1E3A8A">A  ·  QUALIFIED EDGE WAIT  (I²C START IN ONE INSTR)</text>
+<text x="38" y="132" class="mono" font-size="11.8" font-weight="600" fill="#141923">wait fall SDA if pin SCL == 1</text>
+<line x1="114.0" y1="152" x2="114.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="127.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t0</text>
+<line x1="140.0" y1="152" x2="140.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="166.0" y1="152" x2="166.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="179.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t2</text>
+<line x1="192.0" y1="152" x2="192.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="218.0" y1="152" x2="218.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="231.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t4</text>
+<line x1="244.0" y1="152" x2="244.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="270.0" y1="152" x2="270.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="283.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t6</text>
+<line x1="296.0" y1="152" x2="296.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="322.0" y1="152" x2="322.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="335.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t8</text>
+<line x1="348.0" y1="152" x2="348.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="374.0" y1="152" x2="374.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="387.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t10</text>
+<line x1="400.0" y1="152" x2="400.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="426.0" y1="152" x2="426.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="439.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t12</text>
+<line x1="452.0" y1="152" x2="452.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="478.0" y1="152" x2="478.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="491.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t14</text>
+<line x1="504.0" y1="152" x2="504.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="530.0" y1="152" x2="530.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="38" y="168" class="mono" font-size="11.0" font-weight="600" fill="#141923">clk</text>
+<path d="M 114.0 171 L 114.0 157 L 127.0 157 L 127.0 171 L 140.0 171 L 140.0 171 L 140.0 157 L 153.0 157 L 153.0 171 L 166.0 171 L 166.0 171 L 166.0 157 L 179.0 157 L 179.0 171 L 192.0 171 L 192.0 171 L 192.0 157 L 205.0 157 L 205.0 171 L 218.0 171 L 218.0 171 L 218.0 157 L 231.0 157 L 231.0 171 L 244.0 171 L 244.0 171 L 244.0 157 L 257.0 157 L 257.0 171 L 270.0 171 L 270.0 171 L 270.0 157 L 283.0 157 L 283.0 171 L 296.0 171 L 296.0 171 L 296.0 157 L 309.0 157 L 309.0 171 L 322.0 171 L 322.0 171 L 322.0 157 L 335.0 157 L 335.0 171 L 348.0 171 L 348.0 171 L 348.0 157 L 361.0 157 L 361.0 171 L 374.0 171 L 374.0 171 L 374.0 157 L 387.0 157 L 387.0 171 L 400.0 171 L 400.0 171 L 400.0 157 L 413.0 157 L 413.0 171 L 426.0 171 L 426.0 171 L 426.0 157 L 439.0 157 L 439.0 171 L 452.0 171 L 452.0 171 L 452.0 157 L 465.0 157 L 465.0 171 L 478.0 171 L 478.0 171 L 478.0 157 L 491.0 157 L 491.0 171 L 504.0 171 L 504.0 171 L 504.0 157 L 517.0 157 L 517.0 171 L 530.0 171" fill="none" stroke="#64748B" stroke-width="1.2"/>
+<text x="38" y="201" class="mono" font-size="11.0" font-weight="600" fill="#1E3A8A">SCL</text>
+<path d="M 114.0 204.0 L 140.0 204.0 L 166.0 204.0 L 192.0 204.0 L 218.0 204.0 L 244.0 204.0 L 244.0 186.0 L 270.0 186.0 L 296.0 186.0 L 322.0 186.0 L 348.0 186.0 L 374.0 186.0 L 400.0 186.0 L 426.0 186.0 L 426.0 204.0 L 452.0 204.0 L 478.0 204.0 L 504.0 204.0 L 530.0 204.0" fill="none" stroke="#1D4ED8" stroke-width="2.0"/>
+<text x="38" y="239" class="mono" font-size="11.0" font-weight="600" fill="#134E4A">SDA</text>
+<path d="M 114.0 224.0 L 140.0 224.0 L 166.0 224.0 L 192.0 224.0 L 192.0 242.0 L 218.0 242.0 L 244.0 242.0 L 270.0 242.0 L 270.0 224.0 L 296.0 224.0 L 322.0 224.0 L 348.0 224.0 L 348.0 242.0 L 374.0 242.0 L 400.0 242.0 L 426.0 242.0 L 452.0 242.0 L 478.0 242.0 L 504.0 242.0 L 530.0 242.0" fill="none" stroke="#0F766E" stroke-width="2.0"/>
+<text x="38" y="276" class="mono" font-size="11.0" font-weight="600" fill="#141923">Core</text>
+<rect x="114.0" y="260" width="234.0" height="23" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="1.0"/>
+<text x="231.0" y="275.5" text-anchor="middle" class="mono" font-size="10.0" fill="#141923">WAIT (t3 ignored: SCL=0)</text>
+<rect x="348.0" y="260" width="182.0" height="23" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="439.0" y="275.5" text-anchor="middle" class="mono" font-size="10.2" font-weight="700" fill="#1E3A8A">MATCH → next PC (t9)</text>
+<circle cx="192.0" cy="233" r="4" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.4"/>
+<text x="192.0" y="255" text-anchor="middle" class="tiny" fill="#7F1D1D">ignored</text>
+<line x1="348.0" y1="178" x2="348.0" y2="260" stroke="#C2410C" stroke-width="1.4" stroke-dasharray="3,2"/>
+<circle cx="348.0" cy="233" r="4.5" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.6"/>
+<text x="402.0" y="220" text-anchor="middle" class="mono" font-size="10.2" font-weight="700" fill="#7C2D12">START detected</text>
+<text x="38" y="309" class="sm" fill="#475569">Edges are latched every system clock (even when CLKDIV &gt; 1), avoiding missed pulses.</text>
+<rect x="568" y="96" width="528" height="226" rx="6" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.2"/>
+<text x="582" y="114" class="kicker" fill="#7C2D12">B  ·  BOUNDED WAIT WITH TIMEOUT  (NEVER WEDGES)</text>
+<text x="582" y="132" class="mono" font-size="11.6" font-weight="600" fill="#141923">wait 0 pin RX timeout r0   ;   jmp t, fault_recover</text>
+<line x1="658.0" y1="152" x2="658.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="671.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t0</text>
+<line x1="684.0" y1="152" x2="684.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="710.0" y1="152" x2="710.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="723.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t2</text>
+<line x1="736.0" y1="152" x2="736.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="762.0" y1="152" x2="762.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="775.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t4</text>
+<line x1="788.0" y1="152" x2="788.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="814.0" y1="152" x2="814.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="827.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t6</text>
+<line x1="840.0" y1="152" x2="840.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="866.0" y1="152" x2="866.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="879.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t8</text>
+<line x1="892.0" y1="152" x2="892.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="918.0" y1="152" x2="918.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="931.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t10</text>
+<line x1="944.0" y1="152" x2="944.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="970.0" y1="152" x2="970.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="983.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t12</text>
+<line x1="996.0" y1="152" x2="996.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="1022.0" y1="152" x2="1022.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="1035.0" y="149" text-anchor="middle" class="tiny" fill="#64748B">t14</text>
+<line x1="1048.0" y1="152" x2="1048.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<line x1="1074.0" y1="152" x2="1074.0" y2="288" stroke="#E2E6EE" stroke-width="0.8"/>
+<text x="582" y="173" class="mono" font-size="11.0" font-weight="600" fill="#7F1D1D">RX</text>
+<path d="M 658.0 159.0 L 684.0 159.0 L 710.0 159.0 L 736.0 159.0 L 762.0 159.0 L 788.0 159.0 L 814.0 159.0 L 840.0 159.0 L 866.0 159.0 L 892.0 159.0 L 918.0 159.0 L 944.0 159.0 L 970.0 159.0 L 996.0 159.0 L 1022.0 159.0 L 1048.0 159.0 L 1074.0 159.0" fill="none" stroke="#B91C1C" stroke-width="2.0"/>
+<text x="866.0" y="173" text-anchor="middle" class="tiny" fill="#7F1D1D">peer silent / bus stuck HIGH</text>
+<text x="582" y="206" class="mono" font-size="11.0" font-weight="600" fill="#141923">r0 cnt</text>
+<rect x="659.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="671.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">8</text>
+<rect x="685.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="697.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">7</text>
+<rect x="711.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="723.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">6</text>
+<rect x="737.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="749.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">5</text>
+<rect x="763.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="775.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">4</text>
+<rect x="789.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="801.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">3</text>
+<rect x="815.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="827.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">2</text>
+<rect x="841.0" y="190" width="24.0" height="22" rx="2" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="853.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">1</text>
+<rect x="867.0" y="190" width="24.0" height="22" rx="2" fill="#FEFCE8" stroke="#A16207" stroke-width="0.9"/>
+<text x="879.0" y="205" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#141923">0</text>
+<rect x="893.0" y="190" width="180.0" height="22" rx="2" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.0"/>
+<text x="983.0" y="205" text-anchor="middle" class="mono" font-size="10.2" fill="#7C2D12">recovery handler</text>
+<text x="582" y="241" class="mono" font-size="11.0" font-weight="600" fill="#7C2D12">Flag T</text>
+<path d="M 658.0 244.0 L 684.0 244.0 L 710.0 244.0 L 736.0 244.0 L 762.0 244.0 L 788.0 244.0 L 814.0 244.0 L 840.0 244.0 L 866.0 244.0 L 892.0 244.0 L 892.0 226.0 L 918.0 226.0 L 944.0 226.0 L 970.0 226.0 L 996.0 226.0 L 1022.0 226.0 L 1048.0 226.0 L 1074.0 226.0" fill="none" stroke="#C2410C" stroke-width="2.0"/>
+<text x="582" y="276" class="mono" font-size="11.0" font-weight="600" fill="#141923">Exec</text>
+<rect x="658.0" y="260" width="234.0" height="23" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="1.0"/>
+<text x="775.0" y="275.5" text-anchor="middle" class="mono" font-size="10.2" fill="#141923">waiting (r0 counts down)</text>
+<rect x="892.0" y="260" width="78.0" height="23" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.2"/>
+<text x="931.0" y="275.5" text-anchor="middle" class="mono" font-size="10.0" font-weight="700" fill="#7C2D12">jmp t</text>
+<rect x="970.0" y="260" width="104.0" height="23" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.1"/>
+<text x="1022.0" y="275.5" text-anchor="middle" class="mono" font-size="10.0" font-weight="700" fill="#134E4A">idle/clean</text>
+<text x="582" y="309" class="sm" fill="#475569">Same-tick event + timeout==0 tie-break: event wins (verified in RTL lockstep + Lean 4).</text>
+<rect x="24" y="340" width="1072" height="298" rx="6" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="38" y="361" class="kicker" fill="#4C1D95">C  ·  SOURCE-SYNCHRONOUS QUAD-SPI HOST BURST  (ZERO-LOSS FIFO SNAPSHOT / COMMIT / CANCEL)</text>
+<text x="38" y="380" class="mono" font-size="11.6" font-weight="600" fill="#141923">cmd=0x4B (QUAD READ_FIXED) → addr=0x0410 (Core 0 RXF) → 8 dummy SCK → 32b words @ 4b/SCK</text>
+<text x="38" y="413" class="mono" font-size="11.2" font-weight="600" fill="#141923">CS_n</text>
+<path d="M 136.0 398 L 158.0 398 L 158.0 416 L 1014.0 416 L 1014.0 398 L 1072.0 398" fill="none" stroke="#6D28D9" stroke-width="2.0"/>
+<text x="38" y="456" class="mono" font-size="11.2" font-weight="600" fill="#141923">IO[3:0]</text>
+<rect x="137.0" y="431" width="40" height="43" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1.15"/>
+<text x="157.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#1E293B">CS↓</text>
+<text x="157.0" y="465" text-anchor="middle" class="tiny" fill="#1E293B">1 clk</text>
+<rect x="179.0" y="431" width="134" height="43" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.15"/>
+<text x="246.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#4C1D95">CMD 0x4B</text>
+<text x="246.0" y="465" text-anchor="middle" class="tiny" fill="#4C1D95">8 SCK (1b IO3)</text>
+<rect x="315.0" y="431" width="112" height="43" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.15"/>
+<text x="371.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#1E3A8A">ADDR 0x0410</text>
+<text x="371.0" y="465" text-anchor="middle" class="tiny" fill="#1E3A8A">4 SCK (4b)</text>
+<rect x="429.0" y="431" width="146" height="43" rx="4" fill="#FEFCE8" stroke="#A16207" stroke-width="1.15"/>
+<text x="502.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#713F12">8 DUMMY SCK</text>
+<text x="502.0" y="465" text-anchor="middle" class="tiny" fill="#713F12">snap word 0</text>
+<rect x="577.0" y="431" width="188" height="43" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="671.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#134E4A">WORD 0 [31:0]</text>
+<text x="671.0" y="465" text-anchor="middle" class="tiny" fill="#134E4A">8 SCK · snap w1</text>
+<rect x="767.0" y="431" width="188" height="43" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.15"/>
+<text x="861.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#134E4A">WORD 1 [31:0]</text>
+<text x="861.0" y="465" text-anchor="middle" class="tiny" fill="#134E4A">8 SCK · snap w2</text>
+<rect x="957.0" y="431" width="68" height="43" rx="4" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.15"/>
+<text x="991.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#7F1D1D">ABORT</text>
+<text x="991.0" y="465" text-anchor="middle" class="tiny" fill="#7F1D1D">CS↑ early</text>
+<rect x="1027.0" y="431" width="44" height="43" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1.15"/>
+<text x="1049.0" y="450" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#1E293B">IDLE</text>
+<text x="1049.0" y="465" text-anchor="middle" class="tiny" fill="#1E293B">≥4 clk</text>
+<text x="38" y="514" class="mono" font-size="10.8" font-weight="600" fill="#713F12">prefetch</text>
+<text x="38" y="556" class="mono" font-size="10.8" font-weight="600" fill="#134E4A">commit/</text>
+<text x="38" y="570" class="mono" font-size="10.8" font-weight="600" fill="#7F1D1D">cancel</text>
+<line x1="502.0" y1="474" x2="502.0" y2="492" stroke="#A16207" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="435.0" y="492" width="134" height="36" rx="4" fill="#FEFCE8" stroke="#A16207" stroke-width="1.1"/>
+<text x="502.0" y="507" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#713F12">snap(w0)</text>
+<text x="502.0" y="521" text-anchor="middle" class="tiny" fill="#713F12">reserves RXF head</text>
+<line x1="671.0" y1="474" x2="671.0" y2="492" stroke="#A16207" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="604.0" y="492" width="134" height="36" rx="4" fill="#FEFCE8" stroke="#A16207" stroke-width="1.1"/>
+<text x="671.0" y="507" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#713F12">snap(w1)</text>
+<text x="671.0" y="521" text-anchor="middle" class="tiny" fill="#713F12">prefetch 1 ahead</text>
+<line x1="861.0" y1="474" x2="861.0" y2="492" stroke="#A16207" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="794.0" y="492" width="134" height="36" rx="4" fill="#FEFCE8" stroke="#A16207" stroke-width="1.1"/>
+<text x="861.0" y="507" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#713F12">snap(w2)</text>
+<text x="861.0" y="521" text-anchor="middle" class="tiny" fill="#713F12">prefetch 1 ahead</text>
+<line x1="766.0" y1="474" x2="766.0" y2="538" stroke="#0F766E" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="665.0" y="538" width="134" height="36" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.1"/>
+<text x="732.0" y="553" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#134E4A">commit(w0)</text>
+<text x="732.0" y="567" text-anchor="middle" class="tiny" fill="#134E4A">pops w0 on bit 0</text>
+<line x1="956.0" y1="474" x2="956.0" y2="538" stroke="#0F766E" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="813.0" y="538" width="134" height="36" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.1"/>
+<text x="880.0" y="553" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#134E4A">commit(w1)</text>
+<text x="880.0" y="567" text-anchor="middle" class="tiny" fill="#134E4A">pops w1 on bit 0</text>
+<line x1="1014.0" y1="474" x2="1014.0" y2="538" stroke="#B91C1C" stroke-width="1.2" stroke-dasharray="2,2"/>
+<rect x="946" y="538" width="138" height="36" rx="4" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.1"/>
+<text x="1015.0" y="553" text-anchor="middle" class="mono" font-size="10.6" font-weight="700" fill="#7F1D1D">cancel(w2)</text>
+<text x="1015.0" y="567" text-anchor="middle" class="tiny" fill="#7F1D1D">CS↑ keeps w2 safe</text>
+<text x="38" y="602" class="sm" fill="#475569">Formally verified against a pin-level reference via k-induction (formal/hostport_ref.sby; 13/13 CDC &amp; protocol mutants killed):</text>
+<text x="38" y="620" class="sm" fill="#475569">aborting a quad read on any clock cancels prefetched reservations without dropping an unread word. 193 Mbit/s RTL @ 50 MHz; clk/2 board-safe reads.</text>
+<text x="24" y="655" class="tiny" fill="#64748B">Each invariant corresponds directly to SymbiYosys formal proofs (18/18 PASS) and 3-core RTL lockstep tests.</text>
+</svg>

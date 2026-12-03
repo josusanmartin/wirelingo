@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from test_release_evidence import ROOT, candidate
+from test_release_evidence import ROOT, candidate, module
 
 
 @pytest.mark.parametrize("behavior", ["pass", "missing-xml", "failed", "skipped", "duplicate",
@@ -98,12 +98,14 @@ def test_precheck_runner_keeps_shared_reports_and_binds_its_own_run(tmp_path, be
     (pre / "precheck.py").write_text('''import os, sys
 from pathlib import Path
 b = os.environ['FAKE_BEHAVIOR']
-gds = sys.argv[sys.argv.index('--gds') + 1]
+gds = Path(sys.argv[sys.argv.index('--gds') + 1])
+assert gds.with_suffix('.v').is_file(), 'precheck_test must stage <top>.v beside GDS for Verilog syntax check'
+assert str(Path(sys.executable).parent) in os.environ.get('PATH', '').split(os.pathsep)
 assert Path('reports').is_dir(), 'upstream precheck requires a reports directory'
 assert not list(Path('reports').iterdir()), 'previous reports must not be copied'
 if b != 'missing-xml':
     Path('reports/results.xml').write_text('<testsuites><testsuite><testcase name="drc"/></testsuite></testsuites>')
-print('INFO: Precheck passed for ' + ('another.gds' if b == 'wrong-gds' else gds) + '!')
+print('INFO: Precheck passed for ' + ('another.gds' if b == 'wrong-gds' else str(gds)) + '!')
 if b == 'changed-tool': Path(__file__).write_text('changed tool during run')
 sys.exit(2 if b == 'failed' else 0)
 ''')
@@ -119,3 +121,11 @@ sys.exit(2 if b == 'failed' else 0)
                             "--tt-root", str(tt), "--out", str(out)], capture_output=True, text=True,
                            env=dict(os.environ, PDK_ROOT=str(tmp_path / "pdk")))
     assert retry.returncode != 0
+
+
+def test_release_evidence_runner_env_disables_bytecode():
+    re_mod = module("release_evidence")
+    env = re_mod.runner_env({"PATH": "/usr/bin", "TESTS": "poison"}, "/sim/bin")
+    assert env["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert env["PATH"].startswith("/sim/bin")
+    assert "TESTS" not in env

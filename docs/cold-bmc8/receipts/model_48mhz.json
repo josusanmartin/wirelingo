@@ -1,0 +1,193 @@
+{
+  "layer": "python_cycle_model",
+  "clock_mhz": 48.0,
+  "pos_pass": 12,
+  "pos_total": 12,
+  "neg_pass": 8,
+  "neg_total": 8,
+  "back_to_back_req_gap_us": 50.0,
+  "glitch_recovery_req_gap_us": 30.0,
+  "back_to_back_50us_checked": true,
+  "glitch_30us_recovery_checked": true,
+  "turnaround_min_us": 19.9958,
+  "turnaround_max_us": 20.0042,
+  "max_pulse_err_pct": 0.0,
+  "vectors": [
+    {
+      "name": "pos_0x00",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 0.0,
+      "reply_hex": "5aa5fc",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 58
+    },
+    {
+      "name": "pos_0xFF",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a5a0f",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 56
+    },
+    {
+      "name": "pos_0xAA",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a0fa3",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 56
+    },
+    {
+      "name": "pos_0x55",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5af050",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 54
+    },
+    {
+      "name": "pos_0x81",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a2472",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 54
+    },
+    {
+      "name": "pos_0x7E",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5adb81",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 56
+    },
+    {
+      "name": "pos_0x3C",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a9948",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 54
+    },
+    {
+      "name": "pos_0xC3",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a66bb",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 58
+    },
+    {
+      "name": "pos_jitter_minus6pct",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5acce4",
+      "turnaround_us": 20.0042,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 56
+    },
+    {
+      "name": "pos_jitter_plus6pct",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a3317",
+      "turnaround_us": 19.9958,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 56
+    },
+    {
+      "name": "neg_wrong_addr",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_crc_lsb_flip",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_crc_msb_flip",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_truncated_12bits",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_sync_1p0T",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_sync_2p5T",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "neg_idle_glitch",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 30.0,
+      "edges": 0
+    },
+    {
+      "name": "pos_recovery_after_glitch_30us",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5a9f5a",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 58
+    },
+    {
+      "name": "neg_rate_2x_slow",
+      "kind": "neg",
+      "pass": true,
+      "post_idle_us": 120.0,
+      "edges": 0
+    },
+    {
+      "name": "pos_recovery_after_all_faults",
+      "kind": "pos",
+      "pass": true,
+      "post_idle_us": 220.0,
+      "reply_hex": "5aff7d",
+      "turnaround_us": 20.0,
+      "max_pulse_err_pct": 0.0,
+      "reply_edge_count": 62
+    }
+  ]
+}

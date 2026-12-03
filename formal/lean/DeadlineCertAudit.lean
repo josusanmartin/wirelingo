@@ -1,0 +1,29 @@
+import Wirelingo.DeadlineCert
+
+#print axioms Wirelingo.tickClock_zero
+#print axioms Wirelingo.tickPhase_zero
+#print axioms Wirelingo.tickPhase_lt
+#print axioms Wirelingo.tickClock_add
+#print axioms Wirelingo.tickPhase_add
+#print axioms Wirelingo.tickClock_succ
+#print axioms Wirelingo.tickClock_strictMono
+#print axioms Wirelingo.tickClock_mono
+#print axioms Wirelingo.tickClock_interval_bounds
+#print axioms Wirelingo.tickClock_bounds_tight_min
+#print axioms Wirelingo.tickClock_bounds_tight_max
+#print axioms Wirelingo.ownerWordBit_maskWord
+#print axioms Wirelingo.ownerWordBit_sideWord
+#print axioms Wirelingo.ownerWordBit_ownerWord
+#print axioms Wirelingo.readReg_writeReg_self
+#print axioms Wirelingo.readReg_writeReg_other
+#print axioms Wirelingo.runCycles_zero
+#print axioms Wirelingo.runCycles_succ
+#print axioms Wirelingo.runCycles_add
+#print axioms Wirelingo.non_tick_step_preserves
+#print axioms Wirelingo.non_tick_countdown
+#print axioms Wirelingo.delay_tick_step_preserves
+#print axioms Wirelingo.delay_ticks_run
+#print axioms Wirelingo.complete_instr_plus_delay
+#print axioms Wirelingo.affineLeOn_sound
+#print axioms Wirelingo.affineLtOn_sound
+#print axioms Wirelingo.cert_sound

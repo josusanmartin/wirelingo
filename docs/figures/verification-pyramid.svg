@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 578" width="1120" height="578" fill="#141923" role="img" aria-label="Wirelingo Verification Stack and Epistemic Ledger">
+<title>Wirelingo Verification Stack and Epistemic Ledger</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="577" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">VERIFICATION STACK &amp; EPISTEMIC LEDGER</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Seven Independent Evidence Layers — With an Explicit Unfabricated-Silicon Boundary</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Every claim names its exact layer, geometry, clock, and reproducible receipt; FPGA fabric is never blurred into silicon</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="872.2" y="17" width="223.8" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="984.1" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">0 WAIVERS · HONEST BOUNDARY</text>
+<rect x="24" y="96" width="1072" height="48" rx="6" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="560" y="117" text-anchor="middle" class="mono" font-size="12.2" font-weight="700" fill="#7F1D1D">▲  PHYSICAL SILICON BOUNDARY — NOT YET FABRICATED (TARGET: TTIHP27A, MARCH 2027)  ▲</text>
+<text x="560" y="135" text-anchor="middle" class="sm" fill="#7F1D1D">No pad capacitance, comparator, crystal, or real-silicon measurement exists yet. Everything below is digital proof, layout signoff, or FPGA fabric.</text>
+<rect x="24" y="158" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="158" width="52" height="54" rx="5" fill="#FEFCE8" stroke="#A16207" stroke-width="1.3"/>
+<text x="50" y="190" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#713F12">L7</text>
+<text x="88" y="181" class="lbl" font-size="13.0" fill="#141923">FPGA Fabric Bench</text>
+<text x="88" y="199" class="mono" font-size="10.4" fill="#713F12">Kria KV260 Hardware</text>
+<line x1="306" y1="166" x2="306" y2="204" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="181" class="sm" font-size="11.5" fill="#141923">2-core v0.2: Linux USB host (32/32, 66k reads) + internal fabric Linux Eth bridge (no cable/PHY)</text>
+<text x="320" y="199" class="sm" font-size="11.2" fill="#475569">3-core v0.3: fabric smoke + 193.6M QSPI</text>
+<rect x="24" y="217" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="217" width="52" height="54" rx="5" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.3"/>
+<text x="50" y="249" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#1E3A8A">L6</text>
+<text x="88" y="240" class="lbl" font-size="13.0" fill="#141923">Post-Layout Signoff &amp; SDF GL</text>
+<text x="88" y="258" class="mono" font-size="10.4" fill="#1E3A8A">ttihp27a Routed GDS</text>
+<line x1="306" y1="225" x2="306" y2="263" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="240" class="sm" font-size="11.5" fill="#141923">50 MHz slow (+68.7 ps) &amp; 48 MHz (+900.7 ps) · 0.25 ns hold (+75.7 ps) · 10/10 precheck</text>
+<text x="320" y="258" class="sm" font-size="11.2" fill="#475569">SDF GL (pulse-teach, live-reload, I²C, BMC-8, 14/14 speed)</text>
+<rect x="24" y="276" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="276" width="52" height="54" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.3"/>
+<text x="50" y="308" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#134E4A">L5</text>
+<text x="88" y="299" class="lbl" font-size="13.0" fill="#141923">Gate-Level Netlist Equiv</text>
+<text x="88" y="317" class="mono" font-size="10.4" fill="#134E4A">Yosys / ABC / Liberty</text>
+<line x1="306" y1="284" x2="306" y2="322" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="299" class="sm" font-size="11.5" fill="#141923">Routed ttihp27a netlist vs RTL: 10,754/10,754 proven (0 unproven) · ABC equiv</text>
+<text x="320" y="317" class="sm" font-size="11.2" fill="#475569">59 cell types (50 comb = Liberty) · 9/9 planted mutants caught</text>
+<rect x="24" y="335" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="335" width="52" height="54" rx="5" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="50" y="367" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#4C1D95">L4</text>
+<text x="88" y="358" class="lbl" font-size="13.0" fill="#141923">Lean 4 Manual-Spec Proofs</text>
+<text x="88" y="376" class="mono" font-size="10.4" fill="#4C1D95">Lean 4.28 + Diff Sim</text>
+<line x1="306" y1="343" x2="306" y2="381" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="358" class="sm" font-size="11.5" fill="#141923">118 theorems / 9 modules (0 sorry, std axioms; 4-deep FIFO uart_tx deadline)</text>
+<text x="320" y="376" class="sm" font-size="11.2" fill="#475569">Separate Python diff: 1,078 frames (4/4/4 &amp; 3/3/8) · 23/23 negctrls</text>
+<rect x="24" y="394" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="394" width="52" height="54" rx="5" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.3"/>
+<text x="50" y="426" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#1E3A8A">L3</text>
+<text x="88" y="417" class="lbl" font-size="13.0" fill="#141923">SymbiYosys Formal (k-Ind.)</text>
+<text x="88" y="435" class="mono" font-size="10.4" fill="#1E3A8A">18 / 18 Formal Tasks</text>
+<line x1="306" y1="402" x2="306" y2="440" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="417" class="sm" font-size="11.5" fill="#141923">FIFOs (depths 4 &amp; 8 + rxf_head2), Host Port pin-ref (13/13 CDC mutants), Core invariants +</text>
+<text x="320" y="435" class="sm" font-size="11.2" fill="#475569">host-FIFO reserve (16/16), Line Unit, pe_cg equiv</text>
+<rect x="24" y="453" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="453" width="52" height="54" rx="5" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.3"/>
+<text x="50" y="485" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#365314">L2</text>
+<text x="88" y="476" class="lbl" font-size="13.0" fill="#141923">Independent Hardcaml Port</text>
+<text x="88" y="494" class="mono" font-size="10.4" fill="#365314">OCaml / Hardcaml v0.17</text>
+<line x1="306" y1="461" x2="306" y2="499" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="476" class="sm" font-size="11.5" fill="#141923">Full-chip second RTL formally proved EQUIVALENT (10,763/10,763 3-core; 7,978/7,978 2-core; 10/10</text>
+<text x="320" y="494" class="sm" font-size="11.2" fill="#475569">mutants each) + 272M+ cycle parity + 33/33 self_check</text>
+<rect x="24" y="512" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
+<rect x="24" y="512" width="52" height="54" rx="5" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.3"/>
+<text x="50" y="544" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#7C2D12">L1</text>
+<text x="88" y="535" class="lbl" font-size="13.0" fill="#141923">3-Core RTL + Mutation Suite</text>
+<text x="88" y="553" class="mono" font-size="10.4" fill="#7C2D12">Icarus / Cocotb / Sigrok</text>
+<line x1="306" y1="520" x2="306" y2="558" stroke="#CBD5E1" stroke-width="1"/>
+<text x="320" y="535" class="sm" font-size="11.5" fill="#141923">Cycle-by-cycle random lockstep (PE_NCORES=3)</text>
+<text x="320" y="553" class="sm" font-size="11.2" fill="#475569">419 planted bugs (367/367 CI at 2c97c15 + 52 added) · 19 candidate list + BMC-8 + 14 speed tests</text>
+</svg>

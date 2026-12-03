@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 488" width="1120" height="488" fill="#141923" role="img" aria-label="Wirelingo Frozen-Silicon 100M-1.0G Speed Challenge">
+<title>Wirelingo Frozen-Silicon 100M-1.0G Speed Challenge</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="487" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">FROZEN-SILICON SPEED CHALLENGE  (50.0 MHz SLOW-CORNER TTIHP27A SDF)</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">100 Mbit/s → 1.000 Gbit/s Digital Wire Rates on Unchanged 50 MHz Silicon</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">All 14 challengers authenticate 18 src/* files + netlist 38deb232… + slow SDF + 5 PDK models; burst rates exclude host staging/drain</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="931.4" y="17" width="164.6" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="1013.7" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">14/14 REL1 SLOW SDF</text>
+<rect x="24" y="96" width="594" height="358" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.3"/>
+<text x="38" y="116" class="kicker" fill="#475569">50.0 MHz ACTIVE WIRE-RATE LADDER  (14/14 REL1 SLOW SDF)</text>
+<line x1="241.6" y1="134" x2="241.6" y2="386" stroke="#C2410C" stroke-width="1.2" stroke-dasharray="4,3"/>
+<text x="245.6" y="133" class="tiny" font-weight="700" fill="#7C2D12">200M QSPI peak</text>
+<text x="184" y="161" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">fd1000_20pin</text>
+<rect x="192" y="147" width="248.0" height="21" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="447.0" y="161" class="mono" font-size="9.8" font-weight="700" fill="#4C1D95">1.00G · 20p burst (0.96 µs)</text>
+<text x="184" y="197" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">tx750_15bit</text>
+<rect x="192" y="183" width="186.0" height="21" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="385.0" y="197" class="mono" font-size="9.8" font-weight="700" fill="#4C1D95">750M · 15p burst CRC32</text>
+<text x="184" y="233" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">tx600 / fd600</text>
+<rect x="192" y="219" width="148.8" height="21" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.3"/>
+<text x="347.8" y="233" class="mono" font-size="9.8" font-weight="700" fill="#4C1D95">600M · 12p burst / FD</text>
+<text x="184" y="269" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">rx400_fletcher_match</text>
+<rect x="192" y="255" width="99.2" height="21" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.3"/>
+<text x="298.2" y="269" class="mono" font-size="9.8" font-weight="700" fill="#134E4A">400M · cont. RX (4,620B)</text>
+<text x="184" y="305" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">gmii50_tx / fd400</text>
+<rect x="192" y="291" width="99.2" height="21" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.3"/>
+<text x="298.2" y="305" class="mono" font-size="9.8" font-weight="700" fill="#1E3A8A">400M · 8b TX / MII FD</text>
+<text x="184" y="341" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">mii50_tx / rx_200m</text>
+<rect x="192" y="327" width="49.6" height="21" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.3"/>
+<text x="248.6" y="341" class="mono" font-size="9.8" font-weight="700" fill="#7C2D12">200M · 8f QSPI (0xBEEF OK)</text>
+<text x="184" y="377" text-anchor="end" class="mono" font-size="10.2" font-weight="700" fill="#141923">rmii_tx/rx/match</text>
+<rect x="192" y="363" width="24.8" height="21" rx="3" fill="#F1F5F9" stroke="#475569" stroke-width="1.3"/>
+<text x="223.8" y="377" class="mono" font-size="9.8" font-weight="700" fill="#1E293B">100M · 100BASE-TX RMII</text>
+<rect x="36" y="414" width="570" height="28" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<rect x="46" y="423" width="10" height="10" rx="2" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.2"/>
+<text x="61" y="432" class="tiny" font-weight="600" fill="#475569">600M–1.0G burst/FD</text>
+<rect x="194" y="423" width="10" height="10" rx="2" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/>
+<text x="209" y="432" class="tiny" font-weight="600" fill="#475569">400M cont. RX</text>
+<rect x="320" y="423" width="10" height="10" rx="2" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="335" y="432" class="tiny" font-weight="600" fill="#475569">400M TX/FD</text>
+<rect x="428" y="423" width="10" height="10" rx="2" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.2"/>
+<text x="443" y="432" class="tiny" font-weight="600" fill="#475569">200M host-coupled</text>
+<rect x="634" y="96" width="462" height="358" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.3"/>
+<text x="648" y="116" class="kicker" fill="#134E4A">HOW 50 MHz SUSTAINS 400 Mbit/s CONTINUOUS RX</text>
+<text x="648" y="135" class="sm" fill="#475569">3 cores share uio[7:0] (no SYNC_BYPASS, 0 SPI), staggered by 2 clks:</text>
+<text x="740.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 0</text>
+<text x="801.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 1</text>
+<text x="862.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 2</text>
+<text x="923.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 3</text>
+<text x="984.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 4</text>
+<text x="1045.5" y="155" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#64748B">clk 5</text>
+<text x="648" y="180" class="mono" font-size="10.6" font-weight="700" fill="#1E3A8A">Core 0</text>
+<rect x="712" y="163" width="57" height="25" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="740.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#1E3A8A">in8 B0</text>
+<rect x="773" y="163" width="57" height="25" rx="3" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="801.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#1E3A8A">in8 B1</text>
+<rect x="834" y="163" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="862.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">mov r0</text>
+<rect x="895" y="163" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="923.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r1</text>
+<rect x="956" y="163" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="984.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r2</text>
+<rect x="1017" y="163" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="1045.5" y="179.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">jmp DV</text>
+<text x="648" y="214" class="mono" font-size="10.6" font-weight="700" fill="#134E4A">Core 1</text>
+<rect x="712" y="197" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="740.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r2</text>
+<rect x="773" y="197" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="801.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">jmp DV</text>
+<rect x="834" y="197" width="57" height="25" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.4"/>
+<text x="862.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#134E4A">in8 B2</text>
+<rect x="895" y="197" width="57" height="25" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.4"/>
+<text x="923.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#134E4A">in8 B3</text>
+<rect x="956" y="197" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="984.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">mov r0</text>
+<rect x="1017" y="197" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="1045.5" y="213.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r1</text>
+<text x="648" y="248" class="mono" font-size="10.6" font-weight="700" fill="#7C2D12">Core 2</text>
+<rect x="712" y="231" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="740.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">mov r0</text>
+<rect x="773" y="231" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="801.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r1</text>
+<rect x="834" y="231" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="862.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">add r2</text>
+<rect x="895" y="231" width="57" height="25" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.8"/>
+<text x="923.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="500" fill="#475569">jmp DV</text>
+<rect x="956" y="231" width="57" height="25" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.4"/>
+<text x="984.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#7C2D12">in8 B4</text>
+<rect x="1017" y="231" width="57" height="25" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.4"/>
+<text x="1045.5" y="247.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#7C2D12">in8 B5</text>
+<rect x="648" y="272" width="434" height="92" rx="5" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.0"/>
+<text x="660" y="291" class="kicker" fill="#134E4A">ZERO-BUBBLE BYTE COVERAGE &amp; LIVE 96-BIT INTEGRITY</text>
+<text x="660" y="309" class="sm" fill="#141923">• Highlighted slots capture 1 byte/clk (8b × 50 MHz = 400 Mbit/s)</text>
+<text x="660" y="326" class="sm" fill="#141923">• Live Fletcher-32×3 catches bit flips (9/9 model, 1 GL; 4,620 B)</text>
+<text x="660" y="343" class="sm" fill="#141923">• Match fires uo[2] in 180 ns pin / 140 ns core latency</text>
+<text x="660" y="358" class="tiny" fill="#134E4A">Typ appendix (14 ns / 71.43 MHz): 1.071G TX · 1.429G burst FD</text>
+<rect x="648" y="374" width="434" height="70" rx="5" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.1"/>
+<text x="660" y="393" class="kicker" fill="#7F1D1D">SDF TIMING SENSITIVITY &amp; SIMULATOR BOUNDARY</text>
+<text x="660" y="410" class="sm" fill="#141923">• 50 MHz (20 ns) rel1 slow SDF: 14/14 PASS (0 X/Z on outputs)</text>
+<text x="660" y="427" class="sm" fill="#7F1D1D">• 100 MHz (10 ns, host SCK 20 ns): datapath fails on same SDF</text>
+<text x="660" y="440" class="tiny" fill="#475569">Icarus drops 3,964 TIMINGCHECKs; OpenSTA closes setup/hold.</text>
+<text x="24" y="476" class="tiny" fill="#64748B">bench/speed_challenge/ · Honest limits: burst rates exclude staging (~58M full-round avg for fd1000); TT pad reads ≈100M under unmeasured ≈10 ns RTT; digital SDF only.</text>
+</svg>

@@ -3,7 +3,7 @@
    start-of-cycle state; effects combine into the next state, as in the RTL.
    The coverage counters are kept too, under sim.py's names. *)
 
-let m32 = 0xFFFFFFFF
+let m32 = Isa.m32
 let m16 = 0xFFFF
 let ncores_max = 4
 let id_v2 = 0x50450002 (* the v0.2 builds *)
@@ -45,8 +45,8 @@ let c_isr = 0xE
 let c_osr = 0xF
 let c_fifo = 0x10
 let c_poly_hi = 0x11
-let bits v hi lo = (v lsr lo) land ((1 lsl (hi - lo + 1)) - 1)
-let mask n = if n >= 62 then -1 else (1 lsl n) - 1
+let mask = Isa.u32_mask
+let bits v hi lo = (v lsr lo) land mask (hi - lo + 1)
 
 let rotr32 v s =
   let s = s land 31 in
@@ -987,7 +987,7 @@ let pins_in chip =
   (s land 0xFF)
   lor (out land 0x7F00)
   lor (((s lsr 8) land 0x1F) lsl 16)
-  lor (out land 0xFF000000)
+  lor (out land (0xFF lsl 24))
 ;;
 
 let outputs chip =
@@ -1272,17 +1272,29 @@ let state_line b chip =
     Buffer.add_string b (string_of_int v);
     Buffer.add_char b ' '
   in
+  let u32 v =
+    Buffer.add_string b (Isa.u32_to_string v);
+    Buffer.add_char b ' '
+  in
+  let u32_opt = function
+    | None -> Buffer.add_string b "-1 "
+    | Some v -> u32 v
+  in
   let list l =
     int (List.length l);
     List.iter int l
   in
+  let u32_list l =
+    int (List.length l);
+    List.iter u32 l
+  in
   int chip.enable;
-  int (match chip.ctrl_pend with None -> -1 | Some v -> v);
+  u32_opt chip.ctrl_pend;
   int chip.flags;
   Array.iter int chip.pin_owner;
   int chip.od_mask;
-  int chip.pin_out;
-  int chip.pin_oe;
+  u32 chip.pin_out;
+  u32 chip.pin_oe;
   int chip.hostcfg;
   int chip.sync1;
   int chip.sync2;
@@ -1298,20 +1310,29 @@ let state_line b chip =
          [ c.div_int; c.div_frac; c.out_base; c.out_count; c.set_base; c.set_count
          ; c.side_base; c.side_count; c.side_opt; c.side_pindir; c.in_base; c.out_shr
          ; c.in_shr; c.autopull; c.autopush; c.pull_thresh; c.push_thresh; c.fjoin; c.entry
-         ; c.wrap_bottom; c.wrap_top; c.crc_poly; c.crc_w; c.in_tap; c.out_tap; c.crc
-         ; c.r.(0); c.r.(1); c.r.(2); c.r.(3); c.lr; c.pc; c.isr; c.isr_cnt; c.osr
-         ; c.osr_cnt; c.z; c.c; c.t; c.dcnt; c.in_wait; c.wprev; c.wevent; c.cnt; c.facc
-         ; c.halted; c.fault; c.stalled; c.crc_poly_hi; c.ticks
-         ; (match c.tbl with None -> -1 | Some w -> w)
+         ; c.wrap_bottom; c.wrap_top; c.crc_poly; c.crc_w; c.in_tap; c.out_tap
          ];
-       list c.txf;
-       list c.rxf;
+       u32 c.crc;
+       List.iter int [ c.r.(0); c.r.(1); c.r.(2); c.r.(3); c.lr; c.pc ];
+       u32 c.isr;
+       int c.isr_cnt;
+       u32 c.osr;
+       List.iter
+         int
+         [ c.osr_cnt; c.z; c.c; c.t; c.dcnt; c.in_wait; c.wprev; c.wevent; c.cnt; c.facc
+         ; c.halted; c.fault; c.stalled; c.crc_poly_hi; c.ticks
+         ];
+       u32_opt c.tbl;
+       u32_list c.txf;
+       u32_list c.rxf;
        list (List.map (fun r -> if r then 1 else 0) c.res))
     chip.cores;
   let l = chip.line in
+  int l.cfg;
+  u32 l.div;
   List.iter
     int
-    [ l.cfg; l.div; l.pins; l.tx_on; l.ending; l.eop_idle; l.half; l.bit; l.level; l.txn
+    [ l.pins; l.tx_on; l.ending; l.eop_idle; l.half; l.bit; l.level; l.txn
     ; l.tcnt; l.tfacc; l.trun; l.trunbit; l.trunv; l.rx_on; l.rcnt; l.rlast; l.rprev
     ; l.quiet; l.q; l.n; l.rrun; l.rrunbit; l.rrunv; l.end_pend; l.ovf
     ];
@@ -1330,33 +1351,39 @@ let load_state chip s =
   let a =
     String.split_on_char ' ' s
     |> List.filter (fun x -> x <> "")
-    |> List.map int_of_string
+    |> List.map Int64.of_string
     |> Array.of_list
   in
   let pos = ref 0 in
-  let next () =
+  let next64 () =
     if !pos >= Array.length a then failwith "load_state: line too short";
     let v = a.(!pos) in
     incr pos;
     v
   in
+  let next () = Int64.to_int (next64 ()) in
+  let next_u32 () = Isa.u32_of_int64 (next64 ()) in
+  let next_u32_opt () =
+    let v = next64 () in
+    if v < 0L then None else Some (Isa.u32_of_int64 v)
+  in
   let list () =
     let n = next () in
     let acc = ref [] in
     for _ = 1 to n do
-      acc := next () :: !acc
+      acc := next_u32 () :: !acc
     done;
     List.rev !acc
   in
   chip.enable <- next ();
-  chip.ctrl_pend <- (match next () with -1 -> None | v -> Some v);
+  chip.ctrl_pend <- next_u32_opt ();
   chip.flags <- next ();
   for i = 0 to Array.length chip.pin_owner - 1 do
     chip.pin_owner.(i) <- next ()
   done;
   chip.od_mask <- next ();
-  chip.pin_out <- next ();
-  chip.pin_oe <- next ();
+  chip.pin_out <- next_u32 ();
+  chip.pin_oe <- next_u32 ();
   chip.hostcfg <- next ();
   chip.sync1 <- next ();
   chip.sync2 <- next ();
@@ -1392,15 +1419,15 @@ let load_state chip s =
        c.crc_w <- next ();
        c.in_tap <- next ();
        c.out_tap <- next ();
-       c.crc <- next ();
+       c.crc <- next_u32 ();
        for i = 0 to 3 do
          c.r.(i) <- next ()
        done;
        c.lr <- next ();
        c.pc <- next ();
-       c.isr <- next ();
+       c.isr <- next_u32 ();
        c.isr_cnt <- next ();
-       c.osr <- next ();
+       c.osr <- next_u32 ();
        c.osr_cnt <- next ();
        c.z <- next ();
        c.c <- next ();
@@ -1416,14 +1443,14 @@ let load_state chip s =
        c.stalled <- next ();
        c.crc_poly_hi <- next ();
        c.ticks <- next ();
-       c.tbl <- (match next () with -1 -> None | w -> Some w);
+       c.tbl <- next_u32_opt ();
        c.txf <- list ();
        c.rxf <- list ();
        c.res <- List.map (fun r -> r <> 0) (list ()))
     chip.cores;
   let l = chip.line in
   l.cfg <- next ();
-  l.div <- next ();
+  l.div <- next_u32 ();
   l.pins <- next ();
   l.tx_on <- next ();
   l.ending <- next ();

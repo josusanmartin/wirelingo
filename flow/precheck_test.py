@@ -53,7 +53,10 @@ def main(argv=None):
         # Upstream writes reports here but assumes the directory already exists.
         # Keep the directory, while excluding every previous run's report files.
         (out / "tt/precheck/reports").mkdir()
-        # Its info.yaml search walks upward from GDS; preserve final/gds + lef.
+        # Its info.yaml search walks upward from GDS; preserve final/gds + lef,
+        # and stage the final GL netlist beside the GDS as <top>.v (matching
+        # tt_tool.py --create-tt-submission, for precheck.py's Verilog syntax check).
+        nl_path = None
         for path in data["candidate"]:
             if path == "info.yaml" or path.endswith((".gds", ".lef")):
                 dst = out / "design" / path
@@ -61,9 +64,19 @@ def main(argv=None):
                 shutil.copyfile(wt / path, dst)
                 if receipts.digest(dst) != data["candidate"][path]:
                     raise ValueError(f"candidate changed while copying {path}")
+            elif path.startswith("runs/wokwi/final/nl/") and path.endswith(".nl.v"):
+                nl_path = path
         gds = receipts.one((out / "design/runs/wokwi/final/gds").glob("*.gds"), "GDS")
+        if nl_path is not None:
+            verilog = gds.with_suffix(".v")
+            shutil.copyfile(wt / nl_path, verilog)
+            if receipts.digest(verilog) != data["candidate"][nl_path]:
+                raise ValueError(f"candidate changed while copying {nl_path}")
         command = [sys.executable, "precheck.py", "--gds", str(gds), "--tech", "ihp-sg13cmos5l"]
-        env = dict(os.environ, PDK="ihp-sg13cmos5l")
+        py_bin = str(Path(sys.executable).parent)
+        path_env = os.environ.get("PATH", "")
+        env = dict(os.environ, PDK="ihp-sg13cmos5l",
+                   PATH=f"{path_env}{os.pathsep}{py_bin}" if path_env else py_bin)
         receipts.write_new(out / "command.json", dict(argv=command, cwd=str(out / "tt/precheck"),
                            python=sys.version, pdk_root=env["PDK_ROOT"], pdk=env["PDK"], support_tools=before))
         print(f"precheck outputs: {out}", flush=True)

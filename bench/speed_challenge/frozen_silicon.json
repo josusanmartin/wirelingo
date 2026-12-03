@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "description": "SHA-256 hash-lock of frozen Wirelingo ttihp27a silicon (50 MHz, 3 cores, 3x256x32 SRAM, 8-deep FIFOs, 16-deep FJOIN_TX)",
+  "clock_mhz": 50.0,
+  "clock_period_ns": 20.0,
+  "geometry": {
+    "ncores": 3,
+    "nbanks": 3,
+    "bank_words": 256,
+    "fifo_log2": 3,
+    "fifo_depth": 8,
+    "fjoin_tx_depth": 16
+  },
+  "files": {
+    "src/config.json": "c7fe6c12b2df58dc4ac3eaf5b94db87c139bdeb740c8efb546b33935378f28c4",
+    "src/macros/RM_IHPSG13_1P_256x32_c2_bm_bist.v": "022072bd76c6c9f27fb989d55bea5d1c8130314415c23535425efe2b5a44a27a",
+    "src/pdn_cfg.tcl": "8345cb599c713ebe3c0f4324772398bb639479fd92e5637214eb837f46255cea",
+    "src/pe_cg.sv": "ac0d1036c267935729c6caf318c6ea10fae069ff707c309fb668d5fd52a73758",
+    "src/pe_chip.sv": "dc2f12e0fa50c60b3cfcf32f25f7fea869558f266164384eb2f53bbe54e572ae",
+    "src/pe_config.vh": "68f8a927f6f5e481228fe377875d18f183eab8967af7ada0a1397abea65c6002",
+    "src/pe_core.sv": "90b3bfc161ec1563410253f69b236f292f39a1e31295d76971d88fbdb906d467",
+    "src/pe_fifo.sv": "1d81aca7909796656a2ec9dd2baa24e6e65f2326510be7fb961c8a8c10b1f182",
+    "src/pe_fifos.sv": "bffa966672cf9eb65bed771566b084581db6323c414a560b53f4c5b3ef2185cf",
+    "src/pe_hostport.sv": "05d2313596c411aecee3a733b63b0de02c9994a2aa947811edb1794868b28c38",
+    "src/pe_imem.sv": "92cf27885e7133c738d2f993cba9740e68163adabc91fad035b44bd0f96d0bb3",
+    "src/pe_line.sv": "a3a07d395435ebe79900336c5d83a8ec2125134c0ebed0a8000df0e4c1667b11",
+    "src/project.v": "62c13b6340200a1310b773f03963a03392968502247ae14b2ecae5bb409b9936",
+    "src/protoemu.sdc": "9c50f3668a1c9c83aec5b7eaa5bfe1bf54961bac947cbaf9582edc233cfb2836",
+    "src/protoemu_pnr.sdc": "6f5446b8ea71686be32132baf49318304c1e4a19a26dd6760a562f9c960a49bc",
+    "src/protoemu_pnr_elec.sdc": "c5ebccceed60b47971b0679a44a59b5e52b9077c4e8ff0f597ac54fa212621f7",
+    "src/protoemu_pnr_margin.sdc": "01a83357be5e5c3ac3eb5a0877c2e8319cb09ec06d94fe6e2e76f930f97e8b0a",
+    "src/timing_checks.tcl": "f0f72b59cc61ff6cd11b5f8ca9b1e9d9a183281e6882dde41a82b2d11bfd095c"
+  }
+}

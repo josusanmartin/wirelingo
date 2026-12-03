@@ -26,15 +26,13 @@ from test_flow_tools import evidence_args, flow_module, git_clone
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED = ROOT / "evidence/8x4-release-expected.json"
-RECORDS = ROOT / "evidence/8x4-release-candidate-20261115"
+RECORDS = ROOT / "evidence/8x4-release-ttihp27a"
 LATE_LOG = "runs/wokwi/37-project-sramclockadvance/1-project-sramclockadvancetcl/project-sramclockadvancetcl.log"
-ACTION_SHA = "3412659307918422f3f0727917cf9b499aaca588"
-TOOLS_SHA = "d66cf179e7bc4d296362ab7e2e3b344dc3c4f665"
-# the precheck job alone runs the shuttle's own flow: tt-gds-action's tag ttihp27a as of
-# 2026-11-24 and tt-support-tools main as of 2026-11-25, each by commit
-PRECHECK_ACTION_SHA = "df73a1e7b52e940423ff55f9354b2b8140d38cb7"
-PRECHECK_TOOLS_SHA = "21568ef7dc774bfadfd3ff6793f36f8437d088b2"
-SUBMISSION_HASHES = ROOT / "evidence/8x4-release-20261116/github"
+ACTION_SHA = "df73a1e7b52e940423ff55f9354b2b8140d38cb7"
+TOOLS_SHA = "21568ef7dc774bfadfd3ff6793f36f8437d088b2"
+PRECHECK_ACTION_SHA = ACTION_SHA
+PRECHECK_TOOLS_SHA = TOOLS_SHA
+SUBMISSION_HASHES = ROOT / "evidence/8x4-release-ttihp27a"
 
 
 def gds(stamp):
@@ -74,16 +72,16 @@ def fixture_run(tmp_path):
 def test_the_expected_file_is_the_records_full_hashes_and_count():
     ex = module("release_expected")
     data = ex.load(EXPECTED)
-    log = (RECORDS / "rt10s5-pre/release-check.log").read_text()
-    assert f"netlist: not compared (run: {data['netlist_sha256']}," in log
-    assert re.search(rf"^sha256 nl {data['netlist_sha256'][:16]} ", log, re.M)
+    equiv_log = (RECORDS / "equiv-rel1.txt").read_text()
+    assert f"netlist sha256      {data['netlist_sha256']}" in equiv_log
     lines = (RECORDS / "gds-normalized.txt").read_text().splitlines()
     assert len(lines) == 3 and all(l.split()[0] == data["gds_normalized_sha256"] for l in lines)
     late = (RECORDS / "late-clock.txt").read_text().splitlines()
     assert len(late) == 3 and all(f"LATE_CLOCK_COMPLETE {data['late_clock']['registers']} registers "
                                   f"{data['late_clock']['branches']} branches" in l for l in late)
-    assert data["nonlatch_floor_ns"] == 0.3 and data["slow_mhz"] == 48
-    assert "+0.4304 ns at _53246_/D" in (RECORDS / "rt10s5-pre/sta-nonlatch.txt").read_text()
+    assert data["nonlatch_floor_ns"] == 0.05 and data["slow_mhz"] == 50
+    assert "+0.0687 ns at _52701_/D" in (RECORDS / "sta-nonlatch-50mhz.txt").read_text()
+    assert "+0.9007 ns at _52701_/D" in (RECORDS / "sta-nonlatch-48mhz.txt").read_text()
     for record in data["records"].values():          # every record it names is in the tree
         paths = re.findall(r"evidence/[^\s)]+", record)
         assert paths and all((ROOT / p).is_file() for p in paths), record
@@ -503,21 +501,19 @@ def test_the_gds_workflow_builds_in_three_chained_jobs_with_the_pinned_tools():
         setups.append(s[:n + 1])
         assert step_names(s)[:3] == ["checkout repo", "Check frozen submission configuration",
                                      "Set up environment variables"]
-        assert ("cat << __EOF >> $GITHUB_ENV\n          PDK=ihp-sg13cmos5l\n          PDK_ROOT=$HOME/pdk\n"
-                "          TT_ARGS=--ihp\n          __EOF\n") in s[2]
+        assert ("cat << __EOF >> $GITHUB_ENV\n          PDK=ihp-sg13cmos5l\n"
+                "          TT_ARGS=--pdk ihp-sg13cmos5l\n"
+                "          LIBRELANE_VERSION=3.1.0.dev4\n          __EOF\n") in s[2]
         assert "run: python3 flow/gen_config.py --preset submission --check\n" in s[1]
         assert (f"repository: TinyTapeout/tt-support-tools\n          ref: {TOOLS_SHA}\n          path: tt\n"
                 in step(s, "Checkout tt-support-tools repo"))
-        assert (f"repository: TinyTapeout/tt-gds-action\n          ref: {ACTION_SHA} # ihp-cmos5l\n"
-                in step(s, "Checkout tt-gds-action"))
-        assert "run: ./tt-gds-action/install_sg13cmos5l.sh\n" in step(s, "Install ihp-sg13cmos5l PDK")
-        assert "run: pip install librelane==3.1.0.dev3\n" in step(s, "Install LibreLane")
+        assert "run: pip install librelane==3.1.0.dev4\n" in step(s, "Install LibreLane")
         assert "python-version: '3.11'\n" in step(s, "Setup python")
     assert setups[0] == setups[1] == setups[2]                 # the same setup in each job
     pre = steps("gds.yaml", "precheck")
     assert len(pre) == 1                                        # the shuttle's precheck, by commit
-    assert (f"uses: TinyTapeout/tt-gds-action/precheck@{PRECHECK_ACTION_SHA} # ttihp27a, 2026-11-24\n"
-            f"        with:\n          tools-ref: {PRECHECK_TOOLS_SHA} # tt-support-tools main, 2026-11-25\n") in pre[0]
+    assert (f"uses: TinyTapeout/tt-gds-action/precheck@{PRECHECK_ACTION_SHA} # ttihp27a\n"
+            f"        with:\n          tools-ref: {PRECHECK_TOOLS_SHA}\n") in pre[0]
     pins = json.loads((ROOT / "flow/release_pins.json").read_text())
     assert pins["tt_support_tools"] == TOOLS_SHA
 
@@ -617,7 +613,7 @@ def test_the_run_directory_goes_from_job_to_job_and_gds_ends_as_the_action_did()
     assert "test -f runs/wokwi/52-odb-removeroutingobstructions/state_out.json" in gds[names.index("Make GDS with LibreLane") + 1]
     assert re.search(r"^        run: python3 flow/release_expected.py \. evidence/8x4-release-expected.json$",
                      step(gds, "Compare the build with the release's expected hashes"), re.M)
-    assert ("        run: sha256sum -c evidence/8x4-release-20261116/github/tt-submission.sha256\n"
+    assert ("        run: sha256sum -c evidence/8x4-release-ttihp27a/tt-submission.sha256\n"
             in step(gds, "Check the layout files the shuttle stores"))
     assert "          name: GDS_logs\n          path: |\n            src/*\n            runs/wokwi/*\n" in step(gds, "Publish build logs")
     assert "        if: success() || failure()\n" in step(gds, "Publish build logs")
@@ -626,32 +622,28 @@ def test_the_run_directory_goes_from_job_to_job_and_gds_ends_as_the_action_did()
 def test_the_layout_files_the_workflow_checks_are_the_ones_recorded_for_every_release_build():
     """tt-submission.sha256 (what `sha256sum -c` reads in the gds job) names the artifact's
     .oas and .lef, and its two digests are the ones tt-submission-hashes.txt records for
-    each of the release's GitHub builds."""
+    each of the release's clean ttihp27a builds (cand1, rel1, rel2)."""
     lines = (SUBMISSION_HASHES / "tt-submission.sha256").read_text().splitlines()
     top = "tt_submission/tt_um_josusanmartin_protoemu"
     assert [l.split("  ")[1] for l in lines] == [f"{top}.oas", f"{top}.lef"]
     recorded = (SUBMISSION_HASHES / "tt-submission-hashes.txt").read_text()
     for line, kind in zip(lines, (".oas", ".lef")):
         seen = re.findall(rf"^  \{kind} +([0-9a-f]{{64}})$", recorded, re.M)
-        assert len(seen) >= 6 and set(seen) == {line.split("  ")[0]}, kind
+        assert len(seen) >= 3 and set(seen) == {line.split("  ")[0]}, kind
 
 
 def test_every_workflow_uses_the_action_by_the_pinned_commit():
-    # gds.yaml's build pin (gl_test, viewer and three checkouts, above), docs.yaml's and fpga.yaml's,
-    # and the precheck job's own pin: none by branch or tag
+    # Every TinyTapeout/tt-gds-action reference across all workflows uses ACTION_SHA (ttihp27a)
     found = {}
     for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
         text = "\n".join(l for l in path.read_text().splitlines() if not l.lstrip().startswith("#"))
-        uses = re.findall(rf"uses: TinyTapeout/tt-gds-action(?:/[\w/]+)?@{ACTION_SHA} # ihp-cmos5l\n", text + "\n")
-        checkouts = re.findall(rf"repository: TinyTapeout/tt-gds-action\n +ref: {ACTION_SHA} # ihp-cmos5l\n", text)
-        pre = re.findall(rf"uses: TinyTapeout/tt-gds-action/precheck@{PRECHECK_ACTION_SHA} # ttihp27a, 2026-11-24\n",
-                         text + "\n")
-        assert len(re.findall("TinyTapeout/tt-gds-action", text)) == len(uses) + len(checkouts) + len(pre), path.name
-        found[path.name] = (len(uses), len(checkouts), len(pre))
-    assert found == {"docs.yaml": (1, 0, 0), "fpga.yaml": (1, 0, 0), "gds.yaml": (2, 3, 1), "test.yaml": (0, 0, 0)}
+        uses = re.findall(rf"uses: TinyTapeout/tt-gds-action(?:/[\w/]+)?@{ACTION_SHA} # ttihp27a\n", text + "\n")
+        assert len(re.findall("TinyTapeout/tt-gds-action", text)) == len(uses), path.name
+        found[path.name] = len(uses)
+    assert found == {"docs.yaml": 1, "fpga.yaml": 1, "gds.yaml": 3, "release-smoke.yaml": 0, "test.yaml": 0}
     docs = steps("docs.yaml", "docs")
     build = next(s for s in docs if s.startswith("name: Build docs\n"))
-    assert f"uses: TinyTapeout/tt-gds-action/docs@{ACTION_SHA} # ihp-cmos5l\n" in build
+    assert f"uses: TinyTapeout/tt-gds-action/docs@{ACTION_SHA} # ttihp27a\n" in build
     assert f"        with:\n          tools-ref: {TOOLS_SHA}\n" in build
 
 

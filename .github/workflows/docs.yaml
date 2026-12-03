@@ -13,9 +13,9 @@ jobs:
         with:
           submodules: recursive
 
-      # Pinned as in gds.yaml: the action by commit, and tt-support-tools at the
-      # commit its default branch (ihp-sg13cmos5l) pointed to on 2026-11-15.
+      # Pinned as in gds.yaml: tt-gds-action at ttihp27a (df73a1e7) and
+      # tt-support-tools at 21568ef7 (flow/release_pins.json).
       - name: Build docs
-        uses: TinyTapeout/tt-gds-action/docs@3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
+        uses: TinyTapeout/tt-gds-action/docs@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a
         with:
-          tools-ref: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
+          tools-ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2

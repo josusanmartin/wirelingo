@@ -1,78 +1,173 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 558" role="img" aria-labelledby="title desc">
-  <title id="title">Wirelingo's three-core programmable architecture</title>
-  <desc id="desc">A host assembles firmware and loads three independent SRAM banks over SPI. Three cores execute firmware with their own clock dividers and host FIFOs. Core zero also has access to a configurable line unit. Pin ownership routes the cores to the digital pads.</desc>
-  <defs>
-    <marker id="arrow" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" viewBox="0 0 7 7" orient="auto-start-reverse">
-      <path d="M0 0L7 3.5L0 7Z" fill="#21626e"/>
-    </marker>
-    <marker id="load" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-      <path d="M0 0L7 3.5L0 7Z" fill="#a94a29"/>
-    </marker>
-    <style>
-      text{font-family:system-ui,'DejaVu Sans',sans-serif;fill:#142a31}
-      .title{font-size:31px;font-weight:750}
-      .label{font-size:17px;font-weight:750;letter-spacing:2px}
-      .h{font-size:23px;font-weight:700}
-      .copy{font-size:19px;fill:#43545a}
-      .small{font-size:17px;fill:#43545a}
-      .data{stroke:#21626e;stroke-width:2.5;fill:none;marker-start:url(#arrow);marker-end:url(#arrow)}
-      .load{stroke:#a94a29;stroke-width:2.5;fill:none;marker-end:url(#load)}
-      .bus{stroke:#21626e;stroke-width:2.5;fill:none}
-    </style>
-  </defs>
-  <rect x="1" y="1" width="1158" height="556" rx="22" fill="#f8f7f2" stroke="#d5d9d1" stroke-width="2"/>
-  <text x="36" y="51" class="title">Wirelingo</text>
-  <text x="36" y="81" class="copy">Load firmware over SPI and assign digital pins to the cores.</text>
-  <text x="1124" y="49" text-anchor="end" class="label">8 × 4 RELEASE</text>
-  <text x="1124" y="77" text-anchor="end" class="small">3 cores · 48 MHz · ISA v0.3</text>
-
-  <rect x="36" y="162" width="200" height="194" rx="14" fill="#fff2e7" stroke="#d8b9a4"/>
-  <text x="56" y="197" class="label" style="fill:#85402a">HOST</text>
-  <text x="56" y="233" class="h">Assembler</text>
-  <text x="56" y="260" class="copy">.pasm → words</text>
-  <path d="M56 282H216" stroke="#d8b9a4"/>
-  <text x="56" y="317" class="h">SPI loader</text>
-  <text x="56" y="341" class="small">1-bit or quad</text>
-
-  <rect x="308" y="112" width="831" height="382" rx="18" fill="#e9efec" stroke="#afc4bc" stroke-width="1.5"/>
-  <text x="331" y="144" class="label" style="fill:#43545a">ASIC</text>
-  <rect x="329" y="176" width="103" height="276" rx="12" fill="#fdfcf8" stroke="#aabbb5"/>
-  <text x="380.5" y="299" text-anchor="middle" class="h">Host</text>
-  <text x="380.5" y="325" text-anchor="middle" class="h">port</text>
-  <path d="M238 223H324" class="load"/>
-  <text x="280" y="207" class="small" text-anchor="middle" style="fill:#85402a">load</text>
-  <path d="M242 316H324" class="data"/>
-  <text x="280" y="300" class="small" text-anchor="middle">data</text>
-
-  <g fill="#fff" stroke="#bbcac4">
-    <rect x="474" y="166" width="280" height="94" rx="10"/>
-    <rect x="474" y="275" width="280" height="86" rx="10"/>
-    <rect x="474" y="376" width="280" height="86" rx="10"/>
-  </g>
-  <g class="h">
-    <text x="492" y="195">Core 0</text><text x="492" y="305">Core 1</text><text x="492" y="406">Core 2</text>
-  </g>
-  <g class="small">
-    <text x="492" y="220">256-word instruction SRAM</text><text x="492" y="243">8-word TX and RX FIFOs</text>
-    <text x="492" y="328">256-word instruction SRAM</text><text x="492" y="350">8-word TX and RX FIFOs</text>
-    <text x="492" y="429">256-word instruction SRAM</text><text x="492" y="451">8-word TX and RX FIFOs</text>
-  </g>
-  <g class="data">
-    <path d="M439 216H466"/><path d="M439 318H466"/><path d="M439 420H466"/>
-  </g>
-
-  <rect x="781" y="168" width="148" height="86" rx="10" fill="#d5ede8" stroke="#83ada6"/>
-  <text x="855" y="198" text-anchor="middle" class="h">Line unit</text>
-  <text x="855" y="222" text-anchor="middle" class="small">line coding</text>
-  <text x="855" y="242" text-anchor="middle" class="small">clock recovery</text>
-  <path d="M760 214H775" class="data"/>
-  <path d="M929 214H958V319H997" class="bus"/>
-  <path d="M757 250H768V269H958M757 318H958M757 419H958V319" class="bus"/>
-  <circle cx="958" cy="319" r="4.5" fill="#21626e"/>
-  <rect x="1003" y="252" width="120" height="133" rx="12" fill="#d5ede8" stroke="#83ada6"/>
-  <text x="1063" y="299" text-anchor="middle" class="h">Digital</text>
-  <text x="1063" y="327" text-anchor="middle" class="h">I/O</text>
-  <text x="1063" y="356" text-anchor="middle" class="small">pin routing</text>
-
-  <text x="36" y="529" class="small">Each core has a fractional divider and CRC tap. Core 0 also controls the line unit.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 626" width="1120" height="626" fill="#141923" role="img" aria-label="Wirelingo 8x4 Three-Core Microarchitecture">
+<title>Wirelingo 8x4 Three-Core Microarchitecture</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="625" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">SYSTEM MICROARCHITECTURE</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">Wirelingo 8×4 Three-Core Protocol Emulator ASIC (ISA v0.3)</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Three independent bit-banging cores with private 256×32 SRAMs, joinable FIFOs, Core 0 Line Unit, and QSPI host port</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="901.8" y="17" width="194.20000000000002" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="998.9" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">IHP SG13CMOS5L · 50 MHz</text>
+<rect x="24" y="96" width="182" height="128" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="35" y="116" class="kicker" fill="#475569">EXTERNAL HOST</text>
+<text x="35" y="135" class="lbl" fill="#141923">RP2350 / FPGA / MCU</text>
+<text x="35" y="153" class="sm" fill="#475569">• Assembles .pasm offline</text>
+<text x="35" y="169" class="sm" fill="#475569">• Loads IMEM over SPI/QSPI</text>
+<text x="35" y="185" class="sm" fill="#475569">• Streams FIFOs or idles</text>
+<text x="35" y="201" class="sm" fill="#475569">• Live-reloads idle cores</text>
+<rect x="35" y="205" width="124.0" height="16" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.9"/><text x="97.0" y="216.0" text-anchor="middle" class="mono" font-size="10.0" font-weight="600" fill="#4C1D95">SPI 1b / QUAD 4b</text>
+<rect x="24" y="256" width="182" height="224" rx="6" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="35" y="276" class="kicker" fill="#4C1D95">HOST PORT (pe_hostport)</text>
+<text x="35" y="295" class="lbl" fill="#4C1D95">Source-Sync QSPI Slave</text>
+<text x="35" y="313" class="code" font-size="10.4" fill="#141923">SCK domain ↔ clk domain</text>
+<text x="35" y="330" class="sm" fill="#475569">• 2-flop CDC synchronizers</text>
+<text x="35" y="346" class="sm" fill="#475569">• Formal ref-equiv (P1–P6)</text>
+<text x="35" y="362" class="sm" fill="#475569">• Snap / commit / cancel</text>
+<text x="35" y="378" class="sm" fill="#475569">  FIFO read reservations</text>
+<text x="35" y="394" class="sm" fill="#475569">• Burst WRITE/READ_FIXED</text>
+<rect x="33" y="407" width="164" height="62" rx="4" fill="#FFFFFF" stroke="#6D28D9" stroke-width="0.9"/>
+<text x="41" y="423" class="code" font-size="10.2" fill="#4C1D95">MMIO Word Space</text>
+<text x="41" y="438" class="tiny" fill="#64748B">0x000–2FF IMEM Banks 0–2</text>
+<text x="41" y="451" class="tiny" fill="#64748B">0x400–45F Core 0–2 Regs</text>
+<text x="41" y="464" class="tiny" fill="#64748B">0x800–80F Global / Line</text>
+<line x1="115" y1="224" x2="115" y2="253" stroke="#6D28D9" stroke-width="1.8" marker-end="url(#arr-hp)" marker-start="url(#arr-hp)"/>
+<text x="122" y="244" class="tiny" fill="#4C1D95">CS_n, SCK, IO[3:0]</text>
+<rect x="24" y="500" width="182" height="96" rx="6" fill="#F1F5F9" stroke="#475569" stroke-width="1.2"/>
+<text x="35" y="520" class="kicker" fill="#475569">INTER-CORE FABRIC</text>
+<text x="35" y="539" class="lbl" fill="#141923">8 Shared Flags F0–F7</text>
+<text x="35" y="555" class="sm" fill="#475569">set / clr / tog / wait 1|0</text>
+<text x="35" y="574" class="lbl" fill="#141923">8 Virtual Pins V0–V7</text>
+<text x="35" y="590" class="sm" fill="#475569">P24–P31 on-chip wire bus</text>
+<line x1="206" y1="365" x2="232" y2="365" stroke="#6D28D9" stroke-width="2.2"/>
+<line x1="232" y1="164" x2="232" y2="545" stroke="#6D28D9" stroke-width="2.4"/>
+<text x="224" y="318" text-anchor="middle" transform="rotate(-90 224 318)" class="tiny" font-weight="700" fill="#4C1D95">32-BIT HOST BUS</text>
+<line x1="232" y1="545" x2="209" y2="545" stroke="#6D28D9" stroke-width="1.4" marker-end="url(#arr-hp)"/>
+<rect x="254" y="96" width="576" height="154" rx="6" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="266" y="116" class="kicker" fill="#1E3A8A">CORE 0 (0x000–0x0FF)</text>
+<text x="454" y="116" class="sm" fill="#1E3A8A">+ Line Unit (Core 0 exclusive)</text>
+<line x1="232" y1="164" x2="252" y2="164" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr-hp)"/>
+<rect x="264" y="127" width="130" height="72" rx="4" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.1"/>
+<text x="329" y="145" text-anchor="middle" class="lbl" font-size="12" fill="#365314">IMEM Bank 0</text>
+<text x="329" y="161" text-anchor="middle" class="code" font-size="10.4" fill="#141923">256 × 32b SRAM</text>
+<text x="329" y="176" text-anchor="middle" class="tiny" fill="#64748B">RM_IHPSG13_1P</text>
+<text x="329" y="190" text-anchor="middle" class="tiny" fill="#64748B">1-port, private</text>
+<rect x="264" y="204" width="130" height="35" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="329" y="219" text-anchor="middle" class="code" font-size="10.2" fill="#1E3A8A">TXF 8w · RXF 8w</text>
+<text x="329" y="233" text-anchor="middle" class="tiny" fill="#64748B">latch · FJOIN→16w</text>
+<rect x="408" y="127" width="250" height="112" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="418" y="145" class="lbl" font-size="12.2" fill="#1E3A8A">Execution Core (pe_core)</text>
+<text x="418" y="162" class="code" font-size="10.2">R0–R3 (16b) · ALU · CMPW · LR</text>
+<text x="418" y="178" class="code" font-size="10.2">OSR/ISR (32b) · TICKS (16b)</text>
+<text x="418" y="194" class="code" font-size="10.2">WAIT: edge + qual + timeout</text>
+<text x="418" y="210" class="code" font-size="10.2">CRC-1..32 tap · Frac CLKDIV</text>
+<text x="418" y="226" class="code" font-size="10.2">Side-set + delay · CALL/RET</text>
+<rect x="668" y="127" width="152" height="112" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="744" y="145" text-anchor="middle" class="lbl" font-size="12" fill="#1E3A8A">Line Unit</text>
+<text x="744" y="160" text-anchor="middle" class="tiny" fill="#64748B">(pe_line · Core 0)</text>
+<text x="677" y="178" class="sm" fill="#475569">• NRZ / NRZI / Manch</text>
+<text x="677" y="194" class="sm" fill="#475569">• Bit stuff &amp; EOP</text>
+<text x="677" y="210" class="sm" fill="#475569">• Dual-edge CDR</text>
+<text x="677" y="226" class="sm" fill="#475569">• USB-FS / 10BASE-T</text>
+<line x1="658" y1="182" x2="666" y2="182" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#arr-c0)"/>
+<line x1="394" y1="162" x2="406" y2="162" stroke="#4D7C0F" stroke-width="1.5" marker-end="url(#arr-sr)"/>
+<line x1="394" y1="220" x2="406" y2="220" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#arr)"/>
+<line x1="830" y1="172" x2="862" y2="172" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="254" y="266" width="576" height="150" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+<text x="266" y="286" class="kicker" fill="#134E4A">CORE 1 (0x100–0x1FF)</text>
+<text x="454" y="286" class="sm" fill="#134E4A">Identical ISA v0.3 engine</text>
+<line x1="232" y1="334" x2="252" y2="334" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr-hp)"/>
+<rect x="264" y="297" width="130" height="72" rx="4" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.1"/>
+<text x="329" y="315" text-anchor="middle" class="lbl" font-size="12" fill="#365314">IMEM Bank 1</text>
+<text x="329" y="331" text-anchor="middle" class="code" font-size="10.4" fill="#141923">256 × 32b SRAM</text>
+<text x="329" y="346" text-anchor="middle" class="tiny" fill="#64748B">RM_IHPSG13_1P</text>
+<text x="329" y="360" text-anchor="middle" class="tiny" fill="#64748B">1-port, private</text>
+<rect x="264" y="374" width="130" height="35" rx="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="0.9"/>
+<text x="329" y="389" text-anchor="middle" class="code" font-size="10.2" fill="#134E4A">TXF 8w · RXF 8w</text>
+<text x="329" y="403" text-anchor="middle" class="tiny" fill="#64748B">latch · FJOIN→16w</text>
+<rect x="408" y="297" width="410" height="112" rx="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.1"/>
+<text x="418" y="315" class="lbl" font-size="12.2" fill="#134E4A">Execution Core (pe_core)</text>
+<text x="418" y="333" class="code" font-size="10.0">Regs:     R0–R3 (16b) · OSR/ISR (32b) · PC/LR · TICKS</text>
+<text x="418" y="350" class="code" font-size="10.0">Timing:   16.8 Frac CLKDIV · Side-set + 8b delay</text>
+<text x="418" y="367" class="code" font-size="10.0">Datapath: 16b ALU + CMPW · HW CRC-1..32 · CALL/RET</text>
+<text x="418" y="384" class="code" font-size="10.0">Triggers: WAIT edge + 2nd-pin qual + 16b timeout</text>
+<text x="418" y="401" class="tiny" fill="#64748B">Private SRAM reloads a stopped core without stalling peers</text>
+<line x1="394" y1="332" x2="406" y2="332" stroke="#4D7C0F" stroke-width="1.5" marker-end="url(#arr-sr)"/>
+<line x1="394" y1="390" x2="406" y2="390" stroke="#0F766E" stroke-width="1.4" marker-end="url(#arr)"/>
+<line x1="830" y1="342" x2="862" y2="342" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="254" y="436" width="576" height="150" rx="6" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+<text x="266" y="456" class="kicker" fill="#7C2D12">CORE 2 (0x200–0x2FF)</text>
+<text x="454" y="456" class="sm" fill="#7C2D12">Hot-swappable live-reload bank</text>
+<line x1="232" y1="504" x2="252" y2="504" stroke="#6D28D9" stroke-width="1.6" marker-end="url(#arr-hp)"/>
+<rect x="264" y="467" width="130" height="72" rx="4" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.1"/>
+<text x="329" y="485" text-anchor="middle" class="lbl" font-size="12" fill="#365314">IMEM Bank 2</text>
+<text x="329" y="501" text-anchor="middle" class="code" font-size="10.4" fill="#141923">256 × 32b SRAM</text>
+<text x="329" y="516" text-anchor="middle" class="tiny" fill="#64748B">RM_IHPSG13_1P</text>
+<text x="329" y="530" text-anchor="middle" class="tiny" fill="#64748B">1-port, private</text>
+<rect x="264" y="544" width="130" height="35" rx="4" fill="#FFFFFF" stroke="#C2410C" stroke-width="0.9"/>
+<text x="329" y="559" text-anchor="middle" class="code" font-size="10.2" fill="#7C2D12">TXF 8w · RXF 8w</text>
+<text x="329" y="573" text-anchor="middle" class="tiny" fill="#64748B">latch · FJOIN→16w</text>
+<rect x="408" y="467" width="410" height="112" rx="4" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1"/>
+<text x="418" y="485" class="lbl" font-size="12.2" fill="#7C2D12">Execution Core (pe_core)</text>
+<text x="418" y="503" class="code" font-size="10.0">Regs:     R0–R3 (16b) · OSR/ISR (32b) · PC/LR · TICKS</text>
+<text x="418" y="520" class="code" font-size="10.0">Timing:   16.8 Frac CLKDIV · Side-set + 8b delay</text>
+<text x="418" y="537" class="code" font-size="10.0">Datapath: 16b ALU + CMPW · HW CRC-1..32 · CALL/RET</text>
+<text x="418" y="554" class="code" font-size="10.0">Triggers: WAIT edge + 2nd-pin qual + 16b timeout</text>
+<text x="418" y="571" class="tiny" fill="#64748B">Private SRAM reloads a stopped core without stalling peers</text>
+<line x1="394" y1="502" x2="406" y2="502" stroke="#4D7C0F" stroke-width="1.5" marker-end="url(#arr-sr)"/>
+<line x1="394" y1="560" x2="406" y2="560" stroke="#C2410C" stroke-width="1.4" marker-end="url(#arr)"/>
+<line x1="830" y1="512" x2="862" y2="512" stroke="#C2410C" stroke-width="1.8" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="864" y="96" width="232" height="492" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="876" y="117" class="kicker" fill="#475569">PIN ROUTING &amp; PAD RING</text>
+<text x="876" y="137" class="lbl" fill="#141923">32-Pin Space (P0–P31)</text>
+<rect x="875" y="150" width="210" height="84" rx="4" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.0"/>
+<text x="884" y="168" class="lbl" font-size="11.8" fill="#4C1D95">Per-Pin Ownership Mux</text>
+<text x="884" y="185" class="sm" font-size="11" fill="#475569">• PIN_OWNER_LO/HI (2b/pin)</text>
+<text x="884" y="201" class="sm" font-size="11" fill="#475569">• OD_MASK open-drain (P0–7)</text>
+<text x="884" y="217" class="sm" font-size="11" fill="#475569">• LATE_CLOCK: 64 out/oe ffs</text>
+<rect x="875" y="246" width="210" height="76" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.0"/>
+<text x="884" y="264" class="lbl" font-size="11.8" fill="#134E4A">Input Sync &amp; Edge Track</text>
+<text x="884" y="281" class="sm" font-size="11" fill="#475569">• Default 2-flop synchronizers</text>
+<text x="884" y="297" class="sm" font-size="11" fill="#475569">• SYNC_BYPASS: 1-flop mode</text>
+<text x="884" y="313" class="sm" font-size="10.8" fill="#475569">  (dual-age capture for RMII)</text>
+<rect x="875" y="336" width="210" height="60" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.1"/>
+<text x="884" y="357" class="code" font-size="11.5" font-weight="600" fill="#141923">uio[7:0] ↔ P0–P7</text>
+<text x="884" y="375" class="sm" font-size="10.8" fill="#475569">8 bidir · open-drain capable</text>
+<text x="884" y="389" class="tiny" fill="#64748B">Tiny Tapeout 8×4 top spine</text>
+<rect x="875" y="408" width="210" height="60" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.1"/>
+<text x="884" y="429" class="code" font-size="11.5" font-weight="600" fill="#141923">uo[7:0]  → P8–P15</text>
+<text x="884" y="447" class="sm" font-size="10.8" fill="#475569">8 out · uo[7:4] w/ QSPI</text>
+<text x="884" y="461" class="tiny" fill="#64748B">Tiny Tapeout 8×4 top spine</text>
+<rect x="875" y="480" width="210" height="60" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.1"/>
+<text x="884" y="501" class="code" font-size="11.5" font-weight="600" fill="#141923">ui[7:0]  ← P16–P23</text>
+<text x="884" y="519" class="sm" font-size="10.8" fill="#475569">5 proto in + SPI hostport</text>
+<text x="884" y="533" class="tiny" fill="#64748B">Tiny Tapeout 8×4 top spine</text>
+<text x="980" y="566" text-anchor="middle" class="tiny" fill="#64748B">V0–V7 = P24–P31 (on-chip)</text>
+<text x="980" y="581" text-anchor="middle" class="tiny" fill="#64748B">clk (50/48 MHz) · Async rst_n</text>
+<text x="24" y="614" class="tiny" fill="#64748B">Target: Tiny Tapeout ttihp27a · IHP SG13CMOS5L 130 nm · 1724.16 × 710.64 µm (1.225 mm²) · 43,427 stdcells + 3 SRAMs · 0 DRC / 0 LVS</text>
 </svg>

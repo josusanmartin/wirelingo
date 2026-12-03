@@ -52,93 +52,42 @@ From the root of this checkout, regenerate and compare the figure and the
 viewer's data with the archived pin captures.
 
 ```sh
-python3 docs/figures/live_reload.py --check
+python3 manual/gen_diagrams.py --check
 python3 docs/sent-fast/live-reload/build_trace.py --check
 ```
 
 Both captures come from gate-level simulation of the packaged netlist of the
-public 48 MHz build, with SHA-256
-`453d0af7bea77dd59421b9391c737312aee8c10b9eb024d213f65e1e8e468b08`.
-The slow-corner run used the delay file from the same build, with SHA-256
-`aa6e788e5a1e393bda772e79fe7dd35e4f01197222dd75a6eb694f814f8ba33e`
-after clearing its DATE field. [Public build and precheck](https://github.com/josusanmartin/wirelingo/actions/runs/44134755593).
+> **Archived viewer provenance vs. current `ttihp27a` release:** The interactive trace embedded on this page (`docs/sent-fast/live-reload/trace.js`, `80 ps` slow UART error) was recorded on the archived Nov 2026 48 MHz build (`90bdb46`, netlist `453d0af7…`, slow SDF `aa6e788e…`). On the current 50 MHz `ttihp27a` release netlist (`38deb232…`, slow SDF `efb02abe…`), `docs/judge/replay.py` replays the exact same fixture with `280 ps` max UART error (limit `10,416 ps`) and `0 ps` SCL error.
 
 ## Reproduce the RTL run
 
-Use Icarus Verilog, GNU Make and cocotb on PATH. The run uses a clean
-checkout of the public revision `90bdb46` for the RTL, host tools and
-top-level testbench. Run these commands from the root of the checkout
-containing this page.
+Use Icarus Verilog, GNU Make, and cocotb on PATH. Works from a full clone, a `--depth 1` shallow clone, or a GitHub ZIP archive (via `docs/judge/source-manifest.json`):
 
 ```sh
-(
-  set -e
-  fixtures="$PWD/docs/sent-fast"
-  git clone --no-checkout https://github.com/josusanmartin/wirelingo.git ../wirelingo-48mhz
-  git -C ../wirelingo-48mhz switch --detach 90bdb465f4070cb053211245b1f5cebdd4667d8b
-  cd ../wirelingo-48mhz/test
-  PYTHONPATH="$fixtures" WIRELINGO_DEMO_DELAYED=0 make \
-    TB=top SIM=icarus GATES=no FST=-none IMEM=sram \
-    PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 PE_CLK_NS=20.834 \
-    COCOTB_TEST_MODULES=live_reload_demo \
-    COCOTB_TEST_FILTER='\.test_live_reload_with_protocol_traffic$' \
-    COCOTB_RESULTS_FILE=live-reload.xml
-  python3 check_results.py live-reload.xml 1 test_live_reload_with_protocol_traffic
-)
+python3 docs/judge/replay.py --source . --demo live-reload --rtl --out live-reload-rtl
 ```
 
-The run writes `reload_trace.json` beside the XML in the release checkout's
-`test/` directory. The RTL run checks zero UART and SCL deviation. Its
-captured pin events and write windows can be compared with the archived
-functional record. The newer trace format also stores the zero-error timing
-summary explicitly.
+The RTL run checks zero UART and SCL deviation and writes `reload_trace.json`, XML results, and fixture digests into `live-reload-rtl/`.
 
-## Reproduce the gate-level captures
+## Reproduce the gate-level captures (`ttihp27a` release)
 
-Use the public Git checkout from the RTL instructions and the same
-Icarus, GNU Make and cocotb setup. Download the packaged release and fetch
-the five pinned IHP cell and SRAM models. Then run the fixture on the
-netlist, which the runner checks against the release hashes.
+Fetch the five pinned IHP SG13CMOS5L (`89d42ee6`) Verilog models from IHP's public repository (no GitHub sign-in required), then pass the `ttihp27a` `tt_submission` directory/ZIP (`netlist 38deb232…`, normalized GDS `912e91f4…`) and slow-corner SDF (`efb02abe…`):
 
-The downloads come from the public build's GitHub Actions artifacts,
-`tt_submission` and `GDS_logs`. Both `gh run download` and
-`docs/judge/fetch_sdf.py` need GitHub CLI signed in (`gh auth login`), even
-for this public repository. GitHub deletes the artifacts on 2027-02-15 at
-17:14 UTC, so save both ZIP files from the run's page before then
-(`GDS_logs` is about 570 MB). After that date, pass the saved files:
-`--release-artifact` takes the `tt_submission` ZIP or its extracted
-directory, and `fetch_sdf.py --archive GDS_logs.zip` reads the delay file
-from the saved logs. The PDK models come from IHP's public repository and
-need no sign-in.
+> **Hosted CI artifact status:** Public GitHub Actions `ttihp27a` run/artifact IDs will be recorded in `docs/judge/sdf-public.json` once the first `ttihp27a` workflow runs on GitHub; until then, supply local verified shuttle artifacts (or extract `slow.sdf` from a saved `GDS_logs.zip` via `python3 docs/judge/fetch_sdf.py --archive GDS_logs.zip --out slow.sdf`).
 
 ```sh
-(
-  set -e
-  gh run download 44134755593 --repo josusanmartin/wirelingo \
-    --name tt_submission --dir wirelingo-submission
-  python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk
-  python3 docs/judge/replay.py --source ../wirelingo-48mhz --demo live-reload \
-    --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
-    --out live-reload-functional
-)
+python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk
+python3 docs/judge/replay.py --source . --demo live-reload \
+  --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
+  --out live-reload-functional
 ```
 
-Add the slow-corner delay file for the timing-annotated replay.
+Add the hash-checked slow-corner delay file for the timing-annotated replay (`--corner slow` enforces that the SDF matches the slow corner):
 
 ```sh
-(
-  set -e
-  python3 docs/judge/fetch_sdf.py --out slow.sdf
-  python3 docs/judge/replay.py --source ../wirelingo-48mhz --demo live-reload \
-    --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
-    --sdf slow.sdf --out live-reload-slow
-)
+python3 docs/judge/replay.py --source . --demo live-reload \
+  --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
+  --sdf slow.sdf --corner slow --out live-reload-slow
 ```
 
-With saved inputs, run the replay command directly from a local checkout.
-The runner uses the
-public revision's release manifest to check the netlist and normalized GDS.
-It checks the copied PDK models and optional SDF before invoking Icarus.
-The output directory holds the identity receipts, simulator log, XML test
-result and fresh `reload_trace.json`. Choose a new output directory for
-each run.
+The runner snapshots `SOURCE_REVISION`, verifies every fixture against that revision, checks the netlist and normalized GDS against `evidence/8x4-release-expected.json`, checks all 5 PDK models against `docs/judge/pdk-models.json`, and checks the SDF digest and requested corner against `docs/judge/sdf-public.json` before invoking Icarus. The output directory holds the identity receipts, simulator log, XML test result, and fresh `reload_trace.json`. Choose a new output directory for each run.

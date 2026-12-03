@@ -198,6 +198,7 @@ def make_view(run, view):
 def runner_env(base, sim_path, **settings):
     env = {k: v for k, v in base.items() if k not in RUNNER_VARIABLES}
     env["PATH"] = f"{sim_path}{os.pathsep}{base.get('PATH', '')}"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     env.update({k: str(v) for k, v in settings.items()})
     return env
 

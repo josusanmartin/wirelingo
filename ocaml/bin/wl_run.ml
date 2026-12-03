@@ -68,7 +68,7 @@ let () =
   let mh = Modelhost.create () in
   Modelhost.apply
     mh
-    (List.map (fun (a, d) -> Z.to_int a, Z.to_int d) (Host.load_program ~base:0 0 prog !o));
+    (List.map (fun (a, d) -> Z.to_int a, Isa.u32_of_z d) (Host.load_program ~base:0 0 prog !o));
   Modelhost.start mh 1;
   List.iter (Modelhost.push mh 0) (List.rev !pushes);
   let last = ref (-1, -1, -1) in
@@ -84,5 +84,5 @@ let () =
            Printf.printf "%d %d %d %d\n" t.chip.cycle a b c;
            last := now);
          true));
-  List.iter (Printf.printf "rxf %d\n") mh.chip.cores.(0).rxf
+  List.iter (fun w -> Printf.printf "rxf %s\n" (Isa.u32_to_string w)) mh.chip.cores.(0).rxf
 ;;

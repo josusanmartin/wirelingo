@@ -1,0 +1,5 @@
+netlist_sha256 expected 38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a
+netlist_sha256 actual   38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a (match)
+gds_normalized_sha256 expected 912e91f48677d4c2a6f995395f7d15be08f5c70ebd15271a2c68835a229ec109
+gds_normalized_sha256 actual   912e91f48677d4c2a6f995395f7d15be08f5c70ebd15271a2c68835a229ec109 (match)
+RELEASE IDENTITY MATCHES evidence/8x4-release-expected.json

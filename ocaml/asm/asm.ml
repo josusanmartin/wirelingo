@@ -702,9 +702,9 @@ let encode line prog defs lineno =
   if Pyre.starts_with ~prefix:".word" line || Pyre.starts_with ~prefix:".data" line
   then (
     let v = eval_expr (String.sub line 5 (String.length line - 5)) defs lineno in
-    if not (in_range v (-0x80000000) 0x100000000)
+    if Z.lt v Isa.z_i32_min || Z.geq v Isa.z_u32_limit
     then err "line %d: %s value must fit in 32 bits" lineno (String.sub line 0 5);
-    Z.to_int (Z.logand v (Z.of_int 0xFFFFFFFF)), false)
+    Isa.u32_of_z v, false)
   else (
     let line, side, delay = split_suffix line in
     let l = make_ln line defs lineno in
@@ -807,9 +807,9 @@ let dump b p =
   List.iteri
     (fun i w ->
        pr
-         "word %d %08x %d %d\n"
+         "word %d %s %d %d\n"
          i
-         w
+         (Isa.u32_hex8 w)
          (if List.mem i p.reloc then 1 else 0)
          (if List.mem i p.data then 1 else 0))
     p.words;
@@ -823,7 +823,7 @@ let listing p base =
   List.iteri
     (fun n (i, src) ->
        if n > 0 then Buffer.add_char b '\n';
-       Printf.bprintf b "%4d: %08x  %-28s %s" (base + i) words.(i) (Isa.disasm words.(i)) src)
+       Printf.bprintf b "%4d: %s  %-28s %s" (base + i) (Isa.u32_hex8 words.(i)) (Isa.disasm words.(i)) src)
     p.source_lines;
   Buffer.contents b
 ;;

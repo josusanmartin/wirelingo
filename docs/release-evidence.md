@@ -374,7 +374,10 @@ The rehearsal cannot release the shipping commit: its tree is not the
 shipping tree, and its clean-tree receipt predates the gate's current
 format. The release takes its own run.
 
-**The release run.** The release harden certifies one commit, the shipping
+**The release run (current `ttihp27a` pins vs. archived Nov 2026 record).**
+For the active **50.0 MHz `ttihp27a` release** (`S = 158eb9d`, [evidence/8x4-release-ttihp27a/README.md](../evidence/8x4-release-ttihp27a/README.md)), the pinned toolchain is `LibreLane 3.1.0.dev4`, `IHP-Open-PDK 89d42ee6`, and `tt-support-tools 21568ef7` (`flow/release_pins.json`), and [evidence/8x4-release-expected.json](../evidence/8x4-release-expected.json) enforces `--slow-mhz 50 --require-nonlatch-floor 0.05` with netlist `38deb232…`, dates-zeroed GDS `912e91f4…`, and `64 registers on 21 branches`. The numbered procedure immediately below documents the earlier archived 2026-11-16 (`2c97c15` / `3.1.0.dev3` / `48 MHz`) release run for historical provenance:
+
+**The archived 2026-11-16 (`2c97c15`) release run.** The release harden certifies one commit, the shipping
 commit `S`. The procedure needs `flow/harden.sh` from `e8ac948` or later, which runs LibreLane unbuffered so that `exp.log` keeps the
 container command naming the image, as `release_check.py`'s clean-tree gate
 requires. On the compute runner:
@@ -668,15 +671,17 @@ checked.
 ### What differs from the template's workflow, and why
 
 Tiny Tapeout's template for this shuttle is a 47-line `gds.yaml` that calls
-`tt-gds-action@ttihp27a`. This repository's is longer and pins older
-versions for the build. The differences, and the reason for each:
+`tt-gds-action@ttihp27a` in a single job. This repository's workflow uses the
+exact same `ttihp27a` shuttle versions (LibreLane `3.1.0.dev4`, PDK `89d42ee6`,
+`tt-support-tools 21568ef7`, `tt-gds-action@df73a1e7`), pinned by commit, and
+splits the harden into three chained jobs plus a pre-upload hash gate:
 
-| | The template today | This repository |
+| | The template today | This repository (`.github/workflows/gds.yaml`) |
 |---|---|---|
-| Build | one job, `tt-gds-action@ttihp27a`: LibreLane 3.1.0.dev4, PDK `89d42ee6` through ciel, tt-support-tools `main` | three chained jobs running the same `tt_tool.py --harden`, at the versions the release was signed off with: LibreLane 3.1.0.dev3, PDK `2bbec755`, tools `d66cf17`, action `3412659`, each by commit |
-| After the build | nothing | the netlist and dates-zeroed GDS must equal the release identity, and the `.oas` and `.lef` the recorded digests, or the job fails |
-| Precheck | `precheck@ttihp27a`, tools `main` | the same action and tools, pinned by commit (`df73a1e`, `21568ef`) |
-| Gate-level test, viewer | `@ttihp27a` | the pinned action (`3412659`): its PDK install matches the build's |
+| Build | one job, `tt-gds-action@ttihp27a`: LibreLane 3.1.0.dev4, PDK `89d42ee6` through ciel, tt-support-tools `main` | three chained jobs (`steps 01–50 / 51 / 52–79`) running the same `tt_tool.py --harden` on the exact `ttihp27a` stack: LibreLane `3.1.0.dev4`, PDK `89d42ee6`, tools `21568ef7`, action `df73a1e7`, each pinned by commit |
+| After the build | nothing | `flow/release_expected.py` verifies netlist (`38deb232…`) and dates-zeroed GDS (`912e91f4…`), and `sha256sum -c evidence/8x4-release-ttihp27a/tt-submission.sha256` verifies `.oas` and `.lef`, or the job fails before upload |
+| Precheck | `precheck@ttihp27a`, tools `main` | pinned `df73a1e7` + `21568ef7` |
+| Gate-level test, viewer | `@ttihp27a` | pinned `df73a1e7` |
 
 * **Why three jobs.** One job overran GitHub's 6 h limit on the slower
   runners (above). The competition's FAQ names the custom GDS action for that

@@ -101,6 +101,21 @@ def ports_of(body):
     return [(n, dirs[n]) for n in names]
 
 
+def strip_use_power_pins(text):
+    """Evaluate `ifdef USE_POWER_PINS blocks with USE_POWER_PINS undefined (as in .nl.v)."""
+    # First handle `ifdef USE_POWER_PINS ... `else ... `endif -> keep the `else branch
+    text = re.sub(
+        r"`ifdef\s+USE_POWER_PINS\b(?:(?!`(?:else|endif)\b).)*?`else\b((?:(?!`endif\b).)*?)`endif\b",
+        r"\1", text, flags=re.S,
+    )
+    # Then remove `ifdef USE_POWER_PINS ... `endif without `else
+    text = re.sub(
+        r"`ifdef\s+USE_POWER_PINS\b(?:(?!`endif\b).)*?`endif\b",
+        "", text, flags=re.S,
+    )
+    return text
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cells", required=True)
@@ -109,7 +124,7 @@ def main():
     a = ap.parse_args()
 
     udps = parse_udps(strip_comments(open(a.udp).read()))
-    text = strip_comments(open(a.cells).read())
+    text = strip_use_power_pins(strip_comments(open(a.cells).read()))
     comb, seq, inv, used_udps, outputs = [], [], {}, set(), {}
     for name, body in split_modules(text):
         body = re.sub(r"\bspecify\b.*?\bendspecify\b", "", body, flags=re.S)

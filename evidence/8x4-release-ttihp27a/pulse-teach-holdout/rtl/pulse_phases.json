@@ -1,0 +1,636 @@
+{
+  "clock_ps": 20834,
+  "tolerance_ticks": 2,
+  "taught": {
+    "request": [
+      37,
+      120,
+      31
+    ],
+    "turnaround": 32,
+    "reply": [
+      24,
+      20,
+      22
+    ]
+  },
+  "phase_reference": "falling clock edge",
+  "trials": [
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        786483,
+        2494872,
+        640645
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        18229,
+        13021,
+        7812
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        710961,
+        1210977,
+        1627657,
+        2086005
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        682313,
+        2494872,
+        640645
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        18229,
+        13021,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        786483,
+        2390702,
+        640645
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        18229,
+        13021,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        786483,
+        2494872,
+        536475
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        18229,
+        13021,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        776066,
+        2505289,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        7812,
+        13021,
+        18229
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        721378,
+        1221394,
+        1638074,
+        2096422
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        880236,
+        2505289,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        7812,
+        13021,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        776066,
+        2609459,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        7812,
+        13021,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        776066,
+        2505289,
+        755232
+      ],
+      "request_edge_phases_ps": [
+        2604,
+        7812,
+        13021,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        765650,
+        2515705,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        2604,
+        18229,
+        13021
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        726586,
+        1226602,
+        1643282,
+        2101630
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        661480,
+        2515705,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        2604,
+        18229,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        765650,
+        2411535,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        2604,
+        18229,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        765650,
+        2515705,
+        536476
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        2604,
+        18229,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        776067,
+        2505288,
+        630229
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        13021,
+        18229,
+        2604
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        716169,
+        1216185,
+        1632865,
+        2091213
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        880237,
+        2505288,
+        630229
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        13021,
+        18229,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        776067,
+        2609458,
+        630229
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        13021,
+        18229,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        776067,
+        2505288,
+        734399
+      ],
+      "request_edge_phases_ps": [
+        7812,
+        13021,
+        18229,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        765649,
+        2494872,
+        661479
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        7812,
+        2604,
+        18229
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        721378,
+        1221394,
+        1638074,
+        2096422
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        661479,
+        2494872,
+        661479
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        7812,
+        2604,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        765649,
+        2390702,
+        661479
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        7812,
+        2604,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        765649,
+        2494872,
+        557309
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        7812,
+        2604,
+        18229
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        776066,
+        2484455,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        18229,
+        2604,
+        7812
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        710961,
+        1210977,
+        1627657,
+        2086005
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        880236,
+        2484455,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        18229,
+        2604,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        776066,
+        2588625,
+        651062
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        18229,
+        2604,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        776066,
+        2484455,
+        755232
+      ],
+      "request_edge_phases_ps": [
+        13021,
+        18229,
+        2604,
+        7812
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        765650,
+        2494871,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        13021,
+        7812,
+        2604
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        716169,
+        1216185,
+        1632865,
+        2091213
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        661480,
+        2494871,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        13021,
+        7812,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        765650,
+        2390701,
+        640646
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        13021,
+        7812,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": -5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        765650,
+        2494871,
+        536476
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        13021,
+        7812,
+        2604
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 0,
+      "changed_interval": null,
+      "request_widths_ps": [
+        755233,
+        2505288,
+        651063
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        2604,
+        7812,
+        13021
+      ],
+      "gap_after_truncation_ps": 5750184,
+      "reply_edges_ps_after_request": [
+        726586,
+        1226602,
+        1643282,
+        2101630
+      ],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 0,
+      "request_widths_ps": [
+        859403,
+        2505288,
+        651063
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        2604,
+        7812,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 1,
+      "request_widths_ps": [
+        755233,
+        2609458,
+        651063
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        2604,
+        7812,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    },
+    {
+      "offset_error_ticks": 5,
+      "changed_interval": 2,
+      "request_widths_ps": [
+        755233,
+        2505288,
+        755233
+      ],
+      "request_edge_phases_ps": [
+        18229,
+        2604,
+        7812,
+        13021
+      ],
+      "gap_after_truncation_ps": null,
+      "reply_edges_ps_after_request": [],
+      "observed_until_ps_after_request": 6458540
+    }
+  ]
+}

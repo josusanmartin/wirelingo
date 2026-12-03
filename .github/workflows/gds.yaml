@@ -4,36 +4,27 @@ on:
   push:
   workflow_dispatch:
 
-# The GDS build is split across three jobs because one job does not fit
-# GitHub's 6 h limit for a hosted-runner job on the slower runners: there the
-# build took about 6 h 10 min (4 h 27 min to 4 h 40 min of it in detailed
-# routing) and was cancelled. Each job has its own limit:
+# The GDS build is split across three jobs so each job stays comfortably under
+# GitHub's 6 h limit for a hosted runner:
 #
 #   gds_place  LibreLane steps 1 to 50 (to OpenROAD.STAMidPNR-3, just before routing)
 #   gds_route  step 51, Project.DetailedRouting, alone
 #   gds        steps 52 to 79, then the rest of the GDS action and the hash check
 #
 # The chip does not change. Each job sets up exactly what
-# TinyTapeout/tt-gds-action at the pinned commit (3412659) does before it
-# hardens (its action.yml: the same environment, packages, tt-support-tools at
-# d66cf17, Python 3.11, the action's own install_sg13cmos5l.sh for the PDK and
-# LibreLane 3.1.0.dev3), then runs tt-support-tools' own `tt_tool.py --harden`
-# with two changes only: the part's step range is added to its LibreLane
-# command, and the run directory is kept in the parts that resume it. The run
-# directory goes from job to job as a tar artifact; GitHub's checkout path is
-# the same on every runner, so its absolute paths stay valid. A resumed part
-# starts from the state file of the step before it (--with-initial-state) and
-# numbers its steps on from there, as one LibreLane run would. Before `gds`
-# publishes the tt_submission artifact it compares the final netlist's sha256
-# and the dates-zeroed GDS digest with evidence/8x4-release-expected.json, and
-# the artifact's .oas and .lef with the hashes recorded for the release, so a
-# green run proves the shipped layout is the receipted build
+# TinyTapeout/tt-gds-action at the pinned ttihp27a commit (df73a1e7) does before
+# it hardens (its action.yml: the same environment, packages, tt-support-tools
+# at 21568ef7, Python 3.11, and LibreLane 3.1.0.dev4 which resolves IHP-Open-PDK
+# 89d42ee6 via ciel), then runs tt-support-tools' own `tt_tool.py --harden` with
+# two changes only: the part's step range is added to its LibreLane command, and
+# the run directory is kept in the parts that resume it. The run directory goes
+# from job to job as a tar artifact; GitHub's checkout path is the same on every
+# runner, so its absolute paths stay valid. Before `gds` publishes the
+# tt_submission artifact it compares the final netlist's sha256 and the
+# dates-zeroed GDS digest with evidence/8x4-release-expected.json, and the
+# artifact's .oas and .lef with evidence/8x4-release-ttihp27a/tt-submission.sha256,
+# so a green run proves the shipped layout is the receipted build
 # (docs/release-evidence.md).
-#
-# The build is pinned to the versions it was signed off with. The `precheck`
-# job is not: it runs the precheck of the shuttle's own flow (tt-gds-action
-# tag ttihp27a and tt-support-tools main, each by commit) on that build
-# (docs/release-evidence.md, "What differs from the template's workflow").
 #
 # The setup steps of the three jobs are identical, from "checkout repo" to
 # "Install LibreLane"; so is the step that runs LibreLane, apart from its env.
@@ -54,15 +45,14 @@ jobs:
       - name: Check frozen submission configuration
         run: python3 flow/gen_config.py --preset submission --check
 
-      # The action's first step, for its inputs here (pdk ihp-sg13cmos5l). The
-      # action writes PDK_ROOT as the literal path of the hosted runner's home
-      # plus /pdk, which $HOME/pdk is on GitHub's hosted runners.
+      # Matches TinyTapeout/tt-gds-action@df73a1e7 action.yml for ihp-sg13cmos5l:
+      # LibreLane 3.1.0.dev4 fetches IHP-Open-PDK 89d42ee6 automatically via ciel.
       - name: Set up environment variables
         run: |
           cat << __EOF >> $GITHUB_ENV
           PDK=ihp-sg13cmos5l
-          PDK_ROOT=$HOME/pdk
-          TT_ARGS=--ihp
+          TT_ARGS=--pdk ihp-sg13cmos5l
+          LIBRELANE_VERSION=3.1.0.dev4
           __EOF
 
       # Install packages for 'Render PNG from GDS' step and ghdl to process VHDL files:
@@ -76,7 +66,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: TinyTapeout/tt-support-tools
-          ref: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
+          ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2
           path: tt
 
       - name: Setup python
@@ -91,20 +81,8 @@ jobs:
       - name: Fetch verilog and build config
         run: ./tt/tt_tool.py --create-user-config $TT_ARGS
 
-      # The action's PDK install script, from the action at the pinned commit
-      # (IHP-Open-PDK 2bbec755).
-      - name: Checkout tt-gds-action
-        uses: actions/checkout@v6
-        with:
-          repository: TinyTapeout/tt-gds-action
-          ref: 3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
-          path: tt-gds-action
-
-      - name: Install ihp-sg13cmos5l PDK
-        run: ./tt-gds-action/install_sg13cmos5l.sh
-
       - name: Install LibreLane
-        run: pip install librelane==3.1.0.dev3
+        run: pip install librelane==3.1.0.dev4
 
       - name: Make GDS with LibreLane
         env:
@@ -186,15 +164,14 @@ jobs:
       - name: Check frozen submission configuration
         run: python3 flow/gen_config.py --preset submission --check
 
-      # The action's first step, for its inputs here (pdk ihp-sg13cmos5l). The
-      # action writes PDK_ROOT as the literal path of the hosted runner's home
-      # plus /pdk, which $HOME/pdk is on GitHub's hosted runners.
+      # Matches TinyTapeout/tt-gds-action@df73a1e7 action.yml for ihp-sg13cmos5l:
+      # LibreLane 3.1.0.dev4 fetches IHP-Open-PDK 89d42ee6 automatically via ciel.
       - name: Set up environment variables
         run: |
           cat << __EOF >> $GITHUB_ENV
           PDK=ihp-sg13cmos5l
-          PDK_ROOT=$HOME/pdk
-          TT_ARGS=--ihp
+          TT_ARGS=--pdk ihp-sg13cmos5l
+          LIBRELANE_VERSION=3.1.0.dev4
           __EOF
 
       # Install packages for 'Render PNG from GDS' step and ghdl to process VHDL files:
@@ -208,7 +185,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: TinyTapeout/tt-support-tools
-          ref: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
+          ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2
           path: tt
 
       - name: Setup python
@@ -223,20 +200,8 @@ jobs:
       - name: Fetch verilog and build config
         run: ./tt/tt_tool.py --create-user-config $TT_ARGS
 
-      # The action's PDK install script, from the action at the pinned commit
-      # (IHP-Open-PDK 2bbec755).
-      - name: Checkout tt-gds-action
-        uses: actions/checkout@v6
-        with:
-          repository: TinyTapeout/tt-gds-action
-          ref: 3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
-          path: tt-gds-action
-
-      - name: Install ihp-sg13cmos5l PDK
-        run: ./tt-gds-action/install_sg13cmos5l.sh
-
       - name: Install LibreLane
-        run: pip install librelane==3.1.0.dev3
+        run: pip install librelane==3.1.0.dev4
 
       - name: Fetch the run directory from gds_place
         uses: actions/download-artifact@v7
@@ -331,15 +296,14 @@ jobs:
       - name: Check frozen submission configuration
         run: python3 flow/gen_config.py --preset submission --check
 
-      # The action's first step, for its inputs here (pdk ihp-sg13cmos5l). The
-      # action writes PDK_ROOT as the literal path of the hosted runner's home
-      # plus /pdk, which $HOME/pdk is on GitHub's hosted runners.
+      # Matches TinyTapeout/tt-gds-action@df73a1e7 action.yml for ihp-sg13cmos5l:
+      # LibreLane 3.1.0.dev4 fetches IHP-Open-PDK 89d42ee6 automatically via ciel.
       - name: Set up environment variables
         run: |
           cat << __EOF >> $GITHUB_ENV
           PDK=ihp-sg13cmos5l
-          PDK_ROOT=$HOME/pdk
-          TT_ARGS=--ihp
+          TT_ARGS=--pdk ihp-sg13cmos5l
+          LIBRELANE_VERSION=3.1.0.dev4
           __EOF
 
       # Install packages for 'Render PNG from GDS' step and ghdl to process VHDL files:
@@ -353,7 +317,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: TinyTapeout/tt-support-tools
-          ref: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
+          ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2
           path: tt
 
       - name: Setup python
@@ -368,20 +332,8 @@ jobs:
       - name: Fetch verilog and build config
         run: ./tt/tt_tool.py --create-user-config $TT_ARGS
 
-      # The action's PDK install script, from the action at the pinned commit
-      # (IHP-Open-PDK 2bbec755).
-      - name: Checkout tt-gds-action
-        uses: actions/checkout@v6
-        with:
-          repository: TinyTapeout/tt-gds-action
-          ref: 3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
-          path: tt-gds-action
-
-      - name: Install ihp-sg13cmos5l PDK
-        run: ./tt-gds-action/install_sg13cmos5l.sh
-
       - name: Install LibreLane
-        run: pip install librelane==3.1.0.dev3
+        run: pip install librelane==3.1.0.dev4
 
       - name: Fetch the run directory from gds_route
         uses: actions/download-artifact@v7
@@ -513,9 +465,9 @@ jobs:
         run: python3 flow/release_expected.py . evidence/8x4-release-expected.json
 
       # The shuttle stores the artifact's .oas and .lef (not the .gds): they
-      # must be the files recorded for the release's earlier GitHub builds.
+      # must be the files recorded for the receipted ttihp27a builds.
       - name: Check the layout files the shuttle stores
-        run: sha256sum -c evidence/8x4-release-20261116/github/tt-submission.sha256
+        run: sha256sum -c evidence/8x4-release-ttihp27a/tt-submission.sha256
 
       - name: Publish tt_submission artifact
         uses: actions/upload-artifact@v7
@@ -543,9 +495,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a, 2026-11-24
+        uses: TinyTapeout/tt-gds-action/precheck@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a
         with:
-          tools-ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2 # tt-support-tools main, 2026-11-25
+          tools-ref: 21568ef7dc774bfadfd3ff6793f36f8437d088b2
 
   gl_test:
     needs: gds
@@ -557,7 +509,7 @@ jobs:
           submodules: recursive
 
       - name: GL test
-        uses: TinyTapeout/tt-gds-action/gl_test@3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
+        uses: TinyTapeout/tt-gds-action/gl_test@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a
 
   viewer:
     needs: gds
@@ -566,4 +518,4 @@ jobs:
       pages: write # to deploy to Pages
       id-token: write # to verify the deployment originates from an appropriate source
     steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@3412659307918422f3f0727917cf9b499aaca588 # ihp-cmos5l
+      - uses: TinyTapeout/tt-gds-action/viewer@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a

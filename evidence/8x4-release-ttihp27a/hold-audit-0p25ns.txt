@@ -1,0 +1,6 @@
+# Tightened 0.25 ns hold-uncertainty OpenSTA audit on ttihp27a netlist 38deb232f35d7ca0...
+# Signoff SDC uses -hold 0.10 ns; audit tightens set_clock_uncertainty -hold 0.25 [all_clocks].
+nom_slow_1p08V_125C @ 50.0 MHz (20.000 ns): non-latch setup +0.0687 ns (_52701_/D) | hold(0.10ns) +0.7609 ns | hold(0.25ns) +0.6109 ns | vio 0/0
+nom_slow_1p08V_125C @ 48.0 MHz (20.832 ns): non-latch setup +0.9007 ns (_52701_/D) | hold(0.10ns) +0.7609 ns | hold(0.25ns) +0.6109 ns | vio 0/0
+nom_typ_1p20V_25C   @ 50.0 MHz (20.000 ns): non-latch setup +3.4809 ns (sck) / +6.3099 ns (clk) | hold(0.10ns) +0.4336 ns | hold(0.25ns) +0.2836 ns | vio 0/0
+nom_fast_1p32V_m40C @ 50.0 MHz (20.000 ns): non-latch setup +3.8998 ns (sck) / +6.2035 ns (clk) | hold(0.10ns) +0.2257 ns | hold(0.25ns) +0.0757 ns (clk _52750_/D) / +0.1085 ns (sck _53567_/D) | vio 0/0

@@ -1,0 +1,3 @@
+ttihp27a-cand1: LATE_CLOCK_COMPLETE 64 registers 21 branches
+ttihp27a-rel1: LATE_CLOCK_COMPLETE 64 registers 21 branches
+ttihp27a-rel2: LATE_CLOCK_COMPLETE 64 registers 21 branches

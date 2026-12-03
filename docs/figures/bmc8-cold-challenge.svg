@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 492" width="1120" height="492" fill="#141923" role="img" aria-label="Wirelingo Post-Freeze BMC-8 Framing Challenge">
+<title>Wirelingo Post-Freeze BMC-8 Framing Challenge</title>
+<defs>
+  <style>
+    .sans { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+    .title { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+    .sub { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; }
+    .kicker { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 600; font-size: 11px; letter-spacing: 0.07em; }
+    .lbl { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 13px; }
+    .sm { font-family: 'IBM Plex Sans', 'Inter', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 11.5px; }
+    .code { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 11.2px; }
+    .tiny { font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; font-weight: 500; font-size: 10px; }
+  </style>
+  <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-c0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1D4ED8"/>
+  </marker>
+  <marker id="arr-hp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6D28D9"/>
+  </marker>
+  <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C2410C"/>
+  </marker>
+  <marker id="arr-sr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4D7C0F"/>
+  </marker>
+</defs>
+<rect x="0.5" y="0.5" width="1119" height="491" rx="8" fill="#FAF9F5" stroke="#CBD5E1"/>
+<text x="24" y="25" class="kicker" fill="#475569">POST-FREEZE FRAMING CHALLENGE  (BMC-8 TRANSPONDER)</text>
+<text x="24" y="50" class="title" font-size="20" fill="#141923">250 kbit/s Bi-Phase Mark + CRC-8 Built by a Fresh-Context AI Agent</text>
+<text x="24" y="69" class="sub" font-size="12.2" fill="#475569">Fresh-context AI agent (team-reported 21m 35s) given spec, docs/isa.md, docs/asm.md, tools/pe &amp; test/ — 12-pos / 8-neg oracle</text>
+<line x1="24" y1="81" x2="1096" y2="81" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="835.2" y="17" width="260.8" height="26" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1"/><text x="965.6" y="34" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#1E3A8A">141 WORDS · 2 CORES · 0 HOST SPI</text>
+<rect x="24" y="96" width="336" height="118" rx="6" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.3"/>
+<text x="36" y="116" class="kicker" fill="#1E3A8A">CORE 0 · bmc8_rx.pasm (93 / 256w)</text>
+<text x="36" y="136" class="lbl" fill="#141923">Self-Clocked BMC Decoder + CRC-8</text>
+<text x="36" y="154" class="sm" fill="#475569">• Samples REQ on ui[0] (P16) @ 48 MHz</text>
+<text x="36" y="171" class="sm" fill="#475569">• Checks 16× 2 µs preamble + 6 µs 1.5T sync</text>
+<text x="36" y="188" class="sm" fill="#475569">• Decodes 24 BMC bits + HW CRC-8 (0x07)</text>
+<text x="36" y="205" class="sm" fill="#475569">• Verifies ADDR==0xA5, CRC==0, TICKS</text>
+<rect x="382" y="114" width="170" height="82" rx="5" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.2"/>
+<text x="467" y="134" text-anchor="middle" class="kicker" fill="#4C1D95">ON-CHIP HANDOFF</text>
+<text x="467" y="154" text-anchor="middle" class="mono" font-size="11.2" font-weight="700" fill="#141923">V0..V7 = DATA^0xA5</text>
+<text x="467" y="171" text-anchor="middle" class="mono" font-size="10.6" fill="#4C1D95">Flag F0 trigger</text>
+<text x="467" y="187" text-anchor="middle" class="tiny" fill="#64748B">Zero host SPI traffic</text>
+<line x1="360" y1="155" x2="380" y2="155" stroke="#6D28D9" stroke-width="1.8" marker-end="url(#arr-hp)"/>
+<line x1="552" y1="155" x2="572" y2="155" stroke="#6D28D9" stroke-width="1.8" marker-end="url(#arr-hp)"/>
+<rect x="574" y="96" width="324" height="118" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.3"/>
+<text x="586" y="116" class="kicker" fill="#134E4A">CORE 1 · bmc8_tx.pasm (48 / 256w)</text>
+<text x="586" y="136" class="lbl" fill="#141923">Cycle-Exact BMC Reply + CRC-8</text>
+<text x="586" y="154" class="sm" fill="#475569">• Sleeps on wait 1 flag 0 clear; owns REP</text>
+<text x="586" y="171" class="sm" fill="#475569">• Reads V0..V7; computes CRC-8 live</text>
+<text x="586" y="188" class="sm" fill="#475569">• Emits 96 / 192 / 288 clk pulses (0.000%)</text>
+<text x="586" y="205" class="sm" fill="#475569">• Core 0 re-arms (50 µs IFG pipelined)</text>
+<rect x="914" y="96" width="182" height="118" rx="6" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.3"/>
+<text x="926" y="116" class="kicker" fill="#365314">TTIHP27A SLOW SDF</text>
+<text x="926" y="139" class="mono" font-size="14.0" font-weight="700" fill="#365314">12 / 12 POS</text>
+<text x="926" y="159" class="mono" font-size="14.0" font-weight="700" fill="#365314">8 / 8 SILENT</text>
+<text x="926" y="180" class="sm" fill="#475569">19.985–20.003 µs</text>
+<text x="926" y="198" class="sm" fill="#475569">0.0172% err · ±6% jit</text>
+<rect x="24" y="230" width="1072" height="234" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.3"/>
+<text x="38" y="251" class="kicker" fill="#475569">BMC-8 WIRE FRAME ANATOMY  (T = 4.0 µs / 192 clks · T/2 = 2.0 µs · SYNC = 1.5T = 6.0 µs H/L)</text>
+<text x="38" y="300" class="mono" font-size="11.2" font-weight="700" fill="#1E3A8A">REQ ui[0]</text>
+<path d="M 116 310 L 146 310 L 146 280 L 158 280 L 158 310 L 170 310 L 170 280 L 182 280 L 182 310 L 194 310 L 194 280 L 206 280 L 206 310 L 218 310 L 218 280 L 230 280 L 230 310 L 242 310 L 242 280 L 278 280 L 278 310 L 314 310 L 314 280 L 326 280 L 326 310 L 338 310 L 338 280 L 362 280 L 362 310 L 374 310 L 374 280 L 386 280 L 386 310 L 410 310 L 410 280 L 422 280 L 422 310 L 434 310 L 434 280 L 446 280 L 446 310 L 458 310 L 458 280 L 482 280 L 482 310 L 506 310 L 506 280 L 518 280 L 518 310 L 1076 310" fill="none" stroke="#1D4ED8" stroke-width="2.0"/>
+<rect x="146" y="259" width="96" height="16" rx="2" fill="#F1F5F9" stroke="#475569" stroke-width="0.7"/>
+<text x="194.0" y="270.5" text-anchor="middle" class="tiny" font-weight="700" fill="#1E293B">Preamble (8×&#x27;1&#x27;)</text>
+<rect x="242" y="259" width="72" height="16" rx="2" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.7"/>
+<text x="278.0" y="270.5" text-anchor="middle" class="tiny" font-weight="700" fill="#7C2D12">Sync 1.5T</text>
+<rect x="314" y="259" width="192" height="16" rx="2" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="0.7"/>
+<text x="410.0" y="270.5" text-anchor="middle" class="tiny" font-weight="700" fill="#1E3A8A">24b: [0xA5, DATA, CRC8]</text>
+<rect x="506" y="259" width="12" height="16" rx="2" fill="#F5F3FF" stroke="#6D28D9" stroke-width="0.7"/>
+<line x1="506" y1="278" x2="506" y2="392" stroke="#C2410C" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="612" y1="278" x2="612" y2="392" stroke="#C2410C" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="508" y1="344" x2="610" y2="344" stroke="#C2410C" stroke-width="1.6" marker-start="url(#arr-c2)" marker-end="url(#arr-c2)"/>
+<rect x="513" y="319" width="92" height="18" rx="3" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.8"/>
+<text x="559" y="331.5" text-anchor="middle" class="mono" font-size="9.6" font-weight="700" fill="#7C2D12">20.0 µs ±2 µs</text>
+<text x="38" y="382" class="mono" font-size="11.2" font-weight="700" fill="#134E4A">REP uo[0]</text>
+<path d="M 116 392 L 612 392 L 612 362 L 624 362 L 624 392 L 636 392 L 636 362 L 648 362 L 648 392 L 660 392 L 660 362 L 672 362 L 672 392 L 684 392 L 684 362 L 696 362 L 696 392 L 708 392 L 708 362 L 744 362 L 744 392 L 780 392 L 780 362 L 804 362 L 804 392 L 816 392 L 816 362 L 828 362 L 828 392 L 852 392 L 852 362 L 864 362 L 864 392 L 876 392 L 876 362 L 900 362 L 900 392 L 924 392 L 924 362 L 936 362 L 936 392 L 948 392 L 948 362 L 972 362 L 972 392 L 1076 392" fill="none" stroke="#0F766E" stroke-width="2.2"/>
+<rect x="612" y="397" width="96" height="16" rx="2" fill="#F1F5F9" stroke="#475569" stroke-width="0.7"/>
+<text x="660.0" y="408.5" text-anchor="middle" class="tiny" font-weight="700" fill="#1E293B">Reply Preamble</text>
+<rect x="708" y="397" width="72" height="16" rx="2" fill="#FFF7ED" stroke="#C2410C" stroke-width="0.7"/>
+<text x="744.0" y="408.5" text-anchor="middle" class="tiny" font-weight="700" fill="#7C2D12">Sync 1.5T</text>
+<rect x="780" y="397" width="192" height="16" rx="2" fill="#F0FDFA" stroke="#0F766E" stroke-width="0.7"/>
+<text x="876.0" y="408.5" text-anchor="middle" class="tiny" font-weight="700" fill="#134E4A">24b: [0x5A, DATA^0xA5, CRC8]</text>
+<rect x="38" y="425" width="1042" height="28" rx="4" fill="#FEF2F2" stroke="#B91C1C" stroke-width="0.9"/>
+<text x="559" y="443" text-anchor="middle" class="mono" font-size="10.2" font-weight="600" fill="#7F1D1D">8 Faults Silent + Both Adjacencies Verified: 50 µs back-to-back IFG · 30 µs post-glitch recovery · CRC flips · trunc · bad sync · 2× slow</text>
+<text x="24" y="481" class="tiny" fill="#64748B">Role separation team-attested (spec/oracle committed after impl; 6 agent files untouched) · Model 0.000% · RTL &amp; GL func 0.0032% · Slow SDF 0.0172%.</text>
+</svg>

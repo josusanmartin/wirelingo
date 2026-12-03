@@ -102,27 +102,34 @@ or ACK and operation on a physical bus were outside this experiment.
 
 ## Reproduce
 
-Use the public checkout at `90bdb46` from the
-[live-reload RTL instructions](live-reload.md#reproduce-the-rtl-run).
-The RTL replay runs with Icarus, GNU Make and cocotb on PATH.
+Works from a full clone, a `--depth 1` shallow clone, or a GitHub ZIP archive
+(via `docs/judge/source-manifest.json`), with Icarus Verilog, GNU Make, and cocotb on PATH:
 
 ```sh
-python3 docs/judge/replay.py --source ../wirelingo-48mhz --demo i2c-autonomous \
+python3 docs/judge/replay.py --source . --demo i2c-autonomous \
   --rtl --out i2c-autonomous-results
 PYTHONPATH=tools python3 docs/i2c-autonomous/image.py \
   i2c-autonomous-results/i2c_snapshot_capture.hex --out captured-target.pasm
 ```
 
-For gate-level simulation, use the hash-checked
-[release artifact and PDK models](live-reload.md#reproduce-the-gate-level-captures),
-which need GitHub CLI signed in until 2027-02-15 and saved files after it.
-Omit `--sdf slow.sdf` and choose a new output directory for a functional run.
+For gate-level simulation on the current `ttihp27a` release netlist (`38deb232…`),
+use the hash-checked
+[release artifact and PDK models](live-reload.md#reproduce-the-gate-level-captures-ttihp27a-release)
+(hosted GitHub Actions `ttihp27a` artifact IDs are pending first public CI run;
+supply local verified shuttle artifacts until published). Omit `--sdf slow.sdf`
+for a functional run.
 
 ```sh
-python3 docs/judge/replay.py --source ../wirelingo-48mhz --demo i2c-autonomous \
+python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk
+python3 docs/judge/replay.py --source . --demo i2c-autonomous \
   --release-artifact wirelingo-submission --pdk-root wirelingo-pdk \
-  --sdf slow.sdf --out i2c-autonomous-slow
+  --sdf slow.sdf --corner slow --out i2c-autonomous-slow
 ```
+
+*(Note: the static archived inspector trace in `docs/i2c-autonomous/trace.js` and
+`recovery.json` preserves the earlier Nov 2026 `90bdb46` / `453d0af7…` capture;
+the current `ttihp27a` `38deb232…` slow-SDF replay reproduces all 12 captured
+registers, 13 fast-mode transfers, and 28/28 interrupted-read recoveries.)*
 
 The runner retains the raw FIFO words, decoded replay transfers and
 digital timing measurements. [Pin-level test](i2c-autonomous/replay_demo.py).
