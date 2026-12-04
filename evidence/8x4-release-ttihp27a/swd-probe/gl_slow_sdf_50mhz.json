@@ -1,0 +1,141 @@
+{
+  "layer": "gl_slow_sdf_50mhz",
+  "clock_mhz": 50.0,
+  "clock_ns": 20.0,
+  "gates": "yes",
+  "sdf_delayed": true,
+  "netlist_sha256": "38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a",
+  "sdf_corner": "nom_slow_1p08V_125C",
+  "sdf_date_zeroed_sha256": "efb02abe2c609896e96c30603a03e9e37886b0136b1032c7540647b266bb5b1c",
+  "pdk_revision": "89d42ee6d2fd9b50b86a1aada6fee6673c3e6008",
+  "pdk_models_sha256": {
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_io/verilog/sg13cmos5l_io.v": "ae986803821a9d6c3af9c221c33c3aa58ca23c283d3ad93ed4b3a2c45d6ccb4d",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_udp.v": "5491a3edf7468792b5222e7abe057e0583a407c01b2086d4fd44a55b6cf88055",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_stdcell.v": "485945f1b167daa68354548f46c95bdbff7d931516fc5b4edd47f2e2cd555735",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog/RM_IHPSG13_1P_core_behavioral_bm_bist.v": "d0a6258f8e9c93d1d5b1f78c0a1d66f30d28b1ad8037e5e07f53d1a4e3670b12",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog/RM_IHPSG13_1P_256x32_c2_bm_bist.v": "074beaf0e84f5ed4f770b2304cf1907a2252ac20d550b8a219c7df1278687bb2"
+  },
+  "firmware": "firmware/swd_probe.pasm",
+  "firmware_words": 22,
+  "clkdiv_reg": "0x000300",
+  "checks_passed": 12,
+  "checks_total": 12,
+  "timing": {
+    "swclk_rising_edges": 1441,
+    "swclk_freq_mhz": 4.1667,
+    "swclk_period_min_ns": 240.0,
+    "swclk_period_max_ns": 240.0,
+    "swclk_high_min_ns": 119.86,
+    "swclk_low_min_ns": 120.14,
+    "swdio_write_setup_min_ns": 119.88,
+    "swdio_write_hold_min_ns": 119.57,
+    "bus_contention_events": 0,
+    "bus_contention_duration_ps": 0,
+    "ownership_monitor_scope": "all_transitions_uio_out_uio_oe_ext_oe_d_ext_val_d",
+    "read_ok_transactions": 16,
+    "write_ok_transactions": 5,
+    "wait_fault_ack_transactions": 3,
+    "invalid_ack_transactions": 2,
+    "non_ok_ack_transactions": 5,
+    "return_trn_clocks_min": 1,
+    "invalid_ack_released_clks_min": 34,
+    "write_trn_clocks_min": 1,
+    "return_trn_violations": 0,
+    "invalid_ack_trn_violations": 0,
+    "write_trn_violations": 0,
+    "trn_ext_oe_violations": 0,
+    "clk_to_pin_ps": [
+      4809,
+      4949
+    ]
+  },
+  "checks": [
+    {
+      "step": "jtag_locked_no_ack",
+      "ack": 7,
+      "pass": true
+    },
+    {
+      "step": "line_reset_jtag_to_swd",
+      "target_mode": "SWD_ACTIVE",
+      "pass": true
+    },
+    {
+      "step": "read_dpidr",
+      "ack": 1,
+      "value": "0x2BA01477",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "write_abort_clear",
+      "ack": 1,
+      "value": "0x0000001E",
+      "pass": true
+    },
+    {
+      "step": "write_read_ctrl_stat",
+      "ack": 1,
+      "value": "0xF0000000",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "write_select_ap_bank_f",
+      "ack": 1,
+      "value": "0x000000F0",
+      "pass": true
+    },
+    {
+      "step": "ap_read_idr_pipelined",
+      "ack": 1,
+      "value": "0x24770011",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "ap_read_tar_bank0",
+      "ack": 1,
+      "value": "0xE000ED00",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "error_ack_wait_retry",
+      "target_access": "AP_CSW",
+      "ctrl_stat_exempt_ok": true,
+      "wait_retries": 2,
+      "ack": 1,
+      "value": "0x23000012",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "error_ack_fault_and_abort_recovery",
+      "target_access": "AP_TAR",
+      "fault_ack": 4,
+      "ctrl_stat_during_fault_ack": 1,
+      "ctrl_stat_during_fault_value": "0xF0000020",
+      "recovered_ack": 1,
+      "value": "0xE000ED00",
+      "pass": true
+    },
+    {
+      "step": "error_parity_detect_and_recover",
+      "bad_parity_detected": true,
+      "recovered_parity_ok": true,
+      "value": "0x2BA01477",
+      "pass": true
+    },
+    {
+      "step": "error_corrupt_ack_no_contention",
+      "corrupted_ack": 3,
+      "released_clks": 34,
+      "contention_events": 0,
+      "recovered_ack": 1,
+      "value": "0x2BA01477",
+      "parity_ok": true,
+      "pass": true
+    }
+  ]
+}

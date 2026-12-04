@@ -549,7 +549,7 @@ def expect_lean_mutation_reject(
             text=True,
             capture_output=True,
             check=False,
-            timeout=90,
+            timeout=600,
         )
         combined = result.stdout + result.stderr
         if result.returncode == 0 or "error" not in combined or expected_substr not in combined:

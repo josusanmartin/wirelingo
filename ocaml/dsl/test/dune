@@ -1,0 +1,15 @@
+(library
+ (name wirelingo_dsl_test)
+ (inline_tests
+  (deps
+   (glob_files ../examples/*.wld)))
+ (libraries base stdio wirelingo_dsl wirelingo_asm wirelingo_sim)
+ (preprocess
+  (pps ppx_jane)))
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files test_*.ml))
+ (action
+  (system "! grep -n -e uncaught_exn -e 'expect[.]unreachable' test_*.ml")))

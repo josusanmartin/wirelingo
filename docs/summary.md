@@ -188,7 +188,7 @@ evidence only. Their FPGA
 results apply to them only after a rerun; the
 [firmware table](verification.md#what-runs-on-it) and
 [verification-story.md](verification-story.md) say which run used which
-version. SWD exists on the model only and is parked.
+version. The 22-word SWD probe (`firmware/swd_probe.pasm`) was later verified on model, 50 MHz RTL, functional GL, and `ttihp27a-rel1` slow-corner SDF ([swd-probe/README.md](swd-probe/README.md)); it has not run on the FPGA.
 
 **Read next:** [status.md](status.md) and [verification.md](verification.md) for the full tables;
 [guide.md](guide.md) maps each claim to the command that reproduces it;

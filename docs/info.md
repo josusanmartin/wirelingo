@@ -71,8 +71,9 @@ that appends the FCS and a receiver that checks it in the engine
 interrupt IN endpoint (`usb_enum_ep1`). The level differs by program, and the
 firmware table ([verification.md](verification.md#what-runs-on-it)) gives it for each: most run through the SPI port in
 RTL simulation, while CAN, JTAG, 1-Wire, PS/2, WS2812 and the I2C sniffer are
-checked on the cycle model, which is lockstep-checked against the RTL. An SWD
-debug probe exists on the model only, and is parked.
+checked on the cycle model, which is lockstep-checked against the RTL. The
+22-word SWD debug probe (`firmware/swd_probe.pasm`) is verified on model, 50 MHz
+RTL, functional GL, and `ttihp27a-rel1` slow-corner SDF ([swd-probe/README.md](swd-probe/README.md)).
 Most of these programs have also run on an FPGA build of the v0.2 two-core
 RTL (Kria KV260) against pins-only device models or the other core (the 3-core
 v0.3 RTL that ships has board smoke tests only: bring-up, CRC32 on all three
@@ -293,8 +294,7 @@ derived from the specifications, not yet validated on silicon):
   pull-ups to 3.3 V.
 * **CAN:** a 3.3 V transceiver (for example SN65HVD230); TXD from an output
   pin, RXD to an input pin.
-* **JTAG:** direct to the target's debug header at 3.3 V. (SWD exists on the
-  model only and is parked.)
+* **JTAG / SWD:** direct to the target's debug header at 3.3 V (SWD verified on model, 50 MHz RTL, functional GL, and slow-corner SDF in [swd-probe/README.md](swd-probe/README.md); not yet run on FPGA/hardware).
 
 **The other demonstrated protocols**, protocol by protocol: what goes between
 the pins and the wire. Every row is from the specification, not validated:

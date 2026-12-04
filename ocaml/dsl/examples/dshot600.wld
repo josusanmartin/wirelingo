@@ -1,0 +1,64 @@
+// DShot600 digital ESC protocol (600 kbit/s) at 50 MHz (20 ns clock, clkdiv = 1).
+// Frame: 16 bits MSB-first = (v << 4) | crc4, where v = (throttle[10:0] << 1) | telemetry
+//   crc4 = (v ^ (v >> 4) ^ (v >> 8)) & 0xF (computed in hardware core before transmission).
+// Bit timing (spec: 1666.7 ns period, T1H = 1250 ns [75%], T0H = 625 ns [37.5%]):
+//   50 MHz exact integer cycles (zero fractional jitter):
+//     Bit period = 1660 ns (83 clk, -0.4%)
+//     T1H        = 1240 ns (62 clk, -0.8%), T1L = 420 ns (21 clk)
+//     T0H        =  620 ns (31 clk, -0.8%), T0L = 1040 ns (52 clk)
+// Repeats last command via `pull noblock` (r0) when TX FIFO is empty.
+protocol dshot600 {
+    clk 50 MHz;
+    clkdiv 1;
+    bit 1660 ns;
+    side_set 1;
+    shift_out left;
+    pin esc = uo0;
+    side_pins esc;
+    const GAP = 500;           // 10.0 us inter-frame idle-low gap (> 2 * 1.667 us)
+}
+
+reg last @ r0;                 // pinned to r0: `pull noblock` reloads r0 on empty FIFO
+reg frame;
+reg tmp;
+reg scratch;
+
+loop {
+    @point frame_start;
+    pull noblock side 0;       // load next 12-bit value, or repeat `last` (r0)
+    last = osr side 0;
+    frame = osr side 0;
+    frame &= 0xFFF side 0;     // v = throttle << 1 | telemetry (12 bits)
+    tmp = frame side 0;
+    tmp >>= 4 side 0;
+    tmp ^= frame side 0;       // v ^ (v >> 4)
+    scratch = frame side 0;
+    scratch >>= 8 side 0;
+    tmp ^= scratch side 0;     // v ^ (v >> 4) ^ (v >> 8)
+    tmp &= 15 side 0;          // 4-bit checksum
+    frame <<= 4 side 0;
+    frame |= tmp side 0;       // 16-bit DShot frame
+    osr = frame side 0;
+    shift_out 16 -> null side 0;   // align 16-bit frame to OSR[31:16] for MSB-first shift
+
+    repeat 16 side 0 {
+        @point rise;
+        shift_out 1 -> tmp side 1 for 20 ns;  // 1 clk high (rising edge)
+        if (tmp != 0) side 1 for 600 ns {     // +30 clk high = 620 ns (T0H)
+            drive side 1 for 620 ns;          // +31 clk high = 1240 ns (T1H)
+            @point fall1;
+            drive side 0 for 420 ns;          // 21 clk low (T1L; backedge absorbed)
+        } else {
+            @point fall0;
+            drive side 0 for 1040 ns;         // 52 clk low (T0L; branch + backedge absorbed)
+        }
+    }
+
+    @point gap_start;
+    delay GAP cycles side 0;   // synthesized 2-word exact 500-cycle (10.0 us) idle gap
+}
+
+@budget t0h:         rise.enter -> fall0.enter avoid fall1 == 620 ns;
+@budget t1h:         rise.enter -> fall1.enter avoid fall0 == 1240 ns;
+@budget bit_period:  rise.enter -> rise.enter avoid frame_start, gap_start == 1660 ns;
+@budget frame_total: frame_start.enter -> frame_start.enter == (1344 + GAP) cycles;

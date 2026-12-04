@@ -1,0 +1,124 @@
+{
+  "layer": "python_cycle_model",
+  "clock_mhz": 50.0,
+  "clock_ns": 20.0,
+  "firmware": "firmware/swd_probe.pasm",
+  "firmware_words": 22,
+  "clkdiv_reg": "0x000300",
+  "checks_passed": 12,
+  "checks_total": 12,
+  "timing": {
+    "swclk_rising_edges": 1441,
+    "swclk_freq_mhz": 4.1667,
+    "swclk_period_min_ns": 240.0,
+    "swclk_period_max_ns": 240.0,
+    "swclk_high_min_ns": 120.0,
+    "swclk_low_min_ns": 120.0,
+    "swdio_write_setup_min_ns": 120.0,
+    "swdio_write_hold_min_ns": 120.0,
+    "bus_contention_events": 0,
+    "bus_contention_duration_ps": 0,
+    "ownership_monitor_scope": "every_chip_clock_cycle_including_host_spi",
+    "read_ok_transactions": 16,
+    "write_ok_transactions": 5,
+    "wait_fault_ack_transactions": 3,
+    "invalid_ack_transactions": 2,
+    "non_ok_ack_transactions": 5,
+    "return_trn_clocks_min": 1,
+    "invalid_ack_released_clks_min": 34,
+    "write_trn_clocks_min": 1,
+    "return_trn_violations": 0,
+    "invalid_ack_trn_violations": 0,
+    "write_trn_violations": 0,
+    "trn_ext_oe_violations": 0
+  },
+  "checks": [
+    {
+      "step": "jtag_locked_no_ack",
+      "ack": 7,
+      "pass": true
+    },
+    {
+      "step": "line_reset_jtag_to_swd",
+      "target_mode": "SWD_ACTIVE",
+      "pass": true
+    },
+    {
+      "step": "read_dpidr",
+      "ack": 1,
+      "value": "0x2BA01477",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "write_abort_clear",
+      "ack": 1,
+      "value": "0x0000001E",
+      "pass": true
+    },
+    {
+      "step": "write_read_ctrl_stat",
+      "ack": 1,
+      "value": "0xF0000000",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "write_select_ap_bank_f",
+      "ack": 1,
+      "value": "0x000000F0",
+      "pass": true
+    },
+    {
+      "step": "ap_read_idr_pipelined",
+      "ack": 1,
+      "value": "0x24770011",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "ap_read_tar_bank0",
+      "ack": 1,
+      "value": "0xE000ED00",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "error_ack_wait_retry",
+      "target_access": "AP_CSW",
+      "ctrl_stat_exempt_ok": true,
+      "wait_retries": 2,
+      "ack": 1,
+      "value": "0x23000012",
+      "parity_ok": true,
+      "pass": true
+    },
+    {
+      "step": "error_ack_fault_and_abort_recovery",
+      "target_access": "AP_TAR",
+      "fault_ack": 4,
+      "ctrl_stat_during_fault_ack": 1,
+      "ctrl_stat_during_fault_value": "0xF0000020",
+      "recovered_ack": 1,
+      "value": "0xE000ED00",
+      "pass": true
+    },
+    {
+      "step": "error_parity_detect_and_recover",
+      "bad_parity_detected": true,
+      "recovered_parity_ok": true,
+      "value": "0x2BA01477",
+      "pass": true
+    },
+    {
+      "step": "error_corrupt_ack_no_contention",
+      "corrupted_ack": 3,
+      "released_clks": 34,
+      "contention_events": 0,
+      "recovered_ack": 1,
+      "value": "0x2BA01477",
+      "parity_ok": true,
+      "pass": true
+    }
+  ]
+}

@@ -266,9 +266,16 @@ inductive JmpCond where
 
 inductive DecodedInstr where
   | jmp (cond : JmpCond) (target : Nat) (sd : Nat)
+  | inPins (count : Nat) (sd : Nat)
   | outPins (count : Nat) (sd : Nat)
+  | outReg (rd : Fin 4) (count : Nat) (sd : Nat)
+  | outNull (count : Nat) (sd : Nat)
   | pull (ifempty block : Bool) (sd : Nat)
+  | movReg (rd : Fin 4) (mop src : Nat) (sd : Nat)
+  | movOsr (mop src : Nat) (sd : Nat)
   | ldi (rd : Fin 4) (imm : Nat) (sd : Nat)
+  | alu (aop : Nat) (rd : Fin 4) (useImm : Bool) (immOrRs : Nat) (sd : Nat)
+  | pin (pinIdx : Nat) (action : Nat) (sd : Nat)
   | nop (sd : Nat)
   | tableRead (sd : Nat)
   | halt (sd : Nat)
@@ -295,11 +302,19 @@ def decodeWord (w : Nat) : DecodedInstr :=
       | _ => .unsupported cond sel
     .jmp jcond tgt sd
   | 1 => .wait sd -- OP_WAIT
+  | 2 => -- OP_IN
+    let src := (x / 2 ^ 15) % 16
+    let cntRaw := x % 32
+    let n := if cntRaw == 0 then 32 else cntRaw
+    if src == 4 then .inPins n sd else .unsupported op x sd
   | 3 => -- OP_OUT
     let dst := (x / 2 ^ 15) % 16
     let cntRaw := x % 32
     let n := if cntRaw == 0 then 32 else cntRaw
-    if dst == 4 then .outPins n sd else .unsupported op x sd
+    if dst == 4 then .outPins n sd
+    else if h : dst < 4 then .outReg ⟨dst, h⟩ n sd
+    else if dst == 8 then .outNull n sd
+    else .unsupported op x sd
   | 5 => -- OP_PULL
     let ifempty := (x / 2 ^ 18) % 2 == 1
     let block := (x / 2 ^ 17) % 2 == 1
@@ -310,6 +325,8 @@ def decodeWord (w : Nat) : DecodedInstr :=
     let src := (x / 2 ^ 9) % 16
     if mop == 3 then .tableRead sd
     else if dst == 8 && mop == 0 && src == 8 then .nop sd
+    else if h : dst < 4 then .movReg ⟨dst, h⟩ mop src sd
+    else if dst == 7 then .movOsr mop src sd
     else .unsupported op x sd
   | 8 => -- OP_LDI
     if (x / 2 ^ 18) % 2 == 1 then .unsupported op x sd -- CMPW excluded
@@ -317,14 +334,31 @@ def decodeWord (w : Nat) : DecodedInstr :=
       let rd : Fin 4 := ⟨(x / 2 ^ 16) % 4, Nat.mod_lt _ (by decide)⟩
       let imm := x % 65536
       .ldi rd imm sd
+  | 9 => -- OP_ALU
+    let aop := (x / 2 ^ 16) % 8
+    let rd : Fin 4 := ⟨(x / 2 ^ 14) % 4, Nat.mod_lt _ (by decide)⟩
+    let useImm := (x / 2 ^ 13) % 2 == 1
+    let immOrRs := x % 8192
+    .alu aop rd useImm immOrRs sd
+  | 10 => -- OP_PIN
+    let action := (x / 2 ^ 17) % 4
+    let pinIdx := x % 32
+    .pin pinIdx action sd
   | 12 => .halt sd -- OP_HALT
   | _ => .unsupported op x sd
 
 def instrSd : DecodedInstr → Nat
   | .jmp _ _ sd => sd
+  | .inPins _ sd => sd
   | .outPins _ sd => sd
+  | .outReg _ _ sd => sd
+  | .outNull _ sd => sd
   | .pull _ _ sd => sd
+  | .movReg _ _ _ sd => sd
+  | .movOsr _ _ sd => sd
   | .ldi _ _ sd => sd
+  | .alu _ _ _ _ sd => sd
+  | .pin _ _ sd => sd
   | .nop sd => sd
   | .tableRead sd => sd
   | .halt sd => sd
@@ -468,6 +502,38 @@ structure ExecResult where
 def pullThreshold (cfg : CoreConfig) : Nat :=
   if cfg.pullThresh % 32 == 0 then 32 else cfg.pullThresh % 32
 
+def rev32 (v : Nat) : Nat :=
+  (List.range 32).foldl
+    (fun acc k => if (v / 2 ^ (31 - k)) % 2 == 1 then acc + 2 ^ k else acc) 0
+
+def evalMovSrc (s : CoreState) (mop src : Nat) : Nat :=
+  let raw := match src % 16 with
+    | 0 => s.r0 % 65536
+    | 1 => s.r1 % 65536
+    | 2 => s.r2 % 65536
+    | 3 => s.r3 % 65536
+    | 7 => s.osr % 2 ^ 32
+    | _ => 0
+  match mop % 4 with
+  | 0 => raw
+  | 1 => (2 ^ 32 - 1) - (raw % 2 ^ 32)
+  | 2 => rev32 raw
+  | _ => raw
+
+def evalAlu (s : CoreState) (aop : Nat) (rd : Fin 4) (useImm : Bool) (immOrRs : Nat) : Nat :=
+  let a := readReg s rd % 65536
+  let b := if useImm then immOrRs % 65536
+           else readReg s ⟨immOrRs % 4, Nat.mod_lt _ (by decide)⟩ % 65536
+  match aop % 8 with
+  | 0 => (a + b) % 65536
+  | 1 => (a + 65536 - b) % 65536
+  | 2 => (a &&& b) % 65536
+  | 3 => (a ||| b) % 65536
+  | 4 => (a ^^^ b) % 65536
+  | 5 => (a * 2 ^ (b % 16)) % 65536
+  | 6 => (a / 2 ^ (b % 16)) % 65536
+  | _ => (a + 65536 - b) % 65536
+
 def evalInstr (cfg : CoreConfig) (s : CoreState) (instr : DecodedInstr) : ExecResult :=
   match instr with
   | .jmp cond target _ =>
@@ -485,6 +551,9 @@ def evalInstr (cfg : CoreConfig) (s : CoreState) (instr : DecodedInstr) : ExecRe
       let nv := (rv + 65535) % 65536
       ⟨true, true, if ok then some target else none, some (rd, nv), none, false, ⟨0, 0, 0, 0⟩, false⟩
     | .unsupported _ _ => ⟨true, true, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
+  | .inPins _ _ =>
+    -- Conservatively modeled as potentially stalling (RXF autopush fullness is outside CoreState).
+    ⟨true, false, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
   | .outPins n _ =>
     let refill := cfg.autopull && decide (pullThreshold cfg ≤ s.osrCnt)
     if refill && s.txFifo.isEmpty then
@@ -498,6 +567,31 @@ def evalInstr (cfg : CoreConfig) (s : CoreState) (instr : DecodedInstr) : ExecRe
         else (osr0 * (2 ^ n)) % 2 ^ 32
       let nextCnt := min 32 (cnt0 + n)
       ⟨true, true, none, none, some (nextOsr, nextCnt), refill, outPinWrites cfg data true, false⟩
+  | .outReg rd n _ =>
+    let refill := cfg.autopull && decide (pullThreshold cfg ≤ s.osrCnt)
+    if refill && s.txFifo.isEmpty then
+      ⟨true, false, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
+    else
+      let osr0 := if refill then s.txFifo.headD 0 else s.osr
+      let cnt0 := if refill then 0 else s.osrCnt
+      let data := if cfg.outShr then osr0 % (2 ^ n) else (osr0 % 2 ^ 32) / (2 ^ (32 - n))
+      let nextOsr := if n == 32 then 0
+        else if cfg.outShr then osr0 / (2 ^ n)
+        else (osr0 * (2 ^ n)) % 2 ^ 32
+      let nextCnt := min 32 (cnt0 + n)
+      ⟨true, true, none, some (rd, data % 65536), some (nextOsr, nextCnt), refill, ⟨0, 0, 0, 0⟩, false⟩
+  | .outNull n _ =>
+    let refill := cfg.autopull && decide (pullThreshold cfg ≤ s.osrCnt)
+    if refill && s.txFifo.isEmpty then
+      ⟨true, false, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
+    else
+      let osr0 := if refill then s.txFifo.headD 0 else s.osr
+      let cnt0 := if refill then 0 else s.osrCnt
+      let nextOsr := if n == 32 then 0
+        else if cfg.outShr then osr0 / (2 ^ n)
+        else (osr0 * (2 ^ n)) % 2 ^ 32
+      let nextCnt := min 32 (cnt0 + n)
+      ⟨true, true, none, none, some (nextOsr, nextCnt), refill, ⟨0, 0, 0, 0⟩, false⟩
   | .pull ifempty block _ =>
     if ifempty && s.osrCnt < pullThreshold cfg then
       ⟨true, true, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
@@ -508,8 +602,30 @@ def evalInstr (cfg : CoreConfig) (s : CoreState) (instr : DecodedInstr) : ExecRe
         else ⟨true, true, none, none, some (s.r0 % 65536, 0), false, ⟨0, 0, 0, 0⟩, false⟩
       | w :: _ =>
         ⟨true, true, none, none, some (w % 2 ^ 32, 0), true, ⟨0, 0, 0, 0⟩, false⟩
+  | .movReg rd mop src _ =>
+    let val := evalMovSrc s mop src % 65536
+    ⟨true, true, none, some (rd, val), none, false, ⟨0, 0, 0, 0⟩, false⟩
+  | .movOsr mop src _ =>
+    let val := evalMovSrc s mop src % 2 ^ 32
+    ⟨true, true, none, none, some (val, 0), false, ⟨0, 0, 0, 0⟩, false⟩
   | .ldi rd imm _ =>
     ⟨true, true, none, some (rd, imm % 65536), none, false, ⟨0, 0, 0, 0⟩, false⟩
+  | .alu aop rd useImm immOrRs _ =>
+    if aop % 8 == 7 then
+      ⟨true, true, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
+    else
+      let res := evalAlu s aop rd useImm immOrRs
+      ⟨true, true, none, some (rd, res), none, false, ⟨0, 0, 0, 0⟩, false⟩
+  | .pin pinIdx action _ =>
+    let p := pinIdx % 32
+    let m := maskWord (fun k => k == p)
+    let mw : SideWrites :=
+      match action % 4 with
+      | 0 => ⟨m, 0, 0, 0⟩
+      | 1 => ⟨m, m, 0, 0⟩
+      | 2 => ⟨m, if ownerWordBit s.pinOut p then 0 else m, 0, 0⟩
+      | _ => ⟨0, 0, 0, 0⟩
+    ⟨true, true, none, none, none, false, mw, false⟩
   | .nop _ =>
     ⟨true, true, none, none, none, false, ⟨0, 0, 0, 0⟩, false⟩
   | .halt _ =>
@@ -1158,9 +1274,16 @@ inductive CertError where
 def isSupportedInstr : DecodedInstr → Bool
   | .jmp (.unsupported _ _) _ _ => false
   | .jmp _ _ _ => true
+  | .inPins _ _ => false
   | .outPins _ _ => true
+  | .outReg _ _ _ => false
+  | .outNull _ _ => false
   | .pull _ _ _ => true
+  | .movReg _ _ _ _ => false
+  | .movOsr _ _ _ => false
   | .ldi _ _ _ => true
+  | .alu _ _ _ _ _ => false
+  | .pin _ _ _ => false
   | .nop _ => true
   | .tableRead _ => false
   | .halt _ => false
@@ -2117,6 +2240,13 @@ private theorem cert_step_non_end (cert : DeadlineCert)
             intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
         exact finish u.nextFallthrough vf hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
           hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+  | inPins _ _ => simp [isSupportedInstr] at hsupp
+  | outReg _ _ _ => simp [isSupportedInstr] at hsupp
+  | outNull _ _ => simp [isSupportedInstr] at hsupp
+  | movReg _ _ _ _ => simp [isSupportedInstr] at hsupp
+  | movOsr _ _ _ => simp [isSupportedInstr] at hsupp
+  | alu _ _ _ _ _ => simp [isSupportedInstr] at hsupp
+  | pin _ _ _ => simp [isSupportedInstr] at hsupp
   | tableRead sd => simp [isSupportedInstr] at hsupp
   | halt sd => simp [isSupportedInstr] at hsupp
   | wait sd => simp [isSupportedInstr] at hsupp
@@ -2166,6 +2296,13 @@ private theorem cert_end_occurs_now (cert : DeadlineCert)
           | false => simp only [evalInstr]; cases s.txFifo <;> (split <;> simp)
         | ldi rd imm sd => simp [evalInstr]
         | nop sd => simp [evalInstr]
+        | inPins _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | outReg _ _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | outNull _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | movReg _ _ _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | movOsr _ _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | alu _ _ _ _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
+        | pin _ _ _ => rw [hw] at hsup; simp [isSupportedInstr] at hsup
         | tableRead sd => rw [hw] at hsup; simp [isSupportedInstr] at hsup
         | halt sd => rw [hw] at hsup; simp [isSupportedInstr] at hsup
         | wait sd => rw [hw] at hsup; simp [isSupportedInstr] at hsup
@@ -2336,6 +2473,1353 @@ theorem cert_sound (cert : DeadlineCert)
     have hprog := cert_progress_from_node cert hcfg hnodes
       (evalRank uStart (readReg st uStart.loopReg)) cert.startNodeIdx uStart st f0
       (fun k => env (t + k)) hst hsat hdiv hf0 (fun k => henv (t + k)) hregs (Nat.le_refl _)
+    rcases hprog with ⟨T, hTMin, hTMax, hEnd, hNoEnd⟩
+    have hTMin' : cert.claimedMinTicks ≤ T := by
+      simp only [evalRemMin, hstSlopes.2.1, Nat.zero_mul, Nat.zero_add] at hTMin
+      omega
+    have hTMax' : T ≤ cert.claimedMaxTicks := by
+      simp only [evalRemMax, hstSlopes.2.2, Nat.zero_mul, Nat.zero_add] at hTMax
+      omega
+    let d := tickClock cert.cfg.divInt cert.cfg.divFrac f0 T
+    have hbd := tickClock_interval_bounds cert.cfg.divInt cert.cfg.divFrac f0 0 T (Nat.zero_le T)
+    rw [tickClock_zero _ _ _ hf0, Nat.sub_zero, Nat.sub_zero] at hbd
+    have hmonoMin : tickToClkMin cert.cfg.divInt cert.cfg.divFrac cert.claimedMinTicks ≤
+        tickToClkMin cert.cfg.divInt cert.cfg.divFrac T := by
+      unfold tickToClkMin
+      have h1 : cert.claimedMinTicks * cert.cfg.divInt ≤ T * cert.cfg.divInt :=
+        Nat.mul_le_mul_right _ hTMin'
+      have h2 : cert.claimedMinTicks * cert.cfg.divFrac ≤ T * cert.cfg.divFrac :=
+        Nat.mul_le_mul_right _ hTMin'
+      have h3 : cert.claimedMinTicks * cert.cfg.divFrac / 256 ≤ T * cert.cfg.divFrac / 256 :=
+        Nat.div_le_div_right h2
+      omega
+    have hmonoMax : tickToClkMax cert.cfg.divInt cert.cfg.divFrac T ≤
+        tickToClkMax cert.cfg.divInt cert.cfg.divFrac cert.claimedMaxTicks := by
+      unfold tickToClkMax
+      have h1 : T * cert.cfg.divInt ≤ cert.claimedMaxTicks * cert.cfg.divInt :=
+        Nat.mul_le_mul_right _ hTMax'
+      have h2 : T * cert.cfg.divFrac + 255 ≤ cert.claimedMaxTicks * cert.cfg.divFrac + 255 := by
+        have := Nat.mul_le_mul_right cert.cfg.divFrac hTMax'; omega
+      have h3 : (T * cert.cfg.divFrac + 255) / 256 ≤ (cert.claimedMaxTicks * cert.cfg.divFrac + 255) / 256 :=
+        Nat.div_le_div_right h2
+      omega
+    refine ⟨d, by omega, by omega, ?_, ?_⟩
+    · rw [runCycles_add]; exact hEnd
+    · intro t' ht1 ht2
+      rw [runCycles_add]; exact hNoEnd t' ht1 ht2
+
+/-! ## Multi-Protocol & Sub-Phase Certificate Checker (`checkPhaseCert` / `phase_cert_sound`)
+
+Generalizes `checkCert` cleanly while keeping `checkCert` and `cert_sound` 100%
+backwards-compatible:
+* Sub-phase certification: only nodes in `cert.nodes` must belong to the
+  deterministic non-WAIT subset (allowing full `pulse_teach` images whose
+  request-recognition prefix uses `OP_WAIT`/`CMPW` to be certified on their
+  reply phase without stripping or altering any instruction word).
+* Additional deterministic opcodes: `OP_PIN`, `OP_ALU`, non-table/non-PC
+  `OP_MOV` (`r0..r3`/`osr`), `OP_OUT` to `r0..r3`/`null`, data-dependent
+  `jmp !rd` / `jmp rd` branches, safe `autopull` on `startEv.complete`, and
+  safe `OP_IN` at an `.attempt` end event (e.g., `dshot600`, `i2s_tx`,
+  `ws2812`, `spi_master`, `spi_master_fast`).
+* Periodic / self-loop deadlines (`startEv.pc = endEv.pc`): `startNode` may
+  reside at `endEv.pc` while every outgoing edge targets `t ≠ startNodeIdx`
+  and every non-start, non-end node has `pc ≠ endEv.pc`.
+-/
+
+def isPhaseSupportedInstr : DecodedInstr → Bool
+  | .jmp (.unsupported _ _) _ _ => false
+  | .jmp _ _ _ => true
+  | .inPins _ _ => false
+  | .outPins _ _ => true
+  | .outReg _ _ _ => true
+  | .outNull _ _ => true
+  | .pull _ _ _ => true
+  | .movReg _ _ _ _ => true
+  | .movOsr _ _ _ => true
+  | .ldi _ _ _ => true
+  | .alu _ _ _ _ _ => true
+  | .pin _ _ _ => true
+  | .nop _ => true
+  | .tableRead _ => false
+  | .halt _ => false
+  | .wait _ => false
+  | .unsupported _ _ _ => false
+
+def isInPins : DecodedInstr → Bool
+  | .inPins _ _ => true
+  | _ => false
+
+def withPhaseNode (cert : DeadlineCert) (idx t : Nat) (k : CertNode → Except CertError Unit) :
+    Except CertError Unit :=
+  guardCert (t != cert.startNodeIdx) (.invalidTargetNode idx t) <|
+  withNode cert.nodes idx t k
+
+private theorem withPhaseNode_ok {cert : DeadlineCert} {idx t : Nat}
+    {k : CertNode → Except CertError Unit}
+    (h : withPhaseNode cert idx t k = .ok ()) :
+    t ≠ cert.startNodeIdx ∧ ∃ v, cert.nodes[t]? = some v ∧ k v = .ok () := by
+  unfold withPhaseNode at h
+  rcases guardCert_ok h with ⟨hne, h⟩
+  rcases withNode_ok h with ⟨v, hv, hk⟩
+  exact ⟨by simpa [bne] using hne, v, hv, hk⟩
+
+def checkPhaseConfig (cert : DeadlineCert) : Except CertError Unit :=
+  let p := cert.prog
+  let c := cert.cfg
+  let base := p.base
+  guardCert (decide (p.coreIdx < 4)) .invalidCoreIdx <|
+  guardCert (!p.words.isEmpty) .emptyProgram <|
+  guardCert (decide (p.words.length ≤ 256)) .programTooLarge <|
+  guardCert (decide (base ≤ p.entry) && decide (p.entry < base + p.words.length)) .invalidEntry <|
+  guardCert (decide (base ≤ p.wrapBottom) && decide (p.wrapBottom ≤ p.wrapTop) &&
+      decide (p.wrapTop < base + p.words.length)) .invalidWrap <|
+  guardCert (decide (1 ≤ c.divInt) && decide (c.divInt < 65536) && decide (c.divFrac < 256))
+    .invalidDivider <|
+  guardCert (decide (c.outBase < 32) && decide (c.outCount ≤ 32) &&
+      decide (c.sideBase < 32) && decide (c.sideCount ≤ 4) && decide (c.txPin < 32))
+    .invalidPinConfig <|
+  guardCert (ownerAt c.ownerLo c.ownerHi c.txPin == p.coreIdx) .txPinNotOwned <|
+  guardCert (!c.sidePindir) .unsupportedConfig <|
+  .ok ()
+
+private theorem checkPhaseConfig_sound (cert : DeadlineCert) (h : checkPhaseConfig cert = .ok ()) :
+    cert.prog.coreIdx < 4 ∧
+    0 < cert.prog.words.length ∧ cert.prog.words.length ≤ 256 ∧
+    1 ≤ cert.cfg.divInt ∧ cert.cfg.divInt < 65536 ∧ cert.cfg.divFrac < 256 ∧
+    cert.cfg.txPin < 32 ∧
+    ownerAt cert.cfg.ownerLo cert.cfg.ownerHi cert.cfg.txPin = cert.prog.coreIdx ∧
+    cert.cfg.sidePindir = false := by
+  unfold checkPhaseConfig at h
+  rcases guardCert_ok h with ⟨h1, h⟩
+  rcases guardCert_ok h with ⟨h2, h⟩
+  rcases guardCert_ok h with ⟨h3, h⟩
+  rcases guardCert_ok h with ⟨_, h⟩
+  rcases guardCert_ok h with ⟨_, h⟩
+  rcases guardCert_ok h with ⟨h6, h⟩
+  rcases guardCert_ok h with ⟨h7, h⟩
+  rcases guardCert_ok h with ⟨h8, h⟩
+  rcases guardCert_ok h with ⟨h9, _⟩
+  simp only [decide_eq_true_eq, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at h1 h2 h3 h6 h7 h8 h9
+  have hne : 0 < cert.prog.words.length := by
+    cases hw : cert.prog.words with
+    | nil => simp [hw] at h2
+    | cons _ _ => simp
+  exact ⟨h1, hne, h3, h6.1.1, h6.1.2, h6.2, h7.2, h8, h9⟩
+
+def checkPhaseNodeAt (cert : DeadlineCert) (idx : Nat) (u : CertNode) : Except CertError Unit :=
+  let p := cert.prog
+  let c := cert.cfg
+  let base := p.base
+  let instr := decodeWord (p.fetch u.pc)
+  guardCert (decide (base ≤ u.pc) && decide (u.pc < base + p.words.length))
+    (.pcOutOfBankOrBounds idx) <|
+  guardCert (if u.regUnconstrained
+      then u.rankSlope == 0 && u.remMinSlope == 0 && u.remMaxSlope == 0
+      else decide (u.regLo ≤ u.regHi) && decide (u.regHi < 65536))
+    (if u.regUnconstrained then .unconstrainedSlopeNonZero idx else .invalidRegRange idx) <|
+  if u.isEnd then
+    guardCert (isPhaseSupportedInstr instr || (cert.endEv.kind == .attempt && isInPins instr))
+      (.unsupportedInstruction u.pc) <|
+    guardCert (u.pc == cert.endEv.pc) (.endPcMismatch idx) <|
+    guardCert (u.remMinSlope == 0 && u.remMinConst == 0 &&
+        u.remMaxSlope == 0 && u.remMaxConst == 0) (.invalidEndNode idx) <|
+    if cert.endEv.kind == .complete then
+      match instr with
+      | .pull _ true _ => .error (.blockingInstrInsideTx idx)
+      | .outPins _ _ | .outReg _ _ _ | .outNull _ _ =>
+        if c.autopull then .error (.blockingInstrInsideTx idx) else .ok ()
+      | _ => .ok ()
+    else .ok ()
+  else
+    guardCert (isPhaseSupportedInstr instr) (.unsupportedInstruction u.pc) <|
+    guardCert (idx == cert.startNodeIdx || u.pc != cert.endEv.pc) (.nonEndAtEndPc idx) <|
+    let cost := 1 + instrDelay c instr
+    let rLo := if u.regUnconstrained then 0 else u.regLo
+    let rHi := if u.regUnconstrained then 65535 else u.regHi
+    let outOk := !c.autopull || (idx == cert.startNodeIdx && cert.startEv.kind == .complete)
+    match instr with
+    | .ldi rd imm _ =>
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        if rd == v.loopReg then
+          checkConstEdge idx u v rd cost (imm % 65536) rLo rHi
+        else
+          checkShiftEdge idx u v cost 0 rLo rHi
+    | .outPins _ _ | .outNull _ _ =>
+      guardCert outOk (.blockingInstrInsideTx idx) <|
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .outReg rd _ _ =>
+      guardCert outOk (.blockingInstrInsideTx idx) <|
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        guardCert (v.regUnconstrained || rd != v.loopReg) (.regMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .movReg rd _ _ _ =>
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        guardCert (v.regUnconstrained || rd != v.loopReg) (.regMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .alu aop rd _ _ _ =>
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        guardCert (aop % 8 == 7 || v.regUnconstrained || rd != v.loopReg) (.regMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .movOsr _ _ _ | .pin _ _ _ | .nop _ =>
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .pull _ block _ =>
+      guardCert (!block) (.blockingInstrInsideTx idx) <|
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .jmp .always target _ =>
+      withPhaseNode cert idx u.nextTaken fun v =>
+        guardCert (v.pc == target % 1024) (.targetPcMismatch idx) <|
+        checkShiftEdge idx u v cost 0 rLo rHi
+    | .jmp (.regDec rd) target _ =>
+      guardCert (!u.regUnconstrained && u.loopReg == rd) (.regMismatch idx) <|
+      seqCert
+        (if 0 < u.regHi then
+          withPhaseNode cert idx u.nextTaken fun vt =>
+            guardCert (vt.pc == target % 1024) (.targetPcMismatch idx) <|
+            checkShiftEdge idx u vt cost 1 (max u.regLo 1) u.regHi
+        else .ok ())
+        (if u.regLo == 0 then
+          withPhaseNode cert idx u.nextFallthrough fun vf =>
+            guardCert (vf.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+            checkConstEdge idx u vf rd cost 65535 0 0
+        else .ok ())
+    | .jmp (.regNonZero rd) target _ =>
+      if !u.regUnconstrained && u.loopReg == rd then
+        seqCert
+          (if 0 < u.regHi then
+            withPhaseNode cert idx u.nextTaken fun vt =>
+              guardCert (vt.pc == target % 1024) (.targetPcMismatch idx) <|
+              checkShiftEdge idx u vt cost 0 (max u.regLo 1) u.regHi
+          else .ok ())
+          (if u.regLo == 0 then
+            withPhaseNode cert idx u.nextFallthrough fun vf =>
+              guardCert (vf.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+              checkConstEdge idx u vf rd cost 0 0 0
+          else .ok ())
+      else
+        seqCert
+          (withPhaseNode cert idx u.nextTaken fun vt =>
+            guardCert (vt.pc == target % 1024) (.targetPcMismatch idx) <|
+            checkShiftEdge idx u vt cost 0 rLo rHi)
+          (withPhaseNode cert idx u.nextFallthrough fun vf =>
+            guardCert (vf.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+            checkShiftEdge idx u vf cost 0 rLo rHi)
+    | .jmp (.regZero rd) target _ =>
+      if !u.regUnconstrained && u.loopReg == rd then
+        seqCert
+          (if u.regLo == 0 then
+            withPhaseNode cert idx u.nextTaken fun vt =>
+              guardCert (vt.pc == target % 1024) (.targetPcMismatch idx) <|
+              checkConstEdge idx u vt rd cost 0 0 0
+          else .ok ())
+          (if 0 < u.regHi then
+            withPhaseNode cert idx u.nextFallthrough fun vf =>
+              guardCert (vf.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+              checkShiftEdge idx u vf cost 0 (max u.regLo 1) u.regHi
+          else .ok ())
+      else
+        seqCert
+          (withPhaseNode cert idx u.nextTaken fun vt =>
+            guardCert (vt.pc == target % 1024) (.targetPcMismatch idx) <|
+            checkShiftEdge idx u vt cost 0 rLo rHi)
+          (withPhaseNode cert idx u.nextFallthrough fun vf =>
+            guardCert (vf.pc == pcSeq p u.pc) (.targetPcMismatch idx) <|
+            checkShiftEdge idx u vf cost 0 rLo rHi)
+    | _ => .error (.unsupportedInstruction u.pc)
+
+def checkPhaseNodesLoop (cert : DeadlineCert) : Nat → List CertNode → Except CertError Unit
+  | _, [] => .ok ()
+  | idx, u :: us => seqCert (checkPhaseNodeAt cert idx u) (checkPhaseNodesLoop cert (idx + 1) us)
+
+/-- Complete executable multi-protocol & sub-phase certificate checker. -/
+def checkPhaseCert (cert : DeadlineCert) : Except CertError Unit :=
+  seqCert (checkPhaseConfig cert) <|
+  seqCert (checkPhaseNodesLoop cert 0 cert.nodes) <|
+  match cert.nodes[cert.startNodeIdx]? with
+  | none => .error .invalidStartNode
+  | some startNode =>
+    guardCert (!startNode.isEnd && startNode.pc == cert.startEv.pc && startNode.regUnconstrained)
+      .invalidStartNode <|
+    guardCert (decide (cert.claimedMinTicks ≤ startNode.remMinConst) &&
+        decide (startNode.remMaxConst ≤ cert.claimedMaxTicks))
+      .startTickBoundMismatch <|
+    let minClk := tickToClkMin cert.cfg.divInt cert.cfg.divFrac cert.claimedMinTicks
+    let maxClk := tickToClkMax cert.cfg.divInt cert.cfg.divFrac cert.claimedMaxTicks
+    guardCert (decide (cert.claimedMinClk ≤ minClk) && decide (maxClk ≤ cert.claimedMaxClk))
+      .clockBoundTooTight <|
+    .ok ()
+
+private theorem checkPhaseNodesLoop_get (cert : DeadlineCert) :
+    ∀ nodes offset idx u,
+      checkPhaseNodesLoop cert offset nodes = .ok () →
+      nodes[idx]? = some u →
+      checkPhaseNodeAt cert (offset + idx) u = .ok ()
+  | [], _, _, _, _, hget => by simp at hget
+  | _ :: _, offset, 0, u, hchk, hget => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+    subst hget
+    exact (seqCert_ok hchk).1
+  | _ :: ns, offset, idx + 1, u, hchk, hget => by
+    simp only [List.getElem?_cons_succ] at hget
+    have ih := checkPhaseNodesLoop_get cert ns (offset + 1) idx u (seqCert_ok hchk).2 hget
+    have hidx : offset + 1 + idx = offset + (idx + 1) := by omega
+    rwa [hidx] at ih
+
+private theorem checkPhaseNodeAt_unconstrained_slopes (cert : DeadlineCert) (idx : Nat) (u : CertNode)
+    (hnode : checkPhaseNodeAt cert idx u = .ok ()) (huc : u.regUnconstrained = true) :
+    u.rankSlope = 0 ∧ u.remMinSlope = 0 ∧ u.remMaxSlope = 0 := by
+  unfold checkPhaseNodeAt at hnode
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rcases guardCert_ok hnode with ⟨h2, _⟩
+  rw [huc] at h2
+  simp only [↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h2
+  exact ⟨h2.1.1, h2.1.2, h2.2⟩
+
+private theorem checkPhaseNodeAt_end_props (cert : DeadlineCert) (idx : Nat) (u : CertNode)
+    (hnode : checkPhaseNodeAt cert idx u = .ok ()) (hend : u.isEnd = true) :
+    cert.prog.base ≤ u.pc ∧ u.pc < cert.prog.base + cert.prog.words.length ∧
+    u.pc = cert.endEv.pc ∧
+    u.remMinSlope = 0 ∧ u.remMinConst = 0 ∧ u.remMaxSlope = 0 ∧ u.remMaxConst = 0 ∧
+    (isPhaseSupportedInstr (decodeWord (cert.prog.fetch u.pc)) = true ∨
+      (cert.endEv.kind = .attempt ∧ isInPins (decodeWord (cert.prog.fetch u.pc)) = true)) ∧
+    (cert.endEv.kind = .complete →
+      match decodeWord (cert.prog.fetch u.pc) with
+      | .pull _ true _ => False
+      | .outPins _ _ | .outReg _ _ _ | .outNull _ _ => cert.cfg.autopull = false
+      | _ => True) := by
+  unfold checkPhaseNodeAt at hnode
+  rcases guardCert_ok hnode with ⟨hbnd, hnode⟩
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rw [hend] at hnode
+  simp only [↓reduceIte] at hnode
+  rcases guardCert_ok hnode with ⟨hsupp, hnode⟩
+  rcases guardCert_ok hnode with ⟨hepc, hnode⟩
+  rcases guardCert_ok hnode with ⟨hrem, hnode⟩
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at hbnd hsupp hepc hrem
+  have hcompOk : cert.endEv.kind = .complete →
+      match decodeWord (cert.prog.fetch u.pc) with
+      | .pull _ true _ => False
+      | .outPins _ _ | .outReg _ _ _ | .outNull _ _ => cert.cfg.autopull = false
+      | _ => True := by
+    intro hk
+    rw [hk] at hnode
+    simp only [beq_self_eq_true, ↓reduceIte] at hnode
+    cases hw : decodeWord (cert.prog.fetch u.pc) with
+    | pull ife blk sd =>
+      cases blk with
+      | false => trivial
+      | true => rw [hw] at hnode; cases hnode
+    | outPins n sd =>
+      rw [hw] at hnode
+      cases hap : cert.cfg.autopull with
+      | false => rfl
+      | true => rw [hap] at hnode; simp at hnode
+    | outReg rd n sd =>
+      rw [hw] at hnode
+      cases hap : cert.cfg.autopull with
+      | false => rfl
+      | true => rw [hap] at hnode; simp at hnode
+    | outNull n sd =>
+      rw [hw] at hnode
+      cases hap : cert.cfg.autopull with
+      | false => rfl
+      | true => rw [hap] at hnode; simp at hnode
+    | _ => trivial
+  exact ⟨hbnd.1, hbnd.2, hepc, hrem.1.1.1, hrem.1.1.2, hrem.1.2, hrem.2, hsupp, hcompOk⟩
+
+private theorem checkPhaseNodeAt_nonEnd_ne (cert : DeadlineCert) (idx : Nat) (u : CertNode)
+    (hnode : checkPhaseNodeAt cert idx u = .ok ()) (hnend : u.isEnd = false)
+    (hnotStart : idx ≠ cert.startNodeIdx) :
+    (u.pc == cert.endEv.pc) = false := by
+  unfold checkPhaseNodeAt at hnode
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rw [hnend] at hnode
+  simp only [Bool.false_eq_true, ↓reduceIte] at hnode
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rcases guardCert_ok hnode with ⟨hne, _⟩
+  simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne] at hne
+  rcases hne with heq | hpcNe
+  · exact absurd heq hnotStart
+  · exact beq_false_of_ne hpcNe
+
+private theorem phase_step_non_end (cert : DeadlineCert)
+    (hcfg : checkPhaseConfig cert = .ok ())
+    (hnodes : checkPhaseNodesLoop cert 0 cert.nodes = .ok ())
+    (idx : Nat) (u : CertNode)
+    (huGet : cert.nodes[idx]? = some u)
+    (hnend : u.isEnd = false)
+    (s : CoreState) (hsat : nodeSatisfies u s)
+    (f0 : Nat) (hdiv : s.divider = ⟨0, f0⟩) (hf0 : f0 < 256)
+    (env : Nat → CycleEnv) (henv : EnvContract env)
+    (hregs : s.r0 < 65536 ∧ s.r1 < 65536 ∧ s.r2 < 65536 ∧ s.r3 < 65536)
+    (hstartComp : idx = cert.startNodeIdx → cert.startEv.kind = .complete →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true) :
+    ∃ (vIdx : Nat) (v : CertNode) (cost : Nat),
+      vIdx ≠ cert.startNodeIdx ∧
+      cert.nodes[vIdx]? = some v ∧
+      0 < cost ∧
+      let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+      (∀ t, 0 < t → t < d1 →
+        eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) ∧
+      let s1 := runCycles cert.prog cert.cfg s env d1
+      nodeSatisfies v s1 ∧
+      s1.divider = ⟨0, tickPhase cert.cfg.divFrac f0 cost⟩ ∧
+      s1.r0 < 65536 ∧ s1.r1 < 65536 ∧ s1.r2 < 65536 ∧ s1.r3 < 65536 ∧
+      evalRank v (readReg s1 v.loopReg) < evalRank u (readReg s u.loopReg) ∧
+      evalRemMin u (readReg s u.loopReg) ≤ cost + evalRemMin v (readReg s1 v.loopReg) ∧
+      cost + evalRemMax v (readReg s1 v.loopReg) ≤ evalRemMax u (readReg s u.loopReg) := by
+  have hnode : checkPhaseNodeAt cert idx u = .ok () := by
+    simpa using checkPhaseNodesLoop_get cert cert.nodes 0 idx u hnodes huGet
+  rcases checkPhaseConfig_sound cert hcfg with
+    ⟨hcIdx, hneW, hleW, hd1, hd2, hdf, htx, hown, _⟩
+  rcases hsat with ⟨hpc, hdc, hnh, hnf, hregLt, hregBnd⟩
+  unfold checkPhaseNodeAt at hnode
+  rcases guardCert_ok hnode with ⟨hbounds, hnode⟩
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  rw [hnend] at hnode
+  simp only [Bool.false_eq_true, ↓reduceIte] at hnode
+  rcases guardCert_ok hnode with ⟨hsupp, hnode⟩
+  rcases guardCert_ok hnode with ⟨_, hnode⟩
+  simp only [Bool.and_eq_true, decide_eq_true_eq, ProgramImage.base] at hbounds
+  have hbankU : u.pc / 256 = cert.prog.coreIdx :=
+    pc_in_bank cert.prog.coreIdx cert.prog.words.length u.pc hleW hbounds.1 hbounds.2
+  have hbank : s.pc / 256 = cert.prog.coreIdx := by rw [hpc]; exact hbankU
+  have eval_shift_target : ∀ (vIdx : Nat) (v : CertNode) (dec rLo rHi : Nat) (sStep : CoreState),
+      cert.nodes[vIdx]? = some v →
+      checkShiftEdge idx u v (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) dec rLo rHi = .ok () →
+      dec ≤ rLo → rLo ≤ readReg s u.loopReg → readReg s u.loopReg ≤ rHi →
+      (v.regUnconstrained = false → readReg sStep v.loopReg = readReg s u.loopReg - dec) →
+      (v.regUnconstrained = false → v.regLo ≤ readReg sStep v.loopReg ∧ readReg sStep v.loopReg ≤ v.regHi) ∧
+      evalRank v (readReg sStep v.loopReg) < evalRank u (readReg s u.loopReg) ∧
+      evalRemMin u (readReg s u.loopReg) ≤
+        (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) + evalRemMin v (readReg sStep v.loopReg) ∧
+      (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) + evalRemMax v (readReg sStep v.loopReg) ≤
+        evalRemMax u (readReg s u.loopReg) := by
+    intro vIdx v dec rLo rHi sStep hvGet hse hdec hlo hhi hregEq
+    have hsound := checkShiftEdge_sound idx u v _ dec rLo rHi (readReg s u.loopReg) hse hdec hlo hhi
+    have hvNode : checkPhaseNodeAt cert vIdx v = .ok () := by
+      simpa using checkPhaseNodesLoop_get cert cert.nodes 0 vIdx v hnodes hvGet
+    cases hvu : v.regUnconstrained with
+    | false =>
+      have heq := hregEq hvu
+      have hinv := hsound.1 hvu
+      rw [heq]
+      exact ⟨fun _ => ⟨hinv.2.2.1, hinv.2.2.2⟩, hsound.2.1, hsound.2.2.1, hsound.2.2.2⟩
+    | true =>
+      have hsl := checkPhaseNodeAt_unconstrained_slopes cert vIdx v hvNode hvu
+      have hr1 : evalRank v (readReg sStep v.loopReg) = evalRank v (readReg s u.loopReg - dec) := by
+        simp [evalRank, hsl.1]
+      have hr2 : evalRemMin v (readReg sStep v.loopReg) = evalRemMin v (readReg s u.loopReg - dec) := by
+        simp [evalRemMin, hsl.2.1]
+      have hr3 : evalRemMax v (readReg sStep v.loopReg) = evalRemMax v (readReg s u.loopReg - dec) := by
+        simp [evalRemMax, hsl.2.2]
+      rw [hr1, hr2, hr3]
+      exact ⟨(fun h => by cases h), hsound.2.1, hsound.2.2.1, hsound.2.2.2⟩
+  have eval_const_target : ∀ (vIdx : Nat) (v : CertNode) (rd : Fin 4) (newVal rLo rHi : Nat) (sStep : CoreState),
+      cert.nodes[vIdx]? = some v →
+      checkConstEdge idx u v rd (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) newVal rLo rHi = .ok () →
+      rLo ≤ readReg s u.loopReg → readReg s u.loopReg ≤ rHi →
+      readReg sStep rd = newVal →
+      (v.regUnconstrained = false → v.regLo ≤ readReg sStep v.loopReg ∧ readReg sStep v.loopReg ≤ v.regHi) ∧
+      evalRank v (readReg sStep v.loopReg) < evalRank u (readReg s u.loopReg) ∧
+      evalRemMin u (readReg s u.loopReg) ≤
+        (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) + evalRemMin v (readReg sStep v.loopReg) ∧
+      (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) + evalRemMax v (readReg sStep v.loopReg) ≤
+        evalRemMax u (readReg s u.loopReg) := by
+    intro vIdx v rd newVal rLo rHi sStep hvGet hce hlo hhi hrdEq
+    have hsound := checkConstEdge_sound idx u v rd _ newVal rLo rHi (readReg s u.loopReg) hce hlo hhi
+    have hvNode : checkPhaseNodeAt cert vIdx v = .ok () := by
+      simpa using checkPhaseNodesLoop_get cert cert.nodes 0 vIdx v hnodes hvGet
+    cases hvu : v.regUnconstrained with
+    | false =>
+      have hinv := hsound.1 hvu
+      have hreadV : readReg sStep v.loopReg = newVal := by rw [hinv.1, hrdEq]
+      rw [hreadV]
+      exact ⟨fun _ => ⟨hinv.2.1, hinv.2.2⟩, hsound.2.1, hsound.2.2.1, hsound.2.2.2⟩
+    | true =>
+      have hsl := checkPhaseNodeAt_unconstrained_slopes cert vIdx v hvNode hvu
+      have hr1 : evalRank v (readReg sStep v.loopReg) = evalRank v newVal := by
+        simp [evalRank, hsl.1]
+      have hr2 : evalRemMin v (readReg sStep v.loopReg) = evalRemMin v newVal := by
+        simp [evalRemMin, hsl.2.1]
+      have hr3 : evalRemMax v (readReg sStep v.loopReg) = evalRemMax v newVal := by
+        simp [evalRemMax, hsl.2.2]
+      rw [hr1, hr2, hr3]
+      exact ⟨(fun h => by cases h), hsound.2.1, hsound.2.2.1, hsound.2.2.2⟩
+  have finish : ∀ (vIdx : Nat) (v : CertNode),
+      vIdx ≠ cert.startNodeIdx →
+      cert.nodes[vIdx]? = some v →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).setHalted = false →
+      let sStep := stepCycle cert.prog cert.cfg s (env 0)
+      sStep.pc = v.pc →
+      sStep.r0 < 65536 ∧ sStep.r1 < 65536 ∧ sStep.r2 < 65536 ∧ sStep.r3 < 65536 →
+      (v.regUnconstrained = false → v.regLo ≤ readReg sStep v.loopReg ∧ readReg sStep v.loopReg ≤ v.regHi) →
+      evalRank v (readReg sStep v.loopReg) < evalRank u (readReg s u.loopReg) →
+      evalRemMin u (readReg s u.loopReg) ≤ (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch s.pc))) + evalRemMin v (readReg sStep v.loopReg) →
+      (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch s.pc))) + evalRemMax v (readReg sStep v.loopReg) ≤ evalRemMax u (readReg s u.loopReg) →
+      ∃ (vIdx' : Nat) (v' : CertNode) (cost : Nat),
+        vIdx' ≠ cert.startNodeIdx ∧
+        cert.nodes[vIdx']? = some v' ∧
+        0 < cost ∧
+        let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+        (∀ t, 0 < t → t < d1 →
+          eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) ∧
+        let s1 := runCycles cert.prog cert.cfg s env d1
+        nodeSatisfies v' s1 ∧
+        s1.divider = ⟨0, tickPhase cert.cfg.divFrac f0 cost⟩ ∧
+        s1.r0 < 65536 ∧ s1.r1 < 65536 ∧ s1.r2 < 65536 ∧ s1.r3 < 65536 ∧
+        evalRank v' (readReg s1 v'.loopReg) < evalRank u (readReg s u.loopReg) ∧
+        evalRemMin u (readReg s u.loopReg) ≤ cost + evalRemMin v' (readReg s1 v'.loopReg) ∧
+        cost + evalRemMax v' (readReg s1 v'.loopReg) ≤ evalRemMax u (readReg s u.loopReg) := by
+    intro vIdx v hvNotStart hvGet hcomp hnhalt sStep hvPc hvRegs hvInv hvRank hvMin hvMax
+    let cost := 1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch s.pc))
+    have hrun := complete_instr_plus_delay cert.prog cert.cfg s env henv ⟨hd1, hd2⟩ hdf
+      htx hown hcIdx f0 hdiv hf0 hdc hnh hnf hbank hcomp hnhalt
+    rcases hrun with ⟨_, _, hBet, hEndPc, hEndR0, hEndR1, hEndR2, hEndR3, _, _, hEndDc, hEndH, hEndF, _, hEndDiv, _⟩
+    let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+    let s1 := runCycles cert.prog cert.cfg s env d1
+    have hreadEq : ∀ rd, readReg s1 rd = readReg sStep rd := by
+      intro rd
+      rcases rd with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ => exact hEndR0
+      | 1, _ => exact hEndR1
+      | 2, _ => exact hEndR2
+      | 3, _ => exact hEndR3
+    have hregEndLt : readReg s1 v.loopReg < 65536 := by
+      rw [hreadEq]
+      rcases v.loopReg with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ => exact hvRegs.1
+      | 1, _ => exact hvRegs.2.1
+      | 2, _ => exact hvRegs.2.2.1
+      | 3, _ => exact hvRegs.2.2.2
+    refine ⟨vIdx, v, cost, hvNotStart, hvGet, (by omega), ?_, ?_, hEndDiv,
+      hEndR0.symm ▸ hvRegs.1, hEndR1.symm ▸ hvRegs.2.1,
+      hEndR2.symm ▸ hvRegs.2.2.1, hEndR3.symm ▸ hvRegs.2.2.2,
+      by rw [hreadEq]; exact hvRank,
+      by rw [hreadEq]; exact hvMin,
+      by rw [hreadEq]; exact hvMax⟩
+    · intro t htPos htLt
+      have hb := hBet t htPos htLt
+      rcases hb with ⟨hexF, hcmF, _⟩
+      unfold eventOccurs
+      cases cert.endEv.kind <;> simp [hexF, hcmF]
+    · exact ⟨hEndPc.trans hvPc, hEndDc, hEndH, hEndF, hregEndLt,
+        by rw [hreadEq]; exact hvInv⟩
+  rcases henv 0 with ⟨hrst0, hen0, hres0, hpcw0, _, _, _, _, _⟩
+  have hcnt0 : s.divider.cnt = 0 := by rw [hdiv]
+  have hregsWrite : ∀ rd val,
+      (writeReg s rd val).r0 < 65536 ∧ (writeReg s rd val).r1 < 65536 ∧
+      (writeReg s rd val).r2 < 65536 ∧ (writeReg s rd val).r3 < 65536 := by
+    intro rd val
+    rcases rd with ⟨rv, hrv⟩
+    match rv, hrv with
+    | 0, _ => exact ⟨Nat.mod_lt _ (by decide), hregs.2.1, hregs.2.2.1, hregs.2.2.2⟩
+    | 1, _ => exact ⟨hregs.1, Nat.mod_lt _ (by decide), hregs.2.2.1, hregs.2.2.2⟩
+    | 2, _ => exact ⟨hregs.1, hregs.2.1, Nat.mod_lt _ (by decide), hregs.2.2.2⟩
+    | 3, _ => exact ⟨hregs.1, hregs.2.1, hregs.2.2.1, Nat.mod_lt _ (by decide)⟩
+  have hrBounds : (if u.regUnconstrained = true then 0 else u.regLo) ≤ readReg s u.loopReg ∧
+      readReg s u.loopReg ≤ (if u.regUnconstrained = true then 65535 else u.regHi) := by
+    cases huc : u.regUnconstrained with
+    | true => simp; omega
+    | false => simp [hregBnd huc]
+  -- Helper: any instruction that completes, does not halt, does not jump, and writes no GPR
+  have step_no_reg : ∀ (vIdx : Nat) (v : CertNode),
+      vIdx ≠ cert.startNodeIdx →
+      cert.nodes[vIdx]? = some v →
+      v.pc = pcSeq cert.prog u.pc →
+      checkShiftEdge idx u v (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) 0
+        (if u.regUnconstrained = true then 0 else u.regLo)
+        (if u.regUnconstrained = true then 65535 else u.regHi) = .ok () →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).setHalted = false →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).jumpTarget = none →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).regWrite = none →
+      ∃ (vIdx' : Nat) (v' : CertNode) (cost : Nat),
+        vIdx' ≠ cert.startNodeIdx ∧
+        cert.nodes[vIdx']? = some v' ∧
+        0 < cost ∧
+        let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+        (∀ t, 0 < t → t < d1 →
+          eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) ∧
+        let s1 := runCycles cert.prog cert.cfg s env d1
+        nodeSatisfies v' s1 ∧
+        s1.divider = ⟨0, tickPhase cert.cfg.divFrac f0 cost⟩ ∧
+        s1.r0 < 65536 ∧ s1.r1 < 65536 ∧ s1.r2 < 65536 ∧ s1.r3 < 65536 ∧
+        evalRank v' (readReg s1 v'.loopReg) < evalRank u (readReg s u.loopReg) ∧
+        evalRemMin u (readReg s u.loopReg) ≤ cost + evalRemMin v' (readReg s1 v'.loopReg) ∧
+        cost + evalRemMax v' (readReg s1 v'.loopReg) ≤ evalRemMax u (readReg s u.loopReg) := by
+    intro vIdx v hvNS hv hpcTeq hse hcomp hnhalt hjNone hrNone
+    have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = v.pc := by
+      simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+        hcomp, hjNone, hpcw0, hpcTeq]
+      rw [hpc]
+    have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' = readReg s rd' := by
+      intro rd'
+      rcases rd' with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ | 1, _ | 2, _ | 3, _ =>
+        simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank, hrNone]
+    have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+      simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank, hrNone] using hregs
+    have hseS := checkShiftEdge_sound idx u v _ 0 _ _ (readReg s u.loopReg) hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+    have hev := eval_shift_target vIdx v 0 _ _ (stepCycle cert.prog cert.cfg s (env 0))
+      hv hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+        intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+    exact finish vIdx v hvNS hv hcomp hnhalt hstepPc hstepRegsLt hev.1 hev.2.1
+      (by rw [hpc]; exact hev.2.2.1) (by rw [hpc]; exact hev.2.2.2)
+  -- Helper: any instruction that completes, does not halt, does not jump, and writes a single GPR `rd`
+  -- distinct from `v.loopReg` (or `v.regUnconstrained = true`)
+  have step_other_reg : ∀ (vIdx : Nat) (v : CertNode) (rd : Fin 4) (val : Nat),
+      vIdx ≠ cert.startNodeIdx →
+      cert.nodes[vIdx]? = some v →
+      v.pc = pcSeq cert.prog u.pc →
+      (v.regUnconstrained || rd != v.loopReg) = true →
+      checkShiftEdge idx u v (1 + instrDelay cert.cfg (decodeWord (cert.prog.fetch u.pc))) 0
+        (if u.regUnconstrained = true then 0 else u.regLo)
+        (if u.regUnconstrained = true then 65535 else u.regHi) = .ok () →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).setHalted = false →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).jumpTarget = none →
+      (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).regWrite = some (rd, val) →
+      ∃ (vIdx' : Nat) (v' : CertNode) (cost : Nat),
+        vIdx' ≠ cert.startNodeIdx ∧
+        cert.nodes[vIdx']? = some v' ∧
+        0 < cost ∧
+        let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+        (∀ t, 0 < t → t < d1 →
+          eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) ∧
+        let s1 := runCycles cert.prog cert.cfg s env d1
+        nodeSatisfies v' s1 ∧
+        s1.divider = ⟨0, tickPhase cert.cfg.divFrac f0 cost⟩ ∧
+        s1.r0 < 65536 ∧ s1.r1 < 65536 ∧ s1.r2 < 65536 ∧ s1.r3 < 65536 ∧
+        evalRank v' (readReg s1 v'.loopReg) < evalRank u (readReg s u.loopReg) ∧
+        evalRemMin u (readReg s u.loopReg) ≤ cost + evalRemMin v' (readReg s1 v'.loopReg) ∧
+        cost + evalRemMax v' (readReg s1 v'.loopReg) ≤ evalRemMax u (readReg s u.loopReg) := by
+    intro vIdx v rd val hvNS hv hpcTeq hrm hse hcomp hnhalt hjNone hrSome
+    have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = v.pc := by
+      simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+        hcomp, hjNone, hpcw0, hpcTeq]
+      rw [hpc]
+    have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' =
+        readReg (writeReg s rd val) rd' := by
+      intro rd'
+      rcases rd' with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ | 1, _ | 2, _ | 3, _ =>
+        simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank, hrSome]
+    have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+      have hw := hregsWrite rd val
+      simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank, hrSome] using hw
+    have hseS := checkShiftEdge_sound idx u v _ 0 _ _ (readReg s u.loopReg) hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+    have hev := eval_shift_target vIdx v 0 _ _ (stepCycle cert.prog cert.cfg s (env 0))
+      hv hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+        intro hvu
+        rw [hvu, Bool.false_or, bne_iff_ne] at hrm
+        rw [hstepRegs, readReg_writeReg_other s rd v.loopReg val hrm, (hseS.1 hvu).2.1]
+        omega)
+    exact finish vIdx v hvNS hv hcomp hnhalt hstepPc hstepRegsLt hev.1 hev.2.1
+      (by rw [hpc]; exact hev.2.2.1) (by rw [hpc]; exact hev.2.2.2)
+  generalize hinstr : decodeWord (cert.prog.fetch u.pc) = instr at hnode hsupp eval_shift_target eval_const_target step_no_reg step_other_reg
+  have hinstrS : decodeWord (cert.prog.fetch s.pc) = instr := by rw [hpc]; exact hinstr
+  cases instr with
+  | ldi rd imm sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hnode⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = v.pc := by
+      simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+        hpc, hinstr, evalInstr, hpcw0, hpcTeq]
+    have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' =
+        readReg (writeReg s rd (imm % 65536)) rd' := by
+      intro rd'
+      rcases rd' with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ | 1, _ | 2, _ | 3, _ =>
+        simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr]
+    have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+        (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+      have hw := hregsWrite rd (imm % 65536)
+      simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+        hinstrS, evalInstr] using hw
+    by_cases hrd : rd = v.loopReg
+    · simp only [hrd, beq_self_eq_true, ↓reduceIte] at hnode
+      have hnode' : checkConstEdge idx u v rd (1 + instrDelay cert.cfg (DecodedInstr.ldi rd imm sd))
+          (imm % 65536) (if u.regUnconstrained = true then 0 else u.regLo)
+          (if u.regUnconstrained = true then 65535 else u.regHi) = .ok () := by
+        simpa [hrd] using hnode
+      have hev := eval_const_target u.nextTaken v rd (imm % 65536) _ _
+        (stepCycle cert.prog cert.cfg s (env 0)) hv hnode' hrBounds.1 hrBounds.2
+        (by simp [hstepRegs, readReg_writeReg_self])
+      exact finish u.nextTaken v hvNS hv (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+        hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+    · have hbne : (rd == v.loopReg) = false := beq_false_of_ne hrd
+      simp only [hbne, Bool.false_eq_true, ↓reduceIte] at hnode
+      have hse := checkShiftEdge_sound idx u v _ 0 _ _ (readReg s u.loopReg) hnode (Nat.zero_le _) hrBounds.1 hrBounds.2
+      have hev := eval_shift_target u.nextTaken v 0 _ _ (stepCycle cert.prog cert.cfg s (env 0))
+        hv hnode (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+          intro hvu
+          rw [hstepRegs, readReg_writeReg_other s rd v.loopReg _ hrd, (hse.1 hvu).2.1]
+          omega)
+      exact finish u.nextTaken v hvNS hv (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+        hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+  | outPins n sd =>
+    rcases guardCert_ok hnode with ⟨houtOk, hnode⟩
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    have hcomp : (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true := by
+      simp only [Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, beq_iff_eq] at houtOk
+      rcases houtOk with hapF | ⟨hidxS, hkindC⟩
+      · simp [hinstrS, evalInstr, hapF]
+      · exact hstartComp hidxS hkindC
+    have hnoStall : ((cert.cfg.autopull && decide (pullThreshold cert.cfg ≤ s.osrCnt)) && s.txFifo.isEmpty) = false := by
+      rw [hinstrS] at hcomp
+      unfold evalInstr at hcomp
+      dsimp only at hcomp
+      split at hcomp
+      · simp at hcomp
+      · next h => exact Bool.eq_false_iff.mpr h
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse hcomp
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall])
+  | outNull n sd =>
+    rcases guardCert_ok hnode with ⟨houtOk, hnode⟩
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    have hcomp : (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true := by
+      simp only [Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, beq_iff_eq] at houtOk
+      rcases houtOk with hapF | ⟨hidxS, hkindC⟩
+      · simp [hinstrS, evalInstr, hapF]
+      · exact hstartComp hidxS hkindC
+    have hnoStall : ((cert.cfg.autopull && decide (pullThreshold cert.cfg ≤ s.osrCnt)) && s.txFifo.isEmpty) = false := by
+      rw [hinstrS] at hcomp
+      unfold evalInstr at hcomp
+      dsimp only at hcomp
+      split at hcomp
+      · simp at hcomp
+      · next h => exact Bool.eq_false_iff.mpr h
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse hcomp
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall])
+  | outReg rd n sd =>
+    rcases guardCert_ok hnode with ⟨houtOk, hnode⟩
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hnode⟩
+    rcases guardCert_ok hnode with ⟨hrm, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    have hcomp : (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true := by
+      simp only [Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, beq_iff_eq] at houtOk
+      rcases houtOk with hapF | ⟨hidxS, hkindC⟩
+      · simp [hinstrS, evalInstr, hapF]
+      · exact hstartComp hidxS hkindC
+    have hnoStall : ((cert.cfg.autopull && decide (pullThreshold cert.cfg ≤ s.osrCnt)) && s.txFifo.isEmpty) = false := by
+      rw [hinstrS] at hcomp
+      unfold evalInstr at hcomp
+      dsimp only at hcomp
+      split at hcomp
+      · simp at hcomp
+      · next h => exact Bool.eq_false_iff.mpr h
+    let refill := cert.cfg.autopull && decide (pullThreshold cert.cfg ≤ s.osrCnt)
+    let osr0 := if refill then s.txFifo.headD 0 else s.osr
+    let data := if cert.cfg.outShr then osr0 % (2 ^ n) else (osr0 % 2 ^ 32) / (2 ^ (32 - n))
+    exact step_other_reg u.nextTaken v rd (data % 65536) hvNS hv hpcTeq hrm hse hcomp
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall])
+      (by simp [hinstrS, evalInstr, hnoStall, refill, osr0, data])
+  | movReg rd mop src sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hnode⟩
+    rcases guardCert_ok hnode with ⟨hrm, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    exact step_other_reg u.nextTaken v rd (evalMovSrc s mop src % 65536) hvNS hv hpcTeq hrm hse
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+  | alu aop rd useImm immOrRs sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hnode⟩
+    rcases guardCert_ok hnode with ⟨hrm, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    by_cases hcmp : aop % 8 == 7
+    · exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse
+        (by simp [hinstrS, evalInstr, hcmp])
+        (by simp [hinstrS, evalInstr, hcmp])
+        (by simp [hinstrS, evalInstr, hcmp])
+        (by simp [hinstrS, evalInstr, hcmp])
+    · have hcmpF : (aop % 8 == 7) = false := Bool.eq_false_iff.mpr hcmp
+      rw [hcmpF, Bool.false_or] at hrm
+      exact step_other_reg u.nextTaken v rd (evalAlu s aop rd useImm immOrRs) hvNS hv hpcTeq hrm hse
+        (by simp [hinstrS, evalInstr, hcmpF])
+        (by simp [hinstrS, evalInstr, hcmpF])
+        (by simp [hinstrS, evalInstr, hcmpF])
+        (by simp [hinstrS, evalInstr, hcmpF])
+  | movOsr mop src sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+  | pin pinIdx action sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+  | nop sd =>
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+      (by simp [hinstrS, evalInstr])
+  | pull ife blk sd =>
+    rcases guardCert_ok hnode with ⟨hnb, hnode⟩
+    have hblkF : blk = false := by simpa using hnb
+    subst hblkF
+    rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+    rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+    have hpcTeq : v.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hpcT
+    exact step_no_reg u.nextTaken v hvNS hv hpcTeq hse
+      (by simp only [hinstrS, evalInstr]; cases s.txFifo <;> (split <;> simp))
+      (by simp only [hinstrS, evalInstr]; cases s.txFifo <;> (split <;> simp))
+      (by simp only [hinstrS, evalInstr]; cases s.txFifo <;> (split <;> simp))
+      (by simp only [hinstrS, evalInstr]; cases s.txFifo <;> (split <;> simp))
+  | jmp jcond target sd =>
+    cases jcond with
+    | unsupported c sel => simp [isPhaseSupportedInstr] at hsupp
+    | always =>
+      rcases withPhaseNode_ok hnode with ⟨hvNS, v, hv, hnode⟩
+      rcases guardCert_ok hnode with ⟨hpcT, hse⟩
+      have hpcTeq : v.pc = target % 1024 := by simpa [beq_iff_eq] using hpcT
+      have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = v.pc := by
+        simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr, hpcw0, hpcTeq]
+      have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' = readReg s rd' := by
+        intro rd'
+        rcases rd' with ⟨rv, hrv⟩
+        match rv, hrv with
+        | 0, _ | 1, _ | 2, _ | 3, _ =>
+          simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+            hinstrS, evalInstr]
+      have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+        simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr] using hregs
+      have hseS := checkShiftEdge_sound idx u v _ 0 _ _ (readReg s u.loopReg) hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+      have hev := eval_shift_target u.nextTaken v 0 _ _ (stepCycle cert.prog cert.cfg s (env 0))
+        hv hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+          intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+      exact finish u.nextTaken v hvNS hv (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+        hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+    | regDec rd =>
+      rcases guardCert_ok hnode with ⟨hrm, hnode⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hrm
+      rcases hrm with ⟨hucF, hlrEq⟩
+      rcases seqCert_ok hnode with ⟨hBrT, hBrF⟩
+      have hrb : u.regLo ≤ readReg s u.loopReg ∧ readReg s u.loopReg ≤ u.regHi := hregBnd hucF
+      have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' =
+          readReg (writeReg s rd ((readReg s rd + 65535) % 65536)) rd' := by
+        intro rd'
+        rcases rd' with ⟨rv, hrv⟩
+        match rv, hrv with
+        | 0, _ | 1, _ | 2, _ | 3, _ =>
+          simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+            hinstrS, evalInstr]
+      have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+        have hw := hregsWrite rd ((readReg s rd + 65535) % 65536)
+        simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr] using hw
+      by_cases hrz : readReg s u.loopReg = 0
+      · have hlo0 : u.regLo = 0 := by omega
+        rw [hlo0] at hBrF
+        simp only [beq_self_eq_true, ↓reduceIte] at hBrF
+        rcases withPhaseNode_ok hBrF with ⟨hvfNS, vf, hvf, hBrF⟩
+        rcases guardCert_ok hBrF with ⟨hvfPc, hce⟩
+        have hvfPcEq : vf.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hvfPc
+        have hrzRd : readReg s rd = 0 := by rw [← hlrEq]; exact hrz
+        have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vf.pc := by
+          simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+            hpc, hinstr, evalInstr, hrzRd, hpcw0, hvfPcEq]
+        have hev := eval_const_target u.nextFallthrough vf rd 65535 0 0
+          (stepCycle cert.prog cert.cfg s (env 0)) hvf hce (by omega) (by omega)
+          (by rw [hstepRegs, readReg_writeReg_self, hrzRd])
+        exact finish u.nextFallthrough vf hvfNS hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+          hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+      · have hhiPos : 0 < u.regHi := by omega
+        rw [if_pos hhiPos] at hBrT
+        rcases withPhaseNode_ok hBrT with ⟨hvtNS, vt, hvt, hBrT⟩
+        rcases guardCert_ok hBrT with ⟨hvtPc, hse⟩
+        have hvtPcEq : vt.pc = target % 1024 := by simpa [beq_iff_eq] using hvtPc
+        have hnzRd : (readReg s rd != 0) = true := by rw [← hlrEq]; simp; omega
+        have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vt.pc := by
+          simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+            hinstrS, evalInstr, hnzRd, hpcw0, hvtPcEq]
+        have hseS := checkShiftEdge_sound idx u vt _ 1 (max u.regLo 1) u.regHi (readReg s u.loopReg)
+          hse (by omega) (by omega) hrb.2
+        have hev := eval_shift_target u.nextTaken vt 1 (max u.regLo 1) u.regHi
+          (stepCycle cert.prog cert.cfg s (env 0)) hvt hse (by omega) (by omega) hrb.2 (by
+            intro hvu
+            have hvtLr : u.loopReg = vt.loopReg := (hseS.1 hvu).2.1
+            rw [hstepRegs, ← hvtLr, hlrEq, readReg_writeReg_self]
+            have hlt : readReg s rd < 65536 := by rw [← hlrEq]; exact hregLt
+            have hpos' : 0 < readReg s rd := by rw [← hlrEq]; omega
+            omega)
+        exact finish u.nextTaken vt hvtNS hvt (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+          hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+    | regNonZero rd =>
+      have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' = readReg s rd' := by
+        intro rd'
+        rcases rd' with ⟨rv, hrv⟩
+        match rv, hrv with
+        | 0, _ | 1, _ | 2, _ | 3, _ =>
+          simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+            hinstrS, evalInstr]
+      have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+        simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr] using hregs
+      dsimp only at hnode
+      by_cases hmatch : (!u.regUnconstrained && u.loopReg == rd) = true
+      · rw [if_pos hmatch] at hnode
+        simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hmatch
+        rcases hmatch with ⟨hucF, hlrEq⟩
+        rcases seqCert_ok hnode with ⟨hBrT, hBrF⟩
+        have hrb : u.regLo ≤ readReg s u.loopReg ∧ readReg s u.loopReg ≤ u.regHi := hregBnd hucF
+        by_cases hrz : readReg s u.loopReg = 0
+        · have hlo0 : u.regLo = 0 := by omega
+          rw [hlo0] at hBrF
+          simp only [beq_self_eq_true, ↓reduceIte] at hBrF
+          rcases withPhaseNode_ok hBrF with ⟨hvfNS, vf, hvf, hBrF⟩
+          rcases guardCert_ok hBrF with ⟨hvfPc, hce⟩
+          have hvfPcEq : vf.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hvfPc
+          have hrzRd : readReg s rd = 0 := by rw [← hlrEq]; exact hrz
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vf.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+              hpc, hinstr, evalInstr, hrzRd, hpcw0, hvfPcEq]
+          have hev := eval_const_target u.nextFallthrough vf rd 0 0 0
+            (stepCycle cert.prog cert.cfg s (env 0)) hvf hce (by omega) (by omega)
+            (by rw [hstepRegs, hrzRd])
+          exact finish u.nextFallthrough vf hvfNS hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+        · have hhiPos : 0 < u.regHi := by omega
+          rw [if_pos hhiPos] at hBrT
+          rcases withPhaseNode_ok hBrT with ⟨hvtNS, vt, hvt, hBrT⟩
+          rcases guardCert_ok hBrT with ⟨hvtPc, hse⟩
+          have hvtPcEq : vt.pc = target % 1024 := by simpa [beq_iff_eq] using hvtPc
+          have hnzRd : (readReg s rd != 0) = true := by rw [← hlrEq]; simp; omega
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vt.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+              hinstrS, evalInstr, hnzRd, hpcw0, hvtPcEq]
+          have hseS := checkShiftEdge_sound idx u vt _ 0 (max u.regLo 1) u.regHi (readReg s u.loopReg)
+            hse (Nat.zero_le _) (by omega) hrb.2
+          have hev := eval_shift_target u.nextTaken vt 0 (max u.regLo 1) u.regHi
+            (stepCycle cert.prog cert.cfg s (env 0)) hvt hse (Nat.zero_le _) (by omega) hrb.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextTaken vt hvtNS hvt (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+      · rw [if_neg hmatch] at hnode
+        rcases seqCert_ok hnode with ⟨hBrT, hBrF⟩
+        by_cases hrz : readReg s rd = 0
+        · rcases withPhaseNode_ok hBrF with ⟨hvfNS, vf, hvf, hBrF⟩
+          rcases guardCert_ok hBrF with ⟨hvfPc, hse⟩
+          have hvfPcEq : vf.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hvfPc
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vf.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+              hpc, hinstr, evalInstr, hrz, hpcw0, hvfPcEq]
+          have hseS := checkShiftEdge_sound idx u vf _ 0 _ _ (readReg s u.loopReg)
+            hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+          have hev := eval_shift_target u.nextFallthrough vf 0 _ _
+            (stepCycle cert.prog cert.cfg s (env 0)) hvf hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextFallthrough vf hvfNS hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+        · rcases withPhaseNode_ok hBrT with ⟨hvtNS, vt, hvt, hBrT⟩
+          rcases guardCert_ok hBrT with ⟨hvtPc, hse⟩
+          have hvtPcEq : vt.pc = target % 1024 := by simpa [beq_iff_eq] using hvtPc
+          have hnzRd : (readReg s rd != 0) = true := by simp; omega
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vt.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+              hinstrS, evalInstr, hnzRd, hpcw0, hvtPcEq]
+          have hseS := checkShiftEdge_sound idx u vt _ 0 _ _ (readReg s u.loopReg)
+            hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+          have hev := eval_shift_target u.nextTaken vt 0 _ _
+            (stepCycle cert.prog cert.cfg s (env 0)) hvt hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextTaken vt hvtNS hvt (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+    | regZero rd =>
+      have hstepRegs : ∀ rd', readReg (stepCycle cert.prog cert.cfg s (env 0)) rd' = readReg s rd' := by
+        intro rd'
+        rcases rd' with ⟨rv, hrv⟩
+        match rv, hrv with
+        | 0, _ | 1, _ | 2, _ | 3, _ =>
+          simp [stepCycle, evalCycle, readReg, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+            hinstrS, evalInstr]
+      have hstepRegsLt : (stepCycle cert.prog cert.cfg s (env 0)).r0 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r1 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r2 < 65536 ∧
+          (stepCycle cert.prog cert.cfg s (env 0)).r3 < 65536 := by
+        simpa [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+          hinstrS, evalInstr] using hregs
+      dsimp only at hnode
+      by_cases hmatch : (!u.regUnconstrained && u.loopReg == rd) = true
+      · rw [if_pos hmatch] at hnode
+        simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hmatch
+        rcases hmatch with ⟨hucF, hlrEq⟩
+        rcases seqCert_ok hnode with ⟨hBrT, hBrF⟩
+        have hrb : u.regLo ≤ readReg s u.loopReg ∧ readReg s u.loopReg ≤ u.regHi := hregBnd hucF
+        by_cases hrz : readReg s u.loopReg = 0
+        · have hlo0 : u.regLo = 0 := by omega
+          rw [hlo0] at hBrT
+          simp only [beq_self_eq_true, ↓reduceIte] at hBrT
+          rcases withPhaseNode_ok hBrT with ⟨hvtNS, vt, hvt, hBrT⟩
+          rcases guardCert_ok hBrT with ⟨hvtPc, hce⟩
+          have hvtPcEq : vt.pc = target % 1024 := by simpa [beq_iff_eq] using hvtPc
+          have hrzRd : readReg s rd = 0 := by rw [← hlrEq]; exact hrz
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vt.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+              hinstrS, evalInstr, hrzRd, hpcw0, hvtPcEq]
+          have hev := eval_const_target u.nextTaken vt rd 0 0 0
+            (stepCycle cert.prog cert.cfg s (env 0)) hvt hce (by omega) (by omega)
+            (by rw [hstepRegs, hrzRd])
+          exact finish u.nextTaken vt hvtNS hvt (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+        · have hhiPos : 0 < u.regHi := by omega
+          rw [if_pos hhiPos] at hBrF
+          rcases withPhaseNode_ok hBrF with ⟨hvfNS, vf, hvf, hBrF⟩
+          rcases guardCert_ok hBrF with ⟨hvfPc, hse⟩
+          have hvfPcEq : vf.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hvfPc
+          have hnzRd : (readReg s rd == 0) = false := by rw [← hlrEq]; simp; omega
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vf.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+              hpc, hinstr, evalInstr, hnzRd, hpcw0, hvfPcEq]
+          have hseS := checkShiftEdge_sound idx u vf _ 0 (max u.regLo 1) u.regHi (readReg s u.loopReg)
+            hse (Nat.zero_le _) (by omega) hrb.2
+          have hev := eval_shift_target u.nextFallthrough vf 0 (max u.regLo 1) u.regHi
+            (stepCycle cert.prog cert.cfg s (env 0)) hvf hse (Nat.zero_le _) (by omega) hrb.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextFallthrough vf hvfNS hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+      · rw [if_neg hmatch] at hnode
+        rcases seqCert_ok hnode with ⟨hBrT, hBrF⟩
+        by_cases hrz : readReg s rd = 0
+        · rcases withPhaseNode_ok hBrT with ⟨hvtNS, vt, hvt, hBrT⟩
+          rcases guardCert_ok hBrT with ⟨hvtPc, hse⟩
+          have hvtPcEq : vt.pc = target % 1024 := by simpa [beq_iff_eq] using hvtPc
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vt.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank,
+              hinstrS, evalInstr, hrz, hpcw0, hvtPcEq]
+          have hseS := checkShiftEdge_sound idx u vt _ 0 _ _ (readReg s u.loopReg)
+            hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+          have hev := eval_shift_target u.nextTaken vt 0 _ _
+            (stepCycle cert.prog cert.cfg s (env 0)) hvt hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextTaken vt hvtNS hvt (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+        · rcases withPhaseNode_ok hBrF with ⟨hvfNS, vf, hvf, hBrF⟩
+          rcases guardCert_ok hBrF with ⟨hvfPc, hse⟩
+          have hvfPcEq : vf.pc = pcSeq cert.prog u.pc := by simpa [beq_iff_eq] using hvfPc
+          have hnzRd : (readReg s rd == 0) = false := by simp; omega
+          have hstepPc : (stepCycle cert.prog cert.cfg s (env 0)).pc = vf.pc := by
+            simp [stepCycle, evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbankU,
+              hpc, hinstr, evalInstr, hnzRd, hpcw0, hvfPcEq]
+          have hseS := checkShiftEdge_sound idx u vf _ 0 _ _ (readReg s u.loopReg)
+            hse (Nat.zero_le _) hrBounds.1 hrBounds.2
+          have hev := eval_shift_target u.nextFallthrough vf 0 _ _
+            (stepCycle cert.prog cert.cfg s (env 0)) hvf hse (Nat.zero_le _) hrBounds.1 hrBounds.2 (by
+              intro hvu; rw [hstepRegs, (hseS.1 hvu).2.1]; omega)
+          exact finish u.nextFallthrough vf hvfNS hvf (by simp [hinstrS, evalInstr]) (by simp [hinstrS, evalInstr])
+            hstepPc hstepRegsLt hev.1 hev.2.1 (by rw [hinstrS]; exact hev.2.2.1) (by rw [hinstrS]; exact hev.2.2.2)
+  | inPins _ _ => simp [isPhaseSupportedInstr] at hsupp
+  | tableRead _ => simp [isPhaseSupportedInstr] at hsupp
+  | halt _ => simp [isPhaseSupportedInstr] at hsupp
+  | wait _ => simp [isPhaseSupportedInstr] at hsupp
+  | unsupported _ _ _ => simp [isPhaseSupportedInstr] at hsupp
+
+private theorem phase_end_occurs_now (cert : DeadlineCert)
+    (hcfg : checkPhaseConfig cert = .ok ())
+    (hnodes : checkPhaseNodesLoop cert 0 cert.nodes = .ok ())
+    (idx : Nat) (u : CertNode) (huGet : cert.nodes[idx]? = some u)
+    (hend : u.isEnd = true) (s : CoreState) (hsat : nodeSatisfies u s)
+    (f0 : Nat) (hdiv : s.divider = ⟨0, f0⟩) (hf0 : f0 < 256)
+    (env : Nat → CycleEnv) (henv : EnvContract env) :
+    ∃ T : Nat,
+      evalRemMin u (readReg s u.loopReg) ≤ T ∧
+      T ≤ evalRemMax u (readReg s u.loopReg) ∧
+      let d := tickClock cert.cfg.divInt cert.cfg.divFrac f0 T
+      eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env d) (env d) cert.endEv = true ∧
+      (∀ t, 0 < t → t < d →
+        eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) := by
+  have hnode : checkPhaseNodeAt cert idx u = .ok () := by
+    simpa using checkPhaseNodesLoop_get cert cert.nodes 0 idx u hnodes huGet
+  have hep := checkPhaseNodeAt_end_props cert idx u hnode hend
+  rcases checkPhaseConfig_sound cert hcfg with ⟨_, _, hleW, _, _, _, _, _, _⟩
+  rcases hsat with ⟨hpc, hdc, hnh, hnf, _, _⟩
+  rcases henv 0 with ⟨hrst0, hen0, hres0, _, _, _, _, _, _⟩
+  have hcnt0 : s.divider.cnt = 0 := by rw [hdiv]
+  have hbank : s.pc / 256 = cert.prog.coreIdx := by
+    rw [hpc]; exact pc_in_bank cert.prog.coreIdx cert.prog.words.length u.pc hleW hep.1 hep.2.1
+  have hex0 : (evalCycle cert.prog cert.cfg s (env 0)).exec = true := by
+    simp [evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank]
+  have hev0 : eventOccurs cert.prog cert.cfg s (env 0) cert.endEv = true := by
+    unfold eventOccurs
+    rw [hpc, hep.2.2.1, beq_self_eq_true, Bool.true_and]
+    cases hk : cert.endEv.kind with
+    | attempt => exact hex0
+    | complete =>
+      have hnb := hep.2.2.2.2.2.2.2.2 hk
+      have hsupOr := hep.2.2.2.2.2.2.2.1
+      have hsup : isPhaseSupportedInstr (decodeWord (cert.prog.fetch u.pc)) = true := by
+        rcases hsupOr with h | ⟨hka, _⟩
+        · exact h
+        · rw [hk] at hka; cases hka
+      have hcm : (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true := by
+        rw [hpc]
+        cases hw : decodeWord (cert.prog.fetch u.pc) with
+        | jmp jc tgt sd => cases jc <;> simp [evalInstr]
+        | outPins n sd => rw [hw] at hnb; simp [evalInstr, hnb]
+        | outReg rd n sd => rw [hw] at hnb; simp [evalInstr, hnb]
+        | outNull n sd => rw [hw] at hnb; simp [evalInstr, hnb]
+        | pull ife blk sd =>
+          cases blk with
+          | true => rw [hw] at hnb; exact False.elim hnb
+          | false => simp only [evalInstr]; cases s.txFifo <;> (split <;> simp)
+        | movReg rd mop src sd => simp [evalInstr]
+        | movOsr mop src sd => simp [evalInstr]
+        | ldi rd imm sd => simp [evalInstr]
+        | alu aop rd useImm immOrRs sd =>
+          simp only [evalInstr]; split <;> rfl
+        | pin pinIdx action sd => simp [evalInstr]
+        | nop sd => simp [evalInstr]
+        | inPins _ _ => rw [hw] at hsup; simp [isPhaseSupportedInstr] at hsup
+        | tableRead _ => rw [hw] at hsup; simp [isPhaseSupportedInstr] at hsup
+        | halt _ => rw [hw] at hsup; simp [isPhaseSupportedInstr] at hsup
+        | wait _ => rw [hw] at hsup; simp [isPhaseSupportedInstr] at hsup
+        | unsupported _ _ _ => rw [hw] at hsup; simp [isPhaseSupportedInstr] at hsup
+      simp [evalCycle, hrst0, hres0, hen0, hcnt0, hnh, hnf, hdc, hbank, hcm]
+  refine ⟨0, ?_, ?_, ?_, ?_⟩
+  · simp [evalRemMin, hep.2.2.2.1, hep.2.2.2.2.1]
+  · simp [evalRemMax, hep.2.2.2.2.2.1, hep.2.2.2.2.2.2.1]
+  · simpa [tickClock_zero _ _ _ hf0, runCycles] using hev0
+  · intro t ht1 ht2; rw [tickClock_zero _ _ _ hf0] at ht2; omega
+
+private theorem phase_progress_from_node (cert : DeadlineCert)
+    (hcfg : checkPhaseConfig cert = .ok ())
+    (hnodes : checkPhaseNodesLoop cert 0 cert.nodes = .ok ()) :
+    ∀ (m idx : Nat) (u : CertNode) (s : CoreState) (f0 : Nat) (env : Nat → CycleEnv),
+      cert.nodes[idx]? = some u →
+      nodeSatisfies u s →
+      s.divider = ⟨0, f0⟩ → f0 < 256 →
+      EnvContract env →
+      s.r0 < 65536 ∧ s.r1 < 65536 ∧ s.r2 < 65536 ∧ s.r3 < 65536 →
+      (idx = cert.startNodeIdx → cert.startEv.kind = .complete →
+        (evalInstr cert.cfg s (decodeWord (cert.prog.fetch s.pc))).complete = true) →
+      evalRank u (readReg s u.loopReg) ≤ m →
+      ∃ T : Nat,
+        evalRemMin u (readReg s u.loopReg) ≤ T ∧
+        T ≤ evalRemMax u (readReg s u.loopReg) ∧
+        let d := tickClock cert.cfg.divInt cert.cfg.divFrac f0 T
+        eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env d) (env d) cert.endEv = true ∧
+        (∀ t, 0 < t → t < d →
+          eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s env t) (env t) cert.endEv = false) := by
+  intro m
+  induction m with
+  | zero =>
+    intro idx u s f0 env huGet hsat hdiv hf0 henv hregs hsc hrank
+    cases hend : u.isEnd with
+    | true => exact phase_end_occurs_now cert hcfg hnodes idx u huGet hend s hsat f0 hdiv hf0 env henv
+    | false =>
+      have hstep := phase_step_non_end cert hcfg hnodes idx u huGet hend s hsat f0 hdiv hf0 env henv hregs hsc
+      rcases hstep with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hlt, _, _⟩
+      omega
+  | succ m ih =>
+    intro idx u s f0 env huGet hsat hdiv hf0 henv hregs hsc hrank
+    cases hend : u.isEnd with
+    | true => exact phase_end_occurs_now cert hcfg hnodes idx u huGet hend s hsat f0 hdiv hf0 env henv
+    | false =>
+      have hstep := phase_step_non_end cert hcfg hnodes idx u huGet hend s hsat f0 hdiv hf0 env henv hregs hsc
+      rcases hstep with ⟨vIdx, v, cost, hvNotStart, hvGet, _, hNoEnd1, hvSat, hvDiv, hvR0, hvR1, hvR2, hvR3, hRankLt, hRemMin, hRemMax⟩
+      let d1 := tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost
+      let f1 := tickPhase cert.cfg.divFrac f0 cost
+      let s1 := runCycles cert.prog cert.cfg s env d1
+      have hRankLe : evalRank v (readReg s1 v.loopReg) ≤ m := by
+        change evalRank v (readReg (runCycles cert.prog cert.cfg s env (tickClock cert.cfg.divInt cert.cfg.divFrac f0 cost)) v.loopReg) ≤ m
+        omega
+      have hih := ih vIdx v s1 f1 (fun k => env (d1 + k)) hvGet hvSat hvDiv
+        (tickPhase_lt cert.cfg.divFrac f0 cost) (fun k => henv (d1 + k))
+        ⟨hvR0, hvR1, hvR2, hvR3⟩ (fun h => absurd h hvNotStart) hRankLe
+      rcases hih with ⟨T2, hT2Min, hT2Max, hEnd2, hNoEnd2⟩
+      have hMinTot : evalRemMin u (readReg s u.loopReg) ≤ cost + T2 := by
+        dsimp only [s1, d1] at hT2Min; omega
+      have hMaxTot : cost + T2 ≤ evalRemMax u (readReg s u.loopReg) := by
+        dsimp only [s1, d1] at hT2Max; omega
+      refine ⟨cost + T2, hMinTot, hMaxTot, ?_, ?_⟩
+      · dsimp only
+        rw [tickClock_add, runCycles_add]
+        exact hEnd2
+      · intro t htPos htLt
+        rw [tickClock_add] at htLt
+        by_cases ht1 : t < d1
+        · exact hNoEnd1 t htPos ht1
+        · by_cases htEq : t = d1
+          · subst htEq
+            have hd2Pos : 0 < tickClock cert.cfg.divInt cert.cfg.divFrac f1 T2 := by
+              dsimp only [d1, f1] at htLt ⊢; omega
+            cases hvEnd : v.isEnd with
+            | true =>
+              have hvNode : checkPhaseNodeAt cert vIdx v = .ok () := by
+                simpa using checkPhaseNodesLoop_get cert cert.nodes 0 vIdx v hnodes hvGet
+              have hep := checkPhaseNodeAt_end_props cert vIdx v hvNode hvEnd
+              have hT2Zero : T2 = 0 := by
+                simp only [evalRemMax, hep.2.2.2.2.2.1, hep.2.2.2.2.2.2.1] at hT2Max; omega
+              rw [hT2Zero, tickClock_zero _ _ _ (tickPhase_lt _ _ _)] at hd2Pos
+              omega
+            | false =>
+              have hvNode : checkPhaseNodeAt cert vIdx v = .ok () := by
+                simpa using checkPhaseNodesLoop_get cert cert.nodes 0 vIdx v hnodes hvGet
+              have hvNeEnd := checkPhaseNodeAt_nonEnd_ne cert vIdx v hvNode hvEnd hvNotStart
+              unfold eventOccurs
+              rw [hvSat.1, hvNeEnd, Bool.false_and]
+          · have hsub : 0 < t - d1 ∧ t - d1 < tickClock cert.cfg.divInt cert.cfg.divFrac f1 T2 := by
+              dsimp only [d1, f1] at ht1 htEq htLt ⊢; omega
+            have hrun : runCycles cert.prog cert.cfg s env t =
+                runCycles cert.prog cert.cfg s1 (fun k => env (d1 + k)) (t - d1) := by
+              have h := runCycles_add cert.prog cert.cfg s env d1 (t - d1)
+              have htSum : d1 + (t - d1) = t := by omega
+              rw [htSum] at h; exact h
+            have henvEq : env (d1 + (t - d1)) = env t := by congr 1; omega
+            rw [hrun, ← henvEq]
+            exact hNoEnd2 (t - d1) hsub.1 hsub.2
+
+/-- General Soundness Theorem for the Multi-Protocol & Sub-Phase Certificate Checker
+`checkPhaseCert`: for every image, configuration, environment contract `EnvContract`,
+and certificate accepted by `checkPhaseCert`, whenever `startEv` occurs at clock `t`
+(from any legal divider phase `f0 < 256` and valid 16-bit registers), `endEv` provably
+occurs and its FIRST occurrence strictly after `t` is at `t + d` with
+`claimedMinClk ≤ d ≤ claimedMaxClk`. Supports periodic deadlines (`startEv = endEv`),
+sub-phase certification inside full images (`pulse_teach`), data-dependent branches
+(`dshot600`, `ws2812`), and safe `autopull` / `inPins` endpoints (`ws2812`, `spi_master`). -/
+theorem phase_cert_sound (cert : DeadlineCert)
+    (hcert : checkPhaseCert cert = .ok ())
+    (s0 : CoreState) (env : Nat → CycleEnv) (henv : EnvContract env)
+    (t f0 : Nat)
+    (hstart : eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s0 env t) (env t) cert.startEv = true)
+    (hdiv : (runCycles cert.prog cert.cfg s0 env t).divider = ⟨0, f0⟩) (hf0 : f0 < 256)
+    (hregs : (runCycles cert.prog cert.cfg s0 env t).r0 < 65536 ∧
+             (runCycles cert.prog cert.cfg s0 env t).r1 < 65536 ∧
+             (runCycles cert.prog cert.cfg s0 env t).r2 < 65536 ∧
+             (runCycles cert.prog cert.cfg s0 env t).r3 < 65536) :
+    ∃ d : Nat,
+      cert.claimedMinClk ≤ d ∧ d ≤ cert.claimedMaxClk ∧
+      eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s0 env (t + d)) (env (t + d)) cert.endEv = true ∧
+      (∀ t', 0 < t' → t' < d →
+        eventOccurs cert.prog cert.cfg (runCycles cert.prog cert.cfg s0 env (t + t')) (env (t + t')) cert.endEv = false) := by
+  unfold checkPhaseCert at hcert
+  rcases seqCert_ok hcert with ⟨hcfg, hcert⟩
+  rcases seqCert_ok hcert with ⟨hnodes, hcert⟩
+  cases hst : cert.nodes[cert.startNodeIdx]? with
+  | none => rw [hst] at hcert; cases hcert
+  | some uStart =>
+    rw [hst] at hcert
+    rcases guardCert_ok hcert with ⟨hstOk, hcert⟩
+    rcases guardCert_ok hcert with ⟨htkOk, hcert⟩
+    rcases guardCert_ok hcert with ⟨hclkOk, _⟩
+    simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, decide_eq_true_eq] at hstOk htkOk hclkOk
+    rcases hstOk with ⟨⟨_, huPc⟩, huUnc⟩
+    let st := runCycles cert.prog cert.cfg s0 env t
+    have hstNode : checkPhaseNodeAt cert cert.startNodeIdx uStart = .ok () := by
+      simpa using checkPhaseNodesLoop_get cert cert.nodes 0 cert.startNodeIdx uStart hnodes hst
+    have hstSlopes := checkPhaseNodeAt_unconstrained_slopes cert cert.startNodeIdx uStart hstNode huUnc
+    have hstPc : st.pc = cert.startEv.pc := by
+      unfold eventOccurs at hstart
+      simp only [Bool.and_eq_true, beq_iff_eq] at hstart
+      exact hstart.1
+    have hstExec : (evalCycle cert.prog cert.cfg st (env t)).exec = true := by
+      unfold eventOccurs at hstart
+      simp only [Bool.and_eq_true] at hstart
+      cases hk : cert.startEv.kind with
+      | attempt => simpa [hk] using hstart.2
+      | complete =>
+        have hcm : (evalCycle cert.prog cert.cfg st (env t)).complete = true := by
+          simpa [hk] using hstart.2
+        rcases henv t with ⟨hrstT, henT, hresT, _, _, _, _, _, _⟩
+        unfold evalCycle at hcm ⊢
+        simp only [hrstT, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hresT] at hcm ⊢
+        exact ((Bool.and_eq_true _ _).mp hcm).1
+    have hstCore : st.dcnt = 0 ∧ st.halted = false ∧ st.fault = false := by
+      rcases henv t with ⟨hrstT, henT, hresT, _, _, _, _, _, _⟩
+      unfold evalCycle at hstExec
+      simp only [hrstT, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hresT, henT,
+        Bool.true_and, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hstExec
+      exact ⟨hstExec.1.2, hstExec.1.1.1.2, hstExec.1.1.2⟩
+    have hstComp : cert.startEv.kind = .complete →
+        (evalInstr cert.cfg st (decodeWord (cert.prog.fetch st.pc))).complete = true := by
+      intro hk
+      unfold eventOccurs at hstart
+      simp only [Bool.and_eq_true, hk] at hstart
+      have hcm := hstart.2
+      rcases henv t with ⟨hrstT, henT, hresT, _, _, _, _, _, _⟩
+      unfold evalCycle at hcm hstExec
+      simp only [hrstT, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hresT] at hcm hstExec
+      have hcm2 := ((Bool.and_eq_true _ _).mp hcm).2
+      dsimp only [st] at hstExec
+      simp only [hstExec, ↓reduceIte] at hcm2
+      exact hcm2
+    have hregLt : readReg st uStart.loopReg < 65536 := by
+      rcases uStart.loopReg with ⟨rv, hrv⟩
+      match rv, hrv with
+      | 0, _ => exact hregs.1
+      | 1, _ => exact hregs.2.1
+      | 2, _ => exact hregs.2.2.1
+      | 3, _ => exact hregs.2.2.2
+    have hsat : nodeSatisfies uStart st :=
+      ⟨hstPc.trans huPc.symm, hstCore.1, hstCore.2.1, hstCore.2.2, hregLt,
+        fun h => by rw [huUnc] at h; cases h⟩
+    have hprog := phase_progress_from_node cert hcfg hnodes
+      (evalRank uStart (readReg st uStart.loopReg)) cert.startNodeIdx uStart st f0
+      (fun k => env (t + k)) hst hsat hdiv hf0 (fun k => henv (t + k)) hregs
+      (fun _ hk => hstComp hk) (Nat.le_refl _)
     rcases hprog with ⟨T, hTMin, hTMax, hEnd, hNoEnd⟩
     have hTMin' : cert.claimedMinTicks ≤ T := by
       simp only [evalRemMin, hstSlopes.2.1, Nat.zero_mul, Nat.zero_add] at hTMin

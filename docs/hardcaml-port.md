@@ -61,8 +61,18 @@ The 3-core proof was rerun on 2026-11-17 at the shipping commit `2c97c15`
 (`src/*.sv` and `ocaml/rtl/` unchanged since the retime) with the same result,
 on generated Verilog of sha256 `4f40aacf…`
 ([evidence/hardcaml-synth-20261117/](../evidence/hardcaml-synth-20261117/README.md)).
-The other gates below (cocotb on the generated Verilog, assembler, cycle model, host
-tools) have not been rerun on the retimed RTL.
+
+**`ttihp27a` parity refresh (2026-12-04).** On the frozen `ttihp27a` tree (`f64e1f74`,
+`src/` tree `854166a2…` untouched), the OCaml/Hardcaml build, waveform tests, parity
+gates, and Hardcaml-generated Verilog cocotb smoke suite were rerun inside
+`protoemu-ocaml-ci:24.04` (OCaml 5.3.0, dune 3.25.0, cocotb 2.0.1): `gen_rtl.exe tapeout`
+reproduced the bit-identical `wirelingo_hc.v` (`4f40aacf…`), `dune build && dune test`,
+`asm_parity.py --fuzz 5000` (6,534 cases, 343,528 bytes, 0 disagree), `host_parity.py`
+(200,000 disasm words, 1,393 exports, 0 bad), `run_parity.py` (8 firmware, 3,714 lines,
+0 disagree), `line_cyclesim` (2,000,000 cycles agree), and 6/6 cocotb smoke tests on
+Hardcaml-generated 3-core Verilog (`test_id`, `test_uart_tx`, `test_spi_master`,
+`test_call_ret`, `test_fetch_to_pin`, `test_host_port_fast` at 193 Mbit/s quad write)
+all passed. See [evidence/hardcaml-ttihp27a-20261204/](../evidence/hardcaml-ttihp27a-20261204/README.md).
 
 * `test_kv260_3core.py` in the model gate, at 856194f (Stage 3); that commit changes only
   `ocaml/test/lock_chip.py`.

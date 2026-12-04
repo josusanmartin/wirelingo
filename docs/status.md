@@ -90,7 +90,7 @@ sets ran the slow corner at 20.832 ns (48 MHz)
 | Pulse timestamps | `pps_capture` | any | yes | yes | | |
 | UART to a PC over USB | `usb_uart_*`, four variants | exactly 48 MHz: every corner | yes | three of four | the same three, suppl. | |
 | HD44780 4-bit, ATA PIO subset (blind test) | `hd44780_4bit`, `ata_pio` | any | yes | yes | | |
-| SWD probe (parked) | `swd_probe` | | yes | | | |
+| SWD ARM debug probe (`docs/swd-probe/`) | `swd_probe` | 50 MHz | yes | yes | yes, also slow SDF | |
 
 fo6's release gate's gate-level runs used software `5457d8e`; the 3-core release run's used the shipping commit `2c97c15`. The post-freeze,
 network-stack and host-workflow runs on the same netlist are supplementary

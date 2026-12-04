@@ -27,3 +27,8 @@
  (name wl_gate0)
  (modules wl_gate0)
  (libraries wirelingo_pulse))
+
+(executable
+ (name wlcc)
+ (modules wlcc)
+ (libraries wirelingo_dsl))

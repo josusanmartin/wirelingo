@@ -1,0 +1,46 @@
+{
+  "schema": "wirelingo.deadline_cert.v1",
+  "certKind": "CERT",
+  "protocol": "uart_tx",
+  "budget": "frame",
+  "lean_check_cert_ok": true,
+  "lean_check_cert_error": null,
+  "prog": {
+    "words": [775553024, 1144520711, 402784257, 3244034],
+    "wordsHex": ["0x2e3a0000", "0x44380007", "0x18020001", "0x00318002"],
+    "coreIdx": 0,
+    "entry": 0,
+    "wrapBottom": 0,
+    "wrapTop": 3
+  },
+  "cfg": {
+    "divInt": 2,
+    "divFrac": 0,
+    "outBase": 8,
+    "outCount": 1,
+    "sideBase": 8,
+    "sideCount": 1,
+    "sideOpt": true,
+    "sidePindir": false,
+    "outShr": true,
+    "autopull": false,
+    "pullThresh": 0,
+    "fifoDepth": 8,
+    "txPin": 8,
+    "ownerLo": 0,
+    "ownerHi": 0
+  },
+  "startEv": { "pc": 1, "kind": "attempt" },
+  "endEv": { "pc": 0, "kind": "attempt" },
+  "startNodeIdx": 0,
+  "claimedMinTicks": 72,
+  "claimedMaxTicks": 72,
+  "claimedMinClk": 144,
+  "claimedMaxClk": 144,
+  "nodes": [
+    { "idx": 0, "pc": 1, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 17, "remMinSlope": 0, "remMinConst": 72, "remMaxSlope": 0, "remMaxConst": 72, "nextTaken": 1, "nextFallthrough": 1 },
+    { "idx": 1, "pc": 2, "isEnd": false, "loopReg": 0, "regUnconstrained": false, "regLo": 0, "regHi": 7, "rankSlope": 2, "rankConst": 2, "remMinSlope": 8, "remMinConst": 8, "remMaxSlope": 8, "remMaxConst": 8, "nextTaken": 2, "nextFallthrough": 2 },
+    { "idx": 2, "pc": 3, "isEnd": false, "loopReg": 0, "regUnconstrained": false, "regLo": 0, "regHi": 7, "rankSlope": 2, "rankConst": 1, "remMinSlope": 8, "remMinConst": 7, "remMaxSlope": 8, "remMaxConst": 7, "nextTaken": 1, "nextFallthrough": 3 },
+    { "idx": 3, "pc": 0, "isEnd": true, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 0, "remMinSlope": 0, "remMinConst": 0, "remMaxSlope": 0, "remMaxConst": 0, "nextTaken": 3, "nextFallthrough": 3 }
+  ]
+}

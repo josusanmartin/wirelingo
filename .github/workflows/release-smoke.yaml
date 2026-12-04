@@ -22,18 +22,54 @@ jobs:
       - name: Install Python packages
         run: pip install -r test/requirements.txt pytest
 
-      - name: Verify judge source-manifest.json (revision + all 414 SHA-256 digests) and ZIP replay
+      - name: Verify judge source-manifest.json (bidirectional path set + SHA-256 digests) and ZIP replay
         run: |
           python3 - <<'EOF'
-          import hashlib, json, re
+          import hashlib, json, subprocess, sys
           from pathlib import Path
-          rev = re.search(r'^SOURCE_REVISION\s*=\s*"([0-9a-f]{40})"', Path("docs/judge/replay.py").read_text(), re.M).group(1)
+
+          sys.path.insert(0, str(Path("docs/judge").resolve()))
+          import replay
+
+          rev = replay.SOURCE_REVISION
           m = json.loads(Path("docs/judge/source-manifest.json").read_text())
           assert m["source_revision"] == rev, f"manifest {m['source_revision']} != replay.py {rev}"
-          for rel, exp in m["sha256"].items():
+
+          snapshot_files = sorted(
+              replay._filtered_paths(
+                  subprocess.check_output(
+                      ["git", "ls-tree", "-rz", "--name-only", rev, "--", *replay.SNAPSHOT_ROOTS],
+                      text=True,
+                  ).split("\0")
+              )
+          )
+          fixture_files = sorted({rel for d in replay.DEMOS.values() for rel in d.fixtures})
+          expected_paths = sorted(set(snapshot_files) | set(fixture_files))
+
+          assert sorted(m.get("snapshot_files", [])) == snapshot_files, (
+              f"snapshot_files mismatch: missing={sorted(set(snapshot_files) - set(m.get('snapshot_files', [])))}, "
+              f"extra={sorted(set(m.get('snapshot_files', [])) - set(snapshot_files))}"
+          )
+
+          manifest_keys = set(m["sha256"].keys())
+          expected_set = set(expected_paths)
+          missing = sorted(expected_set - manifest_keys)
+          extra = sorted(manifest_keys - expected_set)
+          assert not missing and not extra, (
+              f"source-manifest.json path set mismatch: missing={missing}, extra={extra}"
+          )
+
+          for rel in expected_paths:
+              exp = m["sha256"][rel]
               got = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
-              assert got == exp, f"digest mismatch for {rel}: {got} != {exp}"
-          print(f"OK: source-manifest.json matches SOURCE_REVISION {rev[:12]} ({len(m['sha256'])}/414 SHA-256 digests verified)")
+              assert got == exp, f"working-tree digest mismatch for {rel}: {got} != {exp}"
+              blob_sha = hashlib.sha256(subprocess.check_output(["git", "show", f"{rev}:{rel}"])).hexdigest()
+              assert blob_sha == exp, f"git {rev[:12]} digest mismatch for {rel}: {blob_sha} != {exp}"
+
+          print(
+              f"OK: source-manifest.json matches SOURCE_REVISION {rev[:12]} "
+              f"({len(expected_paths)}/{len(expected_paths)} paths bidirectionally verified)"
+          )
           EOF
           mkdir -p /tmp/ci-zip-tree
           git archive HEAD | tar -x -C /tmp/ci-zip-tree
@@ -57,10 +93,17 @@ jobs:
           python3 -m pytest -q bench/speed_challenge/test_speed_challenge.py
           python3 bench/speed_challenge/bench_speed.py --challenger all --gate 1
 
-      - name: Pulse-teach browser bundle parity (JS vs Python)
+      - name: Autonomous 3-core bridge, SWD probe, TT bring-up BIST & CRC CLI checks
+        run: |
+          python3 docs/autonomous-bridge/run_model.py
+          python3 docs/swd-probe/run_model.py
+          PYTHONPATH=tools python3 -m pytest -q test/model/test_tt_bringup_kit.py test/model/test_pe_crcctrl.py
+
+      - name: Pulse-teach & Studio browser bundle parity (JS vs Python)
         run: |
           node --version
-          python3 ocaml/test/gate0_parity.py --bundle web/pulse-teach/wirelingo_core.js
+          cmp -s web/studio/wirelingo_core.js web/pulse-teach/wirelingo_core.js
+          python3 ocaml/test/gate0_parity.py --bundle web/studio/wirelingo_core.js
 
       - name: Manual diagram consistency check
         run: |

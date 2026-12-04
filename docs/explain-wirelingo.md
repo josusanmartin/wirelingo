@@ -521,7 +521,7 @@ These are the limits the repository records. None of them is ranked here.
 * Any real network. The 10BASE-T receive circuit is a proposal, not built
   (`docs/eth10-receiver.md`).
 * The RP2350 PIO/DMA transport on a board (`docs/board-transport.md`).
-* The two-core USB firmware on the FPGA. SWD is parked.
+* The two-core USB firmware on the FPGA (and the SWD probe, which is verified through 50 MHz slow-corner SDF in `docs/swd-probe/` rather than FPGA).
 * Post-freeze tests with SDF at the slow and fast corners ran only as
   supplementary single-case runs, outside the release gate, with no verifier
   report (`docs/release-evidence.md`).

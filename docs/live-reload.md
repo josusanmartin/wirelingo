@@ -73,7 +73,7 @@ The RTL run checks zero UART and SCL deviation and writes `reload_trace.json`, X
 
 Fetch the five pinned IHP SG13CMOS5L (`89d42ee6`) Verilog models from IHP's public repository (no GitHub sign-in required), then pass the `ttihp27a` `tt_submission` directory/ZIP (`netlist 38deb232…`, normalized GDS `912e91f4…`) and slow-corner SDF (`efb02abe…`):
 
-> **Hosted CI artifact status:** Public GitHub Actions `ttihp27a` run/artifact IDs will be recorded in `docs/judge/sdf-public.json` once the first `ttihp27a` workflow runs on GitHub; until then, supply local verified shuttle artifacts (or extract `slow.sdf` from a saved `GDS_logs.zip` via `python3 docs/judge/fetch_sdf.py --archive GDS_logs.zip --out slow.sdf`).
+> **Hosted CI artifact status:** Public GitHub Actions `ttihp27a` run `47189724107` (`GDS_logs` artifact `15788942268`, `tt_submission` artifact `15788702750`) is recorded in `docs/judge/sdf-public.json`; judges signed in with `gh` can download the submission with `gh run download 47189724107 -R josusanmartin/wirelingo -n tt_submission -D wirelingo-submission` and fetch the slow SDF via `python3 docs/judge/fetch_sdf.py --out slow.sdf` (or pass `--archive GDS_logs.zip`).
 
 ```sh
 python3 docs/judge/fetch_pdk_models.py --out wirelingo-pdk

@@ -37,6 +37,69 @@ def parse_crc(spec):
     return crcctrl, poly_hi, width
 
 
+def _parse_uint(flag, text, bits):
+    val = int(text, 0)
+    if val < 0 or val >> bits:
+        raise ValueError(f"{flag} must fit in {bits} bits, got {val:#x}")
+    return val
+
+
+def resolve_crc_writes(a):
+    """Return [(core_reg_offset, value), ...] for any CRC configuration options on `a`.
+
+    Supports both the structured `--crc POLY,WIDTH[,IN_TAP[,OUT_TAP]]` form and
+    direct register-level `--crc-ctrl` / `--crc-poly` / `--crc-poly-hi` / `--crc-init`
+    options (plus `--crcctrl` / `--crcpoly` / `--crcpoly-hi` / `--crcinit` aliases).
+    Writes C_CRCCTRL before C_POLY_HI and C_CRC so width > 16 is armed before C_CRC.
+    """
+    crc_spec = getattr(a, "crc", None)
+    crc_ctrl = getattr(a, "crc_ctrl", None)
+    crc_poly = getattr(a, "crc_poly", None)
+    crc_poly_hi = getattr(a, "crc_poly_hi", None)
+    crc_init = getattr(a, "crc_init", None)
+
+    if crc_spec is not None:
+        if any(x is not None for x in (crc_ctrl, crc_poly, crc_poly_hi)):
+            raise ValueError("--crc cannot be combined with --crc-ctrl/--crc-poly/--crc-poly-hi")
+        crcctrl, poly_hi, width = parse_crc(crc_spec)
+        out = [(sim.C_CRCCTRL, crcctrl)]
+        if width > 16:
+            out.append((sim.C_POLY_HI, poly_hi))
+        if crc_init is not None:
+            out.append((sim.C_CRC, _parse_uint("--crc-init", crc_init, 32)))
+        return out
+
+    if crc_ctrl is None:
+        if crc_poly is not None:
+            raise ValueError("--crc-poly requires --crc-ctrl")
+        if crc_init is not None:
+            raise ValueError("--crc-init requires --crc")
+        if crc_poly_hi is not None:
+            return [(sim.C_POLY_HI, _parse_uint("--crc-poly-hi", crc_poly_hi, 16))]
+        return []
+
+    ctrl_val = _parse_uint("--crc-ctrl", crc_ctrl, 32)
+    poly_hi_val = None
+    if crc_poly is not None:
+        poly_val = _parse_uint("--crc-poly", crc_poly, 32)
+        ctrl_val = (ctrl_val & ~0xFFFF) | (poly_val & 0xFFFF)
+        crc_w = ((ctrl_val >> 16) & 15) | (((ctrl_val >> 23) & 1) << 4)
+        if (poly_val >> 16) or crc_w >= 16:
+            poly_hi_val = (poly_val >> 16) & 0xFFFF
+    if crc_poly_hi is not None:
+        hi = _parse_uint("--crc-poly-hi", crc_poly_hi, 16)
+        if crc_poly is not None and (int(crc_poly, 0) >> 16) not in (0, hi):
+            raise ValueError("--crc-poly-hi conflicts with upper 16 bits of --crc-poly")
+        poly_hi_val = hi
+
+    out = [(sim.C_CRCCTRL, ctrl_val)]
+    if poly_hi_val is not None:
+        out.append((sim.C_POLY_HI, poly_hi_val))
+    if crc_init is not None:
+        out.append((sim.C_CRC, _parse_uint("--crc-init", crc_init, 32)))
+    return out
+
+
 def add_program_args(ap):
     """The options python -m pe.export and python -m pe.run share."""
     ap.add_argument("file")
@@ -53,7 +116,14 @@ def add_program_args(ap):
     ap.add_argument("--in-pins", type=int)
     ap.add_argument("--clkdiv", type=float, help="clocks per tick, e.g. 52.083")
     ap.add_argument("--crc", help="POLY,WIDTH[,IN_TAP[,OUT_TAP]] for CRCCTRL/POLY_HI (e.g. 0x07,8,1,0)")
-    ap.add_argument("--crc-init", help="initial CRC register value (requires --crc; default 0)")
+    ap.add_argument("--crc-ctrl", "--crcctrl", dest="crc_ctrl",
+                    help="raw 32-bit CRCCTRL register value (e.g. 0x00270007 for CRC-8 OUT_TAP)")
+    ap.add_argument("--crc-poly", "--crcpoly", dest="crc_poly",
+                    help="32-bit CRC polynomial (sets CRCCTRL[15:0] and POLY_HI; requires --crc-ctrl)")
+    ap.add_argument("--crc-poly-hi", "--crcpoly-hi", dest="crc_poly_hi",
+                    help="16-bit POLY_HI register value (POLY[31:16] for CRC widths > 16)")
+    ap.add_argument("--crc-init", "--crcinit", dest="crc_init",
+                    help="initial CRC register value (requires --crc or --crc-ctrl; default 0)")
 
 
 def program(ap, a):
@@ -92,19 +162,8 @@ def program(ap, a):
             i, f = isa.clkdiv_fields(a.clkdiv)
             kw["clkdiv"] = (i << 8) | f
         writes = host.load_program(a.core, prog, base, profile=profile, **kw)
-        if getattr(a, "crc_init", None) is not None and not getattr(a, "crc", None):
-            raise ValueError("--crc-init requires --crc")
-        if getattr(a, "crc", None):
-            crcctrl, poly_hi, width = parse_crc(a.crc)
-            reg = lambda off: sim.core_reg(a.core, off)
-            writes.append((reg(sim.C_CRCCTRL), crcctrl))
-            if width > 16:
-                writes.append((reg(sim.C_POLY_HI), poly_hi))
-            if getattr(a, "crc_init", None) is not None:
-                init = int(a.crc_init, 0)
-                if init < 0 or init >> 32:
-                    raise ValueError(f"--crc-init must fit in 32 bits, got {init:#x}")
-                writes.append((reg(sim.C_CRC), init))
+        for off, val in resolve_crc_writes(a):
+            writes.append((sim.core_reg(a.core, off), val))
     except (asm.AsmError, ValueError, OSError) as e:
         msg = str(e)
         if "no instruction bank" in msg:
@@ -128,13 +187,8 @@ def main(argv=None):
     # `.data` table words by index: the board's loader would otherwise check them as jumps
     tables = f", data={sorted(prog.data)}" if prog.data else ""
     print(f"        shiftctrl={c['shiftctrl']:#x}, wrap={wrap:#x}{tables})")
-    if a.crc:
-        crcctrl, poly_hi, width = parse_crc(a.crc)
-        print(f"pe.write(pe.core_reg({a.core}, {sim.C_CRCCTRL}), {crcctrl:#x})")
-        if width > 16:
-            print(f"pe.write(pe.core_reg({a.core}, {sim.C_POLY_HI}), {poly_hi:#x})")
-        if a.crc_init is not None:
-            print(f"pe.write(pe.core_reg({a.core}, {sim.C_CRC}), {int(a.crc_init, 0):#x})")
+    for off, val in resolve_crc_writes(a):
+        print(f"pe.write(pe.core_reg({a.core}, {off}), {val:#x})")
 
 
 if __name__ == "__main__":

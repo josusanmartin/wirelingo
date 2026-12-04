@@ -12,6 +12,66 @@ let int_list_of_js_array arr =
 
 let () =
   let fn0 f = Js.Unsafe.inject (Js.wrap_callback f) in
+  (* Trampoline so optional JS arguments (1, 2, or 3 args) never return an OCaml partial closure *)
+  let wrap3 f =
+    let wrapper =
+      Js.Unsafe.js_expr "(function(f){return function(a,b,c){return f(a,b,c);};})"
+    in
+    Js.Unsafe.fun_call wrapper [| fn0 f |]
+  in
+  let wrap1 f =
+    let wrapper = Js.Unsafe.js_expr "(function(f){return function(a){return f(a);};})" in
+    Js.Unsafe.fun_call wrapper [| fn0 f |]
+  in
+  let parse_json s = Studio_api.json_parse_js (Js.string s) in
+  let studio_api =
+    Js.Unsafe.obj
+      [| ( "assembleJson"
+         , wrap3 (fun source defines_js base_js ->
+             let base =
+               if Studio_api.js_is_undef_or_null base_js
+               then 0
+               else Studio_api.js_to_int base_js
+             in
+             Js.string
+               (Studio_api.assemble_studio_json ~base (Js.to_string source) defines_js)) )
+       ; ( "assemble"
+         , wrap3 (fun source defines_js base_js ->
+             let base =
+               if Studio_api.js_is_undef_or_null base_js
+               then 0
+               else Studio_api.js_to_int base_js
+             in
+             parse_json
+               (Studio_api.assemble_studio_json ~base (Js.to_string source) defines_js)) )
+       ; ( "simulateMultiCoreJson"
+         , wrap1 (fun spec_js ->
+             Js.string (Studio_api.simulate_multi_core_json spec_js)) )
+       ; ( "simulateMultiCore"
+         , wrap1 (fun spec_js ->
+             parse_json (Studio_api.simulate_multi_core_json spec_js)) )
+       ; ( "exportHostWritesJson"
+         , wrap1 (fun spec_js ->
+             Js.string (Studio_api.export_host_writes_json spec_js)) )
+       ; ( "exportHostWrites"
+         , wrap1 (fun spec_js ->
+             parse_json (Studio_api.export_host_writes_json spec_js)) )
+       ; ( "teachCustomPulsesJson"
+         , wrap1 (fun pulses_js ->
+             Js.string (Studio_api.teach_custom_pulses_json pulses_js)) )
+       ; ( "teachCustomPulses"
+         , wrap1 (fun pulses_js ->
+             parse_json (Studio_api.teach_custom_pulses_json pulses_js)) )
+       ; ( "compileWldJson"
+         , wrap3 (fun source defines_js core_js ->
+             Js.string
+               (Studio_api.compile_wld_json (Js.to_string source) defines_js core_js)) )
+       ; ( "compileWld"
+         , wrap3 (fun source defines_js core_js ->
+             parse_json
+               (Studio_api.compile_wld_json (Js.to_string source) defines_js core_js)) )
+      |]
+  in
   let api =
     Js.Unsafe.obj
       [| ( "versionJson"
@@ -79,6 +139,7 @@ let () =
                     ~pattern:(int_list_of_js_array pat_arr)
                     ~expect_reply:(Js.to_bool expect_reply)
                     ~max_cycles)) )
+       ; ( "studio", Js.Unsafe.inject studio_api )
       |]
   in
   Js.export "WirelingoCore" api;

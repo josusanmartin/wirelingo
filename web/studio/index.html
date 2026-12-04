@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Wirelingo Studio — Live .pasm / .wld DSL IDE, 3-Core Logic Analyzer &amp; Pulse-Teach Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="wirelingo_core.js"></script>
+  <script defer src="presets.js"></script>
+  <script defer src="ttihp27a_evidence.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- ================================================================ HEADER -->
+  <header class="studio-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="7" fill="#0f2532" stroke="#2dd4bf" stroke-width="1.8"/>
+          <rect x="6" y="7" width="6" height="9" rx="1.5" fill="#2dd4bf" opacity="0.9"/>
+          <rect x="15" y="7" width="6" height="9" rx="1.5" fill="#818cf8" opacity="0.9"/>
+          <rect x="24" y="7" width="6" height="9" rx="1.5" fill="#fb7185" opacity="0.9"/>
+          <path d="M6 25 H11 V20 H16 V27 H21 V21 H26 V25 H30" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1>Wirelingo Studio</h1>
+            <span class="chip-badge">ttihp27a · 3×256 SRAM · 50 MHz · ID 0x50453303</span>
+          </div>
+          <p class="brand-sub">Live OCaml/JS Cycle-Accurate <code>.pasm</code> &amp; <code>.wld</code> Compiler (<code>wlcc</code>), 3-Core Logic Analyzer, <code>.vcd</code> Export &amp; Pulse-Teach Lab</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="Studio links">
+        <a class="btn-link" href="../pulse-teach/index.html">Pulse-Teach Classic</a>
+        <a class="btn-3d" href="https://josusanmartin.com/wirelingo/" target="_blank" rel="noopener">
+          <span>Explore Chip in 3D</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ================================================================ NAV + EPISTEMIC BAR -->
+  <div class="studio-nav-bar">
+    <div class="nav-inner">
+      <div class="main-tabs" role="tablist" aria-label="Wirelingo Studio views">
+        <button id="tab-btn-ide" class="main-tab" role="tab" type="button" aria-selected="true" aria-controls="panel-ide">
+          <span class="tab-idx">01</span>
+          Live <code>.pasm</code> / <code>.wld</code> IDE &amp; 3-Core Analyzer
+        </button>
+        <button id="tab-btn-pulse" class="main-tab" role="tab" type="button" aria-selected="false" aria-controls="panel-pulse">
+          <span class="tab-idx">02</span>
+          Draw-Your-Own-Protocol (Pulse-Teach Lab)
+        </button>
+        <button id="tab-btn-receipts" class="main-tab" role="tab" type="button" aria-selected="false" aria-controls="panel-receipts">
+          <span class="tab-idx">03</span>
+          Recorded <code>ttihp27a</code> Signoff &amp; SDF Receipts
+        </button>
+      </div>
+
+      <div id="epistemic-pill" class="epistemic-pill pill-live" role="status">
+        <span class="pill-dot" aria-hidden="true"></span>
+        <span id="epistemic-text">Live OCaml/JS Cycle Model (Ideal Clocks · Direct Regs)</span>
+      </div>
+    </div>
+  </div>
+
+  <main class="studio-main">
+    <noscript>
+      <div class="alert-banner alert-warn">
+        JavaScript is required to run the compiled OCaml <code>WirelingoCore</code> simulator and render interactive logic-analyzer canvases.
+      </div>
+    </noscript>
+
+    <!-- ================================================================ TAB 1: IDE & 3-CORE LOGIC ANALYZER -->
+    <section id="panel-ide" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ide">
+      <div class="boundary-strip boundary-live">
+        <span class="strip-tag tag-live">LIVE CYCLE MODEL</span>
+        <span class="strip-copy">
+          Running real compiled OCaml <code>Wirelingo_dsl</code> (<code>wlcc</code>) + <code>Wirelingo_asm</code> + <code>Wirelingo_sim.Chip</code> in-browser (Gate-0 core parity verified, 0 mismatches).
+          Ideal clocks &amp; direct register loads — separate from recorded <code>ttihp27a-rel1</code> post-layout OpenSTA &amp; slow-corner SDF simulation receipts in Tab 03.
+        </span>
+      </div>
+
+      <!-- Preset Strip + .pasm / .wld OCaml DSL Mode Switcher -->
+      <section class="preset-bar" aria-label="Protocol presets and language mode">
+        <div class="preset-bar-head">
+          <div class="preset-mode-left">
+            <div class="ide-mode-toggle" role="group" aria-label="IDE language mode">
+              <button id="ide-mode-pasm" class="ide-mode-btn" type="button" aria-pressed="true">
+                <code>.pasm</code> Assembly
+              </button>
+              <button id="ide-mode-wld" class="ide-mode-btn" type="button" aria-pressed="false">
+                <code>.wld</code> OCaml DSL <span class="mode-tag">wlcc</span>
+              </button>
+            </div>
+            <span id="preset-kicker" class="section-kicker">Protocol Presets (Real Repo Firmware)</span>
+          </div>
+          <span id="preset-expected" class="preset-expected"></span>
+        </div>
+        <div id="preset-chips" class="preset-chips" role="group" aria-label="Select PASM protocol preset"></div>
+        <div id="wld-preset-chips" class="preset-chips hidden" role="group" aria-label="Select WLD protocol preset"></div>
+        <p id="preset-desc" class="preset-desc"></p>
+      </section>
+
+      <!-- Main 2-column IDE + Logic Analyzer Grid -->
+      <div class="ide-grid">
+        <!-- LEFT (MODE A): 3-Core PASM Editor & Config -->
+        <section id="pasm-editor-card" class="card editor-card" aria-label="3-Core PASM Editor">
+          <div class="card-head editor-head">
+            <div class="core-tabs" role="tablist" aria-label="Select core">
+              <button class="core-tab" data-core="0" role="tab" type="button" aria-selected="true">
+                <span class="core-dot" id="core-dot-0"></span>
+                <span>Core 0</span>
+                <span class="core-words" id="core-words-0">0w</span>
+              </button>
+              <button class="core-tab" data-core="1" role="tab" type="button" aria-selected="false">
+                <span class="core-dot" id="core-dot-1"></span>
+                <span>Core 1</span>
+                <span class="core-words" id="core-words-1">0w</span>
+              </button>
+              <button class="core-tab" data-core="2" role="tab" type="button" aria-selected="false">
+                <span class="core-dot" id="core-dot-2"></span>
+                <span>Core 2</span>
+                <span class="core-words" id="core-words-2">0w</span>
+              </button>
+            </div>
+            <label class="toggle-enable">
+              <input id="core-enabled-chk" type="checkbox" checked>
+              <span>Enabled</span>
+            </label>
+          </div>
+
+          <!-- SRAM Bank Usage Bar -->
+          <div class="sram-strip">
+            <div class="sram-meta">
+              <span id="sram-label">Core 0 SRAM Bank (0x000–0x0FF)</span>
+              <span id="sram-count" class="mono">0 / 256 words</span>
+            </div>
+            <div class="sram-track">
+              <div id="sram-fill" class="sram-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Code Editor with Line Gutter + Live Executing-Line Highlight -->
+          <div class="code-editor-shell">
+            <div id="code-gutter" class="code-gutter" aria-hidden="true"></div>
+            <div class="code-input-wrap">
+              <div id="code-highlight-layer" class="code-highlight-layer" aria-hidden="true"></div>
+              <textarea id="code-editor" class="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="PASM source code editor"></textarea>
+            </div>
+          </div>
+
+          <!-- Live Assembler Diagnostics -->
+          <div id="asm-diag" class="asm-diag diag-ok" role="status" aria-live="polite">
+            Ready — press Ctrl+Enter to Assemble &amp; Run.
+          </div>
+
+          <!-- Compact Core & Simulation Parameters -->
+          <div class="sim-controls-grid">
+            <label class="ctrl-field ctrl-wide">
+              <span>Core TX FIFO Words (hex/dec, comma-separated)</span>
+              <input id="core-tx-fifo" type="text" spellcheck="false" placeholder="e.g. 0x57, 0x4C, 0x21">
+            </label>
+            <label class="ctrl-field">
+              <span>Defines (K=V, …)</span>
+              <input id="core-defines" type="text" spellcheck="false" placeholder="RX=16, GAP=40">
+            </label>
+            <label class="ctrl-field">
+              <span>CLKDIV Override</span>
+              <input id="core-clkdiv" type="text" spellcheck="false" placeholder="auto">
+            </label>
+            <label class="ctrl-field">
+              <span>Max Cycles</span>
+              <input id="sim-max-cycles" type="number" min="50" max="25000" step="50" value="820">
+            </label>
+            <label class="ctrl-field">
+              <span>Clock (MHz)</span>
+              <select id="sim-clock-mhz">
+                <option value="50" selected>50 MHz (20 ns)</option>
+                <option value="48">48 MHz (20.83 ns)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Collapsible Stimulus & Board Wiring Editor -->
+          <details class="stim-details">
+            <summary>Board Wiring, Pin Owners &amp; External Pin Stimulus (JSON)</summary>
+            <div class="stim-body">
+              <div id="wiring-summary" class="wiring-pills"></div>
+              <label class="ctrl-field">
+                <span>External Stimulus Events (<code>[{"cycle":100,"uiBit":0,"val":1}, …]</code>)</span>
+                <textarea id="sim-stimulus-json" class="stim-textarea" spellcheck="false" rows="3"></textarea>
+              </label>
+            </div>
+          </details>
+
+          <!-- Primary Run & Export Toolbar -->
+          <div class="editor-actions">
+            <button id="btn-run-sim" class="btn btn-primary" type="button">
+              <span>▶ Assemble &amp; Run</span>
+              <kbd>Ctrl+↵</kbd>
+            </button>
+            <button id="btn-export-pasm" class="btn btn-ghost" type="button">Export .pasm</button>
+            <button id="btn-export-mpy" class="btn btn-ghost" type="button">MicroPython Snippet</button>
+          </div>
+        </section>
+
+        <!-- LEFT (MODE B): Live .wld Timing-Typed OCaml DSL Compiler (wlcc) -->
+        <section id="wld-editor-card" class="card editor-card hidden" aria-label="Timing-Typed WLD Protocol Compiler">
+          <div class="card-head editor-head">
+            <div class="wld-head-title">
+              <h2><code>.wld</code> Timing-Typed Compiler <span class="mode-tag">OCaml wlcc</span></h2>
+              <span id="wld-proto-meta" class="mono small muted">uart_tx</span>
+            </div>
+            <label class="inline-ctrl">
+              <span>Target Core</span>
+              <select id="wld-core-select" aria-label="Target core for compiled WLD">
+                <option value="0" selected>Core 0 (0x000)</option>
+                <option value="1">Core 1 (0x100)</option>
+                <option value="2">Core 2 (0x200)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- SRAM Bank Usage Bar -->
+          <div class="sram-strip">
+            <div class="sram-meta">
+              <span id="wld-sram-label">Core 0 SRAM Bank (0x000–0x0FF)</span>
+              <span id="wld-sram-count" class="mono">0 / 256 words</span>
+            </div>
+            <div class="sram-track">
+              <div id="wld-sram-fill" class="sram-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- .wld Code Editor with Synchronized Line Gutter & Error Highlight -->
+          <div class="code-editor-shell wld-editor-shell">
+            <div id="wld-code-gutter" class="code-gutter" aria-hidden="true"></div>
+            <div class="code-input-wrap">
+              <div id="wld-code-highlight-layer" class="code-highlight-layer" aria-hidden="true"></div>
+              <textarea id="wld-code-editor" class="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="WLD protocol DSL source editor"></textarea>
+            </div>
+          </div>
+
+          <!-- Live wlcc Compile-Time Diagnostic -->
+          <div id="wld-diag" class="asm-diag diag-ok" role="status" aria-live="polite">
+            Ready — edit .wld and press Ctrl+Enter to Compile &amp; Run.
+          </div>
+
+          <!-- Compile-Time @budget Verification Verdicts -->
+          <div id="wld-budgets-section" class="wld-budgets-box" aria-label="Compile-time timing budget verdicts">
+            <div class="wld-budgets-head">
+              <span class="section-kicker">Compile-Time <code>@budget</code> Timing Proofs</span>
+              <span id="wld-budgets-summary" class="mono small"></span>
+            </div>
+            <div id="wld-budgets-list" class="wld-budgets-list"></div>
+          </div>
+
+          <!-- Compact WLD Compilation & Simulation Parameters -->
+          <div class="sim-controls-grid">
+            <label class="ctrl-field ctrl-wide">
+              <span>TX FIFO Words (hex/dec, comma-separated)</span>
+              <input id="wld-tx-fifo" type="text" spellcheck="false" placeholder="e.g. 0x57, 0x4C, 0x21, 0x33">
+            </label>
+            <label class="ctrl-field">
+              <span>DSL Defines (<code>-D K=V</code>)</span>
+              <input id="wld-defines" type="text" spellcheck="false" placeholder="e.g. GAP=100">
+            </label>
+            <label class="ctrl-field">
+              <span>Max Cycles</span>
+              <input id="wld-max-cycles" type="number" min="50" max="25000" step="50" value="820">
+            </label>
+          </div>
+
+          <!-- Primary WLD Actions -->
+          <div class="editor-actions">
+            <button id="btn-wld-compile-run" class="btn btn-primary" type="button">
+              <span>▶ Compile .wld &amp; Run</span>
+              <kbd>Ctrl+↵</kbd>
+            </button>
+            <button id="btn-wld-load-pasm" class="btn btn-ghost" type="button">Load .pasm into Core Editor →</button>
+            <button id="btn-export-wld" class="btn btn-ghost" type="button">Export .wld</button>
+          </div>
+
+          <!-- Compiled Output Inspector: Generated .pasm | Lean 4 Cert JSON | 32-bit Words -->
+          <div class="wld-output-panel">
+            <div class="wld-out-head">
+              <div class="wld-out-tabs" role="tablist" aria-label="Compiled WLD artifacts">
+                <button id="wld-out-tab-pasm" class="wld-out-tab" role="tab" type="button" aria-selected="true">Generated <code>.pasm</code></button>
+                <button id="wld-out-tab-cert" class="wld-out-tab" role="tab" type="button" aria-selected="false">Lean 4 Cert JSON</button>
+                <button id="wld-out-tab-words" class="wld-out-tab" role="tab" type="button" aria-selected="false">Machine Words</button>
+              </div>
+              <div class="wld-out-actions">
+                <span id="wld-cert-badge" class="mono small"></span>
+                <button id="btn-wld-copy-out" class="btn-sm" type="button">Copy</button>
+                <button id="btn-wld-dl-cert" class="btn-sm hidden" type="button">Download .json</button>
+              </div>
+            </div>
+            <pre id="wld-pasm-preview" class="code-preview wld-code-preview"></pre>
+            <pre id="wld-cert-preview" class="code-preview wld-code-preview hidden"></pre>
+            <pre id="wld-words-preview" class="code-preview wld-code-preview hidden"></pre>
+          </div>
+        </section>
+
+        <!-- RIGHT: Zoomable Canvas Logic Analyzer + Cycle Inspector -->
+        <section class="card analyzer-card" aria-label="3-Core Logic Analyzer">
+          <div class="card-head scope-head">
+            <div class="scope-title-group">
+              <h2>3-Core Cycle-Accurate Logic Analyzer</h2>
+              <span id="scope-meta" class="mono muted">0 cycles</span>
+            </div>
+            <div class="scope-toolbar">
+              <div class="zoom-group" role="group" aria-label="Waveform zoom">
+                <button id="btn-zoom-out" class="btn-icon" type="button" title="Zoom out">−</button>
+                <span id="zoom-readout" class="zoom-readout mono">1×</span>
+                <button id="btn-zoom-in" class="btn-icon" type="button" title="Zoom in">+</button>
+                <button id="btn-zoom-fit" class="btn-sm" type="button" title="Fit all cycles">Fit</button>
+              </div>
+              <button id="btn-toggle-all-pins" class="btn-sm" type="button" aria-pressed="false">All Active Pins</button>
+              <button id="btn-export-vcd" class="btn-sm btn-vcd" type="button" title="Export IEEE 1364 .vcd waveform for GTKWave / Surfer">Export .vcd</button>
+            </div>
+          </div>
+
+          <!-- High-DPI Canvas Oscilloscope -->
+          <div class="canvas-wrap" id="la-canvas-wrap">
+            <canvas id="la-canvas" class="la-canvas" aria-label="Interactive multi-core digital logic analyzer waveform"></canvas>
+          </div>
+
+          <!-- Pan Scrubber + Legend -->
+          <div class="scope-footer">
+            <div class="pan-row">
+              <span class="muted small">Pan</span>
+              <input id="la-pan" type="range" min="0" max="1000" value="0" aria-label="Pan waveform horizontally">
+              <span id="la-window-span" class="mono small muted">cyc 0 .. 0</span>
+            </div>
+            <div class="scope-legend">
+              <span class="leg-item"><span class="leg-swatch sw-hi"></span>Driven 1/0</span>
+              <span class="leg-item"><span class="leg-swatch sw-z"></span>Open-Drain High-Z</span>
+              <span class="leg-item"><span class="leg-swatch sw-bus"></span>Bus / PC Hex</span>
+              <span class="leg-item muted">Click canvas to inspect cycle · Wheel to zoom · Drag to pan</span>
+            </div>
+          </div>
+
+          <!-- Cycle Inspector -->
+          <div class="inspector-section" aria-label="Cycle Inspector">
+            <div class="inspector-head">
+              <div class="inspector-cursor-info">
+                <span class="cursor-pill" id="insp-cycle">Cycle 0</span>
+                <span class="mono muted" id="insp-time">0.000 µs @ 50 MHz</span>
+                <div class="step-btns">
+                  <button id="btn-step-prev" class="btn-icon" type="button" title="Previous sample (Left Arrow)">◀</button>
+                  <button id="btn-step-next" class="btn-icon" type="button" title="Next sample (Right Arrow)">▶</button>
+                </div>
+              </div>
+              <div id="insp-pin-pills" class="pin-pills mono"></div>
+            </div>
+
+            <!-- 3 Core Live State Cards -->
+            <div class="core-state-grid" id="insp-cores"></div>
+
+            <!-- Drained RX FIFOs -->
+            <div class="rxf-strip">
+              <div class="rxf-title">Drained RX FIFOs (End of Run)</div>
+              <div id="insp-rxf" class="rxf-list mono"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================================================================ TAB 2: DRAW-YOUR-OWN-PROTOCOL PULSE-TEACH LAB -->
+    <section id="panel-pulse" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-pulse">
+      <div class="boundary-strip boundary-live">
+        <span class="strip-tag tag-live">LIVE OCAML PULSE-TEACH</span>
+        <span class="strip-copy">
+          Draw an unknown pulse-coded sensor protocol below (or pick any 64-bit seed). Core 0 runs <code>la_capture.pasm</code>, OCaml infers the acceptance window, compiles standalone Core 1 firmware (&le; 256 words), and tests valid + adversarial near-miss inputs live on <code>Wirelingo_sim.Chip</code>.
+        </span>
+      </div>
+
+      <section class="card pulse-builder-card">
+        <div class="card-head">
+          <div class="subtab-group" role="group" aria-label="Pulse-Teach input mode">
+            <button id="pt-mode-draw" class="subtab-btn" type="button" aria-pressed="true">Draw Your Own Protocol</button>
+            <button id="pt-mode-seed" class="subtab-btn" type="button" aria-pressed="false">64-Bit Seeded Holdout Suite</button>
+          </div>
+          <div class="pulse-quick-actions">
+            <button id="btn-pt-run" class="btn btn-primary" type="button">⚡ Capture on Core 0 &amp; Synthesize Core 1</button>
+            <button id="btn-pt-open-ide" class="btn btn-ghost" type="button" disabled>Open in Live IDE →</button>
+          </div>
+        </div>
+
+        <!-- MODE A: Visual Interactive Pulse Sketchpad -->
+        <div id="pt-pane-draw" class="pt-pane">
+          <div class="draw-toolbar">
+            <div class="draw-presets">
+              <span class="muted small">Templates:</span>
+              <button class="chip-sm" type="button" data-pt-tpl="2pulse">2-Pulse Sensor</button>
+              <button class="chip-sm" type="button" data-pt-tpl="3pulse">3-Pulse Asymmetric</button>
+              <button class="chip-sm" type="button" data-pt-tpl="4pulse">4-Pulse Burst</button>
+              <button class="chip-sm" type="button" data-pt-tpl="holdoutA">Holdout A [37,64,42]</button>
+            </div>
+            <div class="draw-params">
+              <label class="inline-ctrl">
+                <span>Req Pulses</span>
+                <select id="pt-req-count">
+                  <option value="2" selected>2 high (3 intervals)</option>
+                  <option value="3">3 high (5 intervals)</option>
+                  <option value="4">4 high (7 intervals)</option>
+                </select>
+              </label>
+              <label class="inline-ctrl">
+                <span>Turnaround</span>
+                <input id="pt-turnaround" type="number" min="20" max="400" value="62">
+              </label>
+              <label class="inline-ctrl">
+                <span>Reply Highs</span>
+                <select id="pt-rep-count">
+                  <option value="1">1 high</option>
+                  <option value="2" selected>2 high (3 intervals)</option>
+                  <option value="3">3 high (5 intervals)</option>
+                </select>
+              </label>
+              <label class="inline-ctrl">
+                <span>Tol (± ticks)</span>
+                <input id="pt-draw-tol" type="number" min="0" max="10" value="2">
+              </label>
+            </div>
+          </div>
+
+          <!-- Interactive Drag-Edge Canvas -->
+          <div class="draw-canvas-wrap">
+            <canvas id="pt-draw-canvas" class="pt-draw-canvas" aria-label="Interactive pulse timing sketchpad"></canvas>
+            <div class="draw-hint">Drag any glowing vertical edge handle horizontally to adjust pulse width in ticks, or fine-tune values below.</div>
+          </div>
+
+          <div class="draw-inputs-row">
+            <div class="draw-group">
+              <span class="draw-group-label">Request Intervals on <code>ui[0]</code> (ticks: H, L, H, …)</span>
+              <div id="pt-req-inputs" class="pulse-num-row"></div>
+            </div>
+            <div class="draw-group">
+              <span class="draw-group-label">Reply Intervals on <code>uo[0]</code> (ticks: H, L, H, …)</span>
+              <div id="pt-rep-inputs" class="pulse-num-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE B: 64-Bit Seeded Holdout Suite -->
+        <div id="pt-pane-seed" class="pt-pane hidden">
+          <div class="seed-row">
+            <label class="ctrl-field seed-input-field">
+              <span>Decimal or 0x Hex Seed (lossless string → Zarith, safe above 2⁵³)</span>
+              <input id="pt-seed-input" type="text" value="879826646236892377" spellcheck="false">
+            </label>
+            <label class="ctrl-field">
+              <span>Inspect Sensor</span>
+              <select id="pt-seed-sensor">
+                <option value="0">Sensor A (long reply)</option>
+                <option value="1">Sensor B (compact reply)</option>
+              </select>
+            </label>
+            <label class="ctrl-field">
+              <span>Tol (± ticks)</span>
+              <input id="pt-seed-tol" type="number" min="0" max="10" value="2">
+            </label>
+          </div>
+          <div class="draw-presets">
+            <span class="muted small">Seeds:</span>
+            <button class="chip-sm" type="button" data-seed="879826646236892377">Holdout (&gt;2⁵³): 879826646236892377</button>
+            <button class="chip-sm" type="button" data-seed="20261126">Default: 20261126</button>
+            <button class="chip-sm" type="button" data-seed="0xb17">Hex: 0xb17</button>
+            <button class="chip-sm" type="button" id="btn-pt-rand-seed">Random 64-bit Seed</button>
+          </div>
+        </div>
+
+        <div id="pt-error" class="asm-diag diag-err hidden" role="alert"></div>
+      </section>
+
+      <!-- Pulse-Teach Results Grid -->
+      <div id="pt-results" class="pt-results-grid">
+        <!-- Scoreboard -->
+        <div id="pt-score-strip" class="metrics-grid"></div>
+
+        <div class="pt-two-col">
+          <!-- Left: Trial Pass/Fail Table + Selected Trial Scope -->
+          <section class="card">
+            <div class="card-head">
+              <h2>Adversarial Verification Suite (Core 1 Standalone)</h2>
+              <span id="pt-trial-badge" class="badge-ok mono"></span>
+            </div>
+            <div class="pt-scope-box">
+              <div class="pt-scope-label" id="pt-trial-scope-title">Select a trial below to inspect waveform</div>
+              <canvas id="pt-trial-canvas" class="pt-trial-canvas" aria-label="Pulse-Teach trial verification waveform"></canvas>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="pt-trial-table">
+                <thead>
+                  <tr>
+                    <th>Trial</th>
+                    <th>Probe Pattern (ticks)</th>
+                    <th>Expected</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody id="pt-trial-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Right: Learned Windows + Generated Core 1 .pasm -->
+          <section class="card">
+            <div class="card-head">
+              <h2>Learned Acceptance Window &amp; Synthesized Core 1 <code>.pasm</code></h2>
+              <span id="pt-pasm-meta" class="mono muted"></span>
+            </div>
+            <div id="pt-windows-chips" class="window-chips"></div>
+            <div class="sram-strip compact-sram">
+              <div class="sram-meta">
+                <span>Core 1 Bank Usage (256-word SRAM)</span>
+                <span id="pt-bank-count" class="mono">0 / 256w</span>
+              </div>
+              <div class="sram-track">
+                <div id="pt-bank-fill" class="sram-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <pre id="pt-pasm-view" class="code-preview"></pre>
+            <div class="pasm-footer">
+              <span id="pt-sha-text" class="mono small muted"></span>
+              <button id="btn-pt-copy-pasm" class="btn-sm" type="button">Copy .pasm</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ TAB 3: RECORDED TTIHP27A SIGNOFF & SDF RECEIPTS -->
+    <section id="panel-receipts" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-receipts">
+      <div class="boundary-strip boundary-recorded">
+        <span class="strip-tag tag-recorded">RECORDED SIMULATION &amp; SIGNOFF</span>
+        <span class="strip-copy" id="rec-epistemic"></span>
+      </div>
+
+      <!-- Die Identity + 3D GDS Callout -->
+      <section class="card receipt-hero">
+        <div class="receipt-hero-top">
+          <div>
+            <h2>Frozen <code>ttihp27a-rel1</code> Post-PnR &amp; SDF Qualification Package</h2>
+            <p class="muted" id="rec-subtitle"></p>
+          </div>
+          <a class="btn-3d btn-3d-lg" href="https://josusanmartin.com/wirelingo/" target="_blank" rel="noopener">
+            <span>Explore Routed GDS in 3D</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <div id="rec-gates" class="metrics-grid"></div>
+        <div id="rec-hashes" class="hash-grid mono"></div>
+      </section>
+
+      <!-- 4 Headline Slow-Corner SDF Experiment Cards -->
+      <section class="receipt-exp-grid" id="rec-experiments" aria-label="Slow-corner SDF experiments"></section>
+
+      <!-- OpenSTA Corner Closure Table -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Post-PnR OpenSTA Timing Closure (Zero Waivers)</h2>
+          <span class="mono muted">IHP SG13CMOS5L · LibreLane 3.1.0.dev4</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Corner</th>
+                <th>Clock Target</th>
+                <th>Non-Latch Setup Slack</th>
+                <th>Hold (0.10 ns unc.)</th>
+                <th>Hold Audit (0.25 ns unc.)</th>
+                <th>Setup/Hold Vio</th>
+                <th>DRC/LVS/Ant</th>
+              </tr>
+            </thead>
+            <tbody id="rec-sta-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 50 MHz Slow-Corner Speed Challenge Leaderboard -->
+      <section class="card">
+        <div class="card-head">
+          <h2>50.0 MHz Slow-Corner SDF Speed Challenge Leaderboard (14/14 Gate 3 PASS)</h2>
+          <span class="mono muted">bench/speed_challenge/LEADERBOARD.md · netlist 38deb232…</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Challenger</th>
+                <th>Active Wire (Mbit/s)</th>
+                <th>Framed (Mbit/s)</th>
+                <th>Host QSPI (Mbit/s)</th>
+                <th>Width</th>
+                <th>Cores / IMEM</th>
+                <th>Verified Integrity Check</th>
+              </tr>
+            </thead>
+            <tbody id="rec-speed-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Export Modal (MicroPython / .pasm) -->
+  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2 id="export-modal-title">Export Snippet</h2>
+        <button id="btn-modal-close" class="btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <pre id="export-modal-code" class="code-preview modal-code"></pre>
+      <div class="modal-actions">
+        <button id="btn-modal-copy" class="btn btn-primary" type="button">Copy to Clipboard</button>
+        <button id="btn-modal-download" class="btn btn-ghost" type="button">Download File</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

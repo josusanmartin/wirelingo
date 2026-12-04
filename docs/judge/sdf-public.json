@@ -1,6 +1,6 @@
 {
-  "public_gds_runs": [],
-  "gds_logs_artifacts": [],
+  "public_gds_runs": [47189724107],
+  "gds_logs_artifacts": [15788942268],
   "sdf_sha256_without_date": {
     "slow": "efb02abe2c609896e96c30603a03e9e37886b0136b1032c7540647b266bb5b1c",
     "typ": "55ad7f540522752b967ad717697dcad3aea32cbad6a90a4117f9fbac2073406e",

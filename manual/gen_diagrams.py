@@ -956,7 +956,7 @@ def gen_verification_pyramid() -> str:
         ("L7", "FPGA Fabric Bench", "Kria KV260 Hardware", "2-core v0.2: Linux USB host (32/32, 66k reads) + internal fabric Linux Eth bridge (no cable/PHY) · 3-core v0.3: fabric smoke + 193.6M QSPI", "am"),
         ("L6", "Post-Layout Signoff & SDF GL", "ttihp27a Routed GDS", "50 MHz slow (+68.7 ps) & 48 MHz (+900.7 ps) · 0.25 ns hold (+75.7 ps) · 10/10 precheck · SDF GL (pulse-teach, live-reload, I²C, BMC-8, 14/14 speed)", "c0"),
         ("L5", "Gate-Level Netlist Equiv", "Yosys / ABC / Liberty", "Routed ttihp27a netlist vs RTL: 10,754/10,754 proven (0 unproven) · ABC equiv · 59 cell types (50 comb = Liberty) · 9/9 planted mutants caught", "c1"),
-        ("L4", "Lean 4 Manual-Spec Proofs", "Lean 4.28 + Diff Sim", "118 theorems / 9 modules (0 sorry, std axioms; 4-deep FIFO uart_tx deadline) · Separate Python diff: 1,078 frames (4/4/4 & 3/3/8) · 23/23 negctrls", "hp"),
+        ("L4", "Lean 4 Manual-Spec Proofs", "Lean 4.28 + Diff Sim", "152 theorems / 11 modules (0 sorry, std axioms; 62 pulse-teach reply certs, 6 protocols, 4 wlcc certs, 8x4 Pareto) · 60/60 negctrls", "hp"),
         ("L3", "SymbiYosys Formal (k-Ind.)", "18 / 18 Formal Tasks", "FIFOs (depths 4 & 8 + rxf_head2), Host Port pin-ref (13/13 CDC mutants), Core invariants + host-FIFO reserve (16/16), Line Unit, pe_cg equiv", "c0"),
         ("L2", "Independent Hardcaml Port", "OCaml / Hardcaml v0.17", "Full-chip second RTL formally proved EQUIVALENT (10,763/10,763 3-core; 7,978/7,978 2-core; 10/10 mutants each) + 272M+ cycle parity + 33/33 self_check", "sr"),
         ("L1", "3-Core RTL + Mutation Suite", "Icarus / Cocotb / Sigrok", "Cycle-by-cycle random lockstep (PE_NCORES=3) · 419 planted bugs (367/367 CI at 2c97c15 + 52 added) · 19 candidate list + BMC-8 + 14 speed tests", "c2"),
@@ -1040,7 +1040,7 @@ def gen_hero_overview() -> str:
     p.append(box(24, 330, w - 48, 52, C["sl_fill"], C["rule"], 5, 1.0))
     metrics = [
         ("SIGNOFF & HOLD", "50 MHz (+69 ps) · +76 ps @ 0.25 ns"),
-        ("FORMAL & LEAN 4", "10,754 Equiv · 118 Lean · 18 SBY"),
+        ("FORMAL & LEAN 4", "10,754 Equiv · 152 Lean · 18 SBY"),
         ("DIGITAL SPEED (SDF)", "400M cont. RX · 1.0G burst FD"),
         ("EPISTEMIC STATUS", "Digital Proof & Layout (Not Fab'd)"),
     ]

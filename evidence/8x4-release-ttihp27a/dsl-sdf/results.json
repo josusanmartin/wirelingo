@@ -1,0 +1,449 @@
+{
+  "schema": "wirelingo.dsl_sdf_receipt.v1",
+  "compiler": "wlcc (OCaml 5.3 / wirelingo_dsl)",
+  "silicon_release": "ttihp27a-rel1",
+  "clock_mhz": 50.0,
+  "clock_period_ns": 20.0,
+  "sdf_corner": "nom_slow_1p08V_125C",
+  "sdf_mtm": "typ",
+  "tb_ext_delay_ns": 4,
+  "netlist_sha256": "38deb232f35d7ca09745efc0ba0fa704923ee81f4925746bcc12c2ad0d9da71a",
+  "sdf_date_zeroed_sha256": "efb02abe2c609896e96c30603a03e9e37886b0136b1032c7540647b266bb5b1c",
+  "pdk_revision": "89d42ee6d2fd9b50b86a1aada6fee6673c3e6008",
+  "pdk_models_sha256": {
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_io/verilog/sg13cmos5l_io.v": "ae986803821a9d6c3af9c221c33c3aa58ca23c283d3ad93ed4b3a2c45d6ccb4d",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_udp.v": "5491a3edf7468792b5222e7abe057e0583a407c01b2086d4fd44a55b6cf88055",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_stdcell.v": "485945f1b167daa68354548f46c95bdbff7d931516fc5b4edd47f2e2cd555735",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog/RM_IHPSG13_1P_core_behavioral_bm_bist.v": "d0a6258f8e9c93d1d5b1f78c0a1d66f30d28b1ad8037e5e07f53d1a4e3670b12",
+    "ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog/RM_IHPSG13_1P_256x32_c2_bm_bist.v": "074beaf0e84f5ed4f770b2304cf1907a2252ac20d550b8a219c7df1278687bb2"
+  },
+  "simulator": "Icarus Verilog 14.0 (devel) (-gspecify -ginterconnect) + cocotb 2.1.0.dev0",
+  "dune_dsl_tests_passed": 30,
+  "dune_dsl_tests_total": 30,
+  "dual_asm_parity_passed": 4,
+  "dual_asm_parity_total": 4,
+  "cycle_model_passed": 4,
+  "cycle_model_total": 4,
+  "rtl_passed": 4,
+  "rtl_total": 4,
+  "slow_sdf_passed": 4,
+  "slow_sdf_total": 4,
+  "all_sdf_delayed": true,
+  "protocols": {
+    "uart_tx": {
+      "source": "ocaml/dsl/examples/uart_tx.wld",
+      "words": 4,
+      "bank_capacity": 256,
+      "words_hex": [
+        "0x2e3a0000",
+        "0x44380007",
+        "0x18020001",
+        "0x00318002"
+      ],
+      "dual_asm_parity": true,
+      "ref_firmware_word_exact": true,
+      "deadline_cert": {
+        "cert_kind": "CERT",
+        "budget": "frame",
+        "lean_check_cert_ok": true,
+        "claimed_ticks": [
+          72,
+          72
+        ],
+        "claimed_clk": [
+          144,
+          144
+        ],
+        "cert_file": "uart_tx.cert.json",
+        "cert_sha256": "0fe8c279f69196cf4cffdc333176761b3a7110a14b238166bcff7d9f04ae6bc9"
+      },
+      "cycle_model": {
+        "bytes": 16,
+        "framing_errors": 0,
+        "nominal_bit_ns": 320.0,
+        "max_edge_err_ns": 0.0
+      },
+      "rtl_50mhz": {
+        "protocol": "uart_tx",
+        "core": 0,
+        "words": 4,
+        "bytes_verified": 8,
+        "framing_errors": 0,
+        "nominal_bit_ps": 320000,
+        "max_edge_err_ps": 0,
+        "max_edge_err_pct": 0.0,
+        "clk_to_pin_ps": [
+          0,
+          0
+        ],
+        "sdf_delayed": false,
+        "pass": true
+      },
+      "slow_sdf_50mhz": {
+        "protocol": "uart_tx",
+        "core": 0,
+        "words": 4,
+        "bytes_verified": 8,
+        "framing_errors": 0,
+        "nominal_bit_ps": 320000,
+        "max_edge_err_ps": 280,
+        "max_edge_err_pct": 0.0875,
+        "clk_to_pin_ps": [
+          5298,
+          5578
+        ],
+        "sdf_delayed": true,
+        "pass": true
+      }
+    },
+    "spi_master": {
+      "source": "ocaml/dsl/examples/spi_master.wld",
+      "words": 2,
+      "bank_capacity": 256,
+      "words_hex": [
+        "0x180a0001",
+        "0x140a0001"
+      ],
+      "dual_asm_parity": true,
+      "ref_firmware_word_exact": true,
+      "deadline_cert": {
+        "cert_kind": "PHASE_CERT",
+        "budget": "sck_lo",
+        "lean_check_cert_ok": true,
+        "claimed_ticks": [
+          2,
+          2
+        ],
+        "claimed_clk": [
+          4,
+          4
+        ],
+        "cert_file": "spi_master.cert.json",
+        "cert_sha256": "0fdc6ef272fdde33726f61aa981f15d088aa21a3e2b8ad3c951583160f6c7e7a",
+        "sdf_core": 2,
+        "sdf_core_cert_file": "spi_master_core2.cert.json",
+        "sdf_core_cert_sha256": "01d1e374e3dee4bcf6c7cb13ae0ee1c49739e387cf7a1e34301e793deae54793"
+      },
+      "cycle_model": {
+        "bytes": 6,
+        "sck_high_ns": [
+          80.0,
+          80.0
+        ],
+        "sck_low_ns": [
+          80.0,
+          80.0
+        ],
+        "max_phase_err_ns": 0.0
+      },
+      "rtl_50mhz": {
+        "protocol": "spi_master",
+        "core": 2,
+        "words": 2,
+        "bytes_exchanged": 6,
+        "sck_pulses": 48,
+        "nominal_phase_ps": 80000,
+        "sck_high_ps": [
+          80000,
+          80000
+        ],
+        "sck_low_ps": [
+          80000,
+          80000
+        ],
+        "max_phase_err_ps": 0,
+        "max_phase_err_pct": 0.0,
+        "clk_to_pin_ps": [
+          0,
+          0
+        ],
+        "sdf_delayed": false,
+        "pass": true
+      },
+      "slow_sdf_50mhz": {
+        "protocol": "spi_master",
+        "core": 2,
+        "words": 2,
+        "bytes_exchanged": 6,
+        "sck_pulses": 48,
+        "nominal_phase_ps": 80000,
+        "sck_high_ps": [
+          79860,
+          79860
+        ],
+        "sck_low_ps": [
+          80140,
+          80140
+        ],
+        "max_phase_err_ps": 140,
+        "max_phase_err_pct": 0.175,
+        "clk_to_pin_ps": [
+          4809,
+          4949
+        ],
+        "sdf_delayed": true,
+        "pass": true
+      }
+    },
+    "ws2812": {
+      "source": "ocaml/dsl/examples/ws2812.wld",
+      "words": 4,
+      "bank_capacity": 256,
+      "words_hex": [
+        "0x18a80001",
+        "0x04988003",
+        "0x04980000",
+        "0x309c1000"
+      ],
+      "dual_asm_parity": true,
+      "ref_firmware_word_exact": null,
+      "deadline_cert": {
+        "cert_kind": "PHASE_CERT",
+        "budget": "bit_loop_post_refill",
+        "lean_check_cert_ok": true,
+        "claimed_ticks": [
+          62,
+          62
+        ],
+        "claimed_clk": [
+          62,
+          62
+        ],
+        "cert_file": "ws2812.cert.json",
+        "cert_sha256": "67d78de45d0c5a1c5f92e08c0f79a9035fa6d7199a92870b84aaf3774c177d37"
+      },
+      "cycle_model": {
+        "leds": 4,
+        "bits": 96,
+        "t0h_ns": [
+          400.0,
+          400.0
+        ],
+        "t1h_ns": [
+          800.0,
+          800.0
+        ],
+        "t0l_ns": [
+          840.0,
+          840.0
+        ],
+        "t1l_ns": [
+          440.0,
+          440.0
+        ],
+        "period_ns": [
+          1240.0,
+          1240.0
+        ],
+        "max_err_ns": 0.0
+      },
+      "rtl_50mhz": {
+        "protocol": "ws2812",
+        "core": 0,
+        "words": 4,
+        "leds_verified": 3,
+        "bits_verified": 72,
+        "t0h_ps": [
+          400000,
+          400000
+        ],
+        "t1h_ps": [
+          800000,
+          800000
+        ],
+        "t0l_ps": [
+          840000,
+          840000
+        ],
+        "t1l_ps": [
+          440000,
+          440000
+        ],
+        "period_ps": [
+          1240000,
+          1240000
+        ],
+        "max_err_ps": 0,
+        "max_err_pct": 0.0,
+        "clk_to_pin_ps": [
+          0,
+          0
+        ],
+        "sdf_delayed": false,
+        "pass": true
+      },
+      "slow_sdf_50mhz": {
+        "protocol": "ws2812",
+        "core": 0,
+        "words": 4,
+        "leds_verified": 3,
+        "bits_verified": 72,
+        "t0h_ps": [
+          399720,
+          399720
+        ],
+        "t1h_ps": [
+          799720,
+          799720
+        ],
+        "t0l_ps": [
+          840280,
+          840280
+        ],
+        "t1l_ps": [
+          440280,
+          440280
+        ],
+        "period_ps": [
+          1240000,
+          1240000
+        ],
+        "max_err_ps": 280,
+        "max_err_pct": 0.07,
+        "clk_to_pin_ps": [
+          5298,
+          5578
+        ],
+        "sdf_delayed": true,
+        "pass": true
+      }
+    },
+    "dshot600": {
+      "source": "ocaml/dsl/examples/dshot600.wld",
+      "words": 24,
+      "bank_capacity": 256,
+      "words_hex": [
+        "0x28000000",
+        "0x30000e00",
+        "0x30010e00",
+        "0x4802afff",
+        "0x30008400",
+        "0x48066004",
+        "0x48044002",
+        "0x30018400",
+        "0x4806e008",
+        "0x48044003",
+        "0x4802600f",
+        "0x4805a004",
+        "0x48038001",
+        "0x30038400",
+        "0x18040010",
+        "0x4002000f",
+        "0x1c008001",
+        "0x04e88417",
+        "0x34f41000",
+        "0x309c1000",
+        "0x00018810",
+        "0x400101f2",
+        "0x00018416",
+        "0x01900014"
+      ],
+      "dual_asm_parity": true,
+      "ref_firmware_word_exact": null,
+      "deadline_cert": {
+        "cert_kind": "PHASE_CERT",
+        "budget": "frame_total",
+        "lean_check_cert_ok": true,
+        "claimed_ticks": [
+          1844,
+          1844
+        ],
+        "claimed_clk": [
+          1844,
+          1844
+        ],
+        "cert_file": "dshot600.cert.json",
+        "cert_sha256": "65d5f8182f8fa8c4d29758f2d877ce28689de3e54a350f8746622ba6bd4df27d",
+        "sdf_core": 1,
+        "sdf_core_cert_file": "dshot600_core1.cert.json",
+        "sdf_core_cert_sha256": "037681e5fea4bc3415abacb383bee35f2ed038d585087ef8fc42de785c64a755"
+      },
+      "cycle_model": {
+        "frames_sent": 8,
+        "frames_decoded": 9,
+        "t0h_ns": [
+          620.0,
+          620.0
+        ],
+        "t1h_ns": [
+          1240.0,
+          1240.0
+        ],
+        "bit_ns": [
+          1660.0,
+          1660.0
+        ],
+        "frame_period_ns": [
+          36880.0,
+          36880.0
+        ],
+        "max_spec_err_ns": 10.0,
+        "max_quantized_err_ns": 0.0
+      },
+      "rtl_50mhz": {
+        "protocol": "dshot600",
+        "core": 1,
+        "words": 24,
+        "frames_verified": 4,
+        "repeat_verified": true,
+        "t0h_ps": [
+          620000,
+          620000
+        ],
+        "t1h_ps": [
+          1240000,
+          1240000
+        ],
+        "bit_ps": [
+          1660000,
+          1660000
+        ],
+        "frame_period_ps": [
+          36880000,
+          36880000
+        ],
+        "max_quantized_err_ps": 0,
+        "max_quantized_err_pct": 0.0,
+        "max_spec_err_ns": 10.0,
+        "clk_to_pin_ps": [
+          0,
+          0
+        ],
+        "sdf_delayed": false,
+        "pass": true
+      },
+      "slow_sdf_50mhz": {
+        "protocol": "dshot600",
+        "core": 1,
+        "words": 24,
+        "frames_verified": 4,
+        "repeat_verified": true,
+        "t0h_ps": [
+          619720,
+          619720
+        ],
+        "t1h_ps": [
+          1239720,
+          1239720
+        ],
+        "bit_ps": [
+          1660000,
+          1660000
+        ],
+        "frame_period_ps": [
+          36880000,
+          36880000
+        ],
+        "max_quantized_err_ps": 280,
+        "max_quantized_err_pct": 0.0452,
+        "max_spec_err_ns": 10.28,
+        "clk_to_pin_ps": [
+          5298,
+          5578
+        ],
+        "sdf_delayed": true,
+        "pass": true
+      }
+    }
+  }
+}

@@ -3,4 +3,4 @@
  (modes js)
  (enabled_if
   (= %{profile} jsoo))
- (libraries wirelingo_asm wirelingo_sim wirelingo_pulse js_of_ocaml zarith_stubs_js))
+ (libraries wirelingo_asm wirelingo_sim wirelingo_pulse wirelingo_dsl js_of_ocaml zarith_stubs_js))

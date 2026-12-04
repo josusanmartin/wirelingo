@@ -79,7 +79,7 @@
 <text x="38" y="369" class="mono" font-size="10.6" font-weight="700" fill="#141923">50 MHz (+69 ps) · +76 ps @ 0.25 ns</text>
 <line x1="291" y1="338" x2="291" y2="374" stroke="#CBD5E1" stroke-width="1"/>
 <text x="303" y="349" class="kicker" fill="#475569">FORMAL &amp; LEAN 4</text>
-<text x="303" y="369" class="mono" font-size="10.6" font-weight="700" fill="#141923">10,754 Equiv · 118 Lean · 18 SBY</text>
+<text x="303" y="369" class="mono" font-size="10.6" font-weight="700" fill="#141923">10,754 Equiv · 152 Lean · 18 SBY</text>
 <line x1="556" y1="338" x2="556" y2="374" stroke="#CBD5E1" stroke-width="1"/>
 <text x="568" y="349" class="kicker" fill="#475569">DIGITAL SPEED (SDF)</text>
 <text x="568" y="369" class="mono" font-size="10.6" font-weight="700" fill="#141923">400M cont. RX · 1.0G burst FD</text>

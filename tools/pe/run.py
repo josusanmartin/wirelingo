@@ -13,7 +13,8 @@ pins always are); --vcd writes the pins for GTKWave or PulseView.
 
 Pins are named as in the assembler: uo0..uo6, uio0..uio7, or p0..p14.
 The other program options are python -m pe.export's (--define, --clkdiv,
---out-pins, ...). What this prints is model evidence, not a measurement.
+--out-pins, --crc, --crc-ctrl, --crc-poly, --crc-poly-hi, --crc-init, ...).
+What this prints is model evidence, not a measurement.
 """
 import argparse
 import bisect
@@ -151,6 +152,8 @@ def main(argv=None):
     state = "FAULT" if core.fault else "halted" if core.halted else "stalled" if core.stalled else "running"
     line = dict(prog.source_lines).get(core.pc - base, "?").split(";")[0].strip()
     print(f"core {a.core}: {state} at address {core.pc} (`{line}`)")
+    if export.resolve_crc_writes(a):
+        print(f"crc: {core.crc:08x}")
     if a.vcd:
         tr = sigrok.Trace()
         for t, p, b in sorted((t, p, b) for p in shown for t, b in edges[p]):
