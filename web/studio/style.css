@@ -1661,6 +1661,337 @@ input:focus, select:focus, textarea:focus {
   background: var(--chrome);
 }
 
+/* Run status feedback & dirty/modified indicators (flat, zero neon) */
+.run-status {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.run-status.ok { color: var(--ok); }
+.run-status.dirty { color: var(--warn); font-weight: 500; }
+.run-status.err { color: var(--danger); font-weight: 500; }
+
+.btn-primary.btn-dirty {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.btn-primary.btn-dirty:hover:not(:disabled) {
+  background: #1e40af;
+  border-color: #1e40af;
+}
+
+.btn-primary.btn-ran {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #ffffff;
+}
+
+.analyzer-pane.scope-flash .scope-head {
+  background: var(--ok-bg);
+  transition: background 0.15s ease;
+}
+
+.canvas-wrap.is-dirty {
+  opacity: 0.72;
+}
+
+/* Pulse-Teach Lab: Custom probes, Raw FIFO (.hex), FIFO drawer, interval table */
+.pt-custom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.pt-hex-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pt-status-strip {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 12px;
+  border-top: 1px solid var(--rule-soft);
+  background: var(--surface-sub);
+}
+
+.pt-status-strip .run-status {
+  margin-left: 0;
+}
+
+.pt-fifo-details {
+  padding: 0;
+}
+
+.pt-fifo-details summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  background: var(--chrome);
+  cursor: pointer;
+  list-style: none;
+}
+
+.pt-fifo-details summary > span:first-child {
+  margin-right: auto;
+}
+
+.pt-fifo-details summary::before {
+  content: "▸ ";
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.pt-fifo-details[open] summary::before {
+  content: "▾ ";
+}
+
+.pt-fifo-details[open] summary {
+  border-bottom: 1px solid var(--rule);
+}
+
+.pt-fifo-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+.pt-fifo-pre {
+  flex: 1;
+  max-height: 110px;
+  margin: 0;
+  border: 1px solid var(--rule-soft);
+  background: var(--surface-sub);
+}
+
+.pt-interval-wrap {
+  border-top: 1px solid var(--rule-soft);
+  border-bottom: 1px solid var(--rule);
+}
+
+.data-table-compact th,
+.data-table-compact td {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.data-table td.outside {
+  color: var(--danger);
+  font-weight: 600;
+  background: var(--danger-bg);
+}
+
+/* Tab 3: Interactive Recorded Post-Layout SDF SVG Trace Viewer */
+.rec-viewer-body {
+  padding: 12px 14px 14px;
+  background: var(--surface);
+}
+
+.rec-subhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.rec-subhead h3 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rec-subhead p {
+  margin: 0;
+  line-height: 1.45;
+  max-width: 92ch;
+}
+
+.rec-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.rec-svg-wrap {
+  border: 1px solid var(--rule);
+  background: #ffffff;
+  overflow-x: auto;
+}
+
+.rec-svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  font-family: var(--sans);
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+.rec-svg text.mono {
+  font-family: var(--mono);
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.rec-svg line.grid {
+  stroke: #e5e5df;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.rec-svg line.callout {
+  stroke: #8a8a82;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.rec-svg path.trace-taught {
+  fill: none;
+  stroke: #b45309;
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+.rec-svg path.trace-live {
+  fill: none;
+  stroke: #1d4ed8;
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+.rec-svg path.trace-bad {
+  fill: none;
+  stroke: #b91c1c;
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+.rec-svg rect.trace-win {
+  fill: #eff6ff;
+  stroke: #1d4ed8;
+  stroke-width: 1.25;
+}
+
+.rec-readout {
+  margin: 7px 0 9px;
+  line-height: 1.4;
+}
+
+.spec-strip-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  margin-bottom: 10px;
+}
+
+.spec-strip-6 .metric-v {
+  font-size: 13px;
+}
+
+.rec-bank-box {
+  border: 1px solid var(--rule);
+  background: var(--surface-sub);
+  padding: 8px 10px;
+}
+
+.rec-bank-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.rec-bank-bar {
+  display: flex;
+  height: 12px;
+  border: 1px solid var(--rule-strong);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.rec-bank-code { background: #1d4ed8; height: 100%; }
+.rec-bank-table { background: #0f766e; height: 100%; }
+
+.rec-bank-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 5px;
+  font-size: 10.5px;
+}
+
+.rec-leg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  vertical-align: middle;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.rec-leg-dot.code { background: #1d4ed8; }
+.rec-leg-dot.tbl { background: #0f766e; }
+.rec-leg-dot.free { background: #ffffff; }
+
+.rec-subcard {
+  border: 1px solid var(--rule);
+  background: var(--surface-sub);
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.rec-subcard-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.rec-reg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.rec-reg-cell {
+  padding: 3px 6px;
+  border: 1px solid var(--rule);
+  background: #ffffff;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.rec-reg-cell.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .spec-strip-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* Compact register readout slightly between 1240px and 1360px */
 @media (max-width: 1360px) and (min-width: 1240px) {
   .core-card { padding: 6px 6px; }

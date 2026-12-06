@@ -39,7 +39,8 @@
     wldOutTab: "pasm", // "pasm" | "cert" | "words"
 
     // Pulse-Teach Lab (Tab 2)
-    ptMode: "draw", // "draw" | "seed"
+    ptMode: "draw", // "draw" | "seed" | "custom" | "hex"
+    ptCodeTab: "pasm", // "pasm" | "words"
     ptDraw: {
       request: [34, 48, 30],
       turnaround: 62,
@@ -50,6 +51,15 @@
     ptLastData: null, // normalized view model for results panel
     ptSelectedTrialIdx: 0,
     ptDrag: null, // { kind: "req"|"ta"|"rep", idx, startX, origVal, pxPerTick }
+    ptRunSeq: 0,
+
+    // IDE run feedback & dirty tracking
+    runSeq: 0,
+    pasmDirty: false,
+    wldDirty: false,
+
+    // Recorded SDF trace viewer (Tab 3)
+    recordedTab: "pulse", // "pulse" | "reload" | "i2c"
   };
 
   let asmDebounceTimer = null;
@@ -600,9 +610,97 @@
     return res;
   }
 
+  const runFlashTimers = {};
+
+  function setRunStatus(elId, text, kind) {
+    const el = byId(elId);
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "run-status mono" + (kind ? " " + kind : "");
+  }
+
+  function markPasmDirty(reason) {
+    state.pasmDirty = true;
+    const expEl = byId("preset-expected");
+    if (expEl) expEl.textContent = "";
+    const btn = byId("btn-run-sim");
+    if (btn) btn.classList.add("btn-dirty");
+    const dirtyBadge = byId("scope-dirty-badge");
+    if (dirtyBadge && state.simResult) dirtyBadge.classList.remove("hidden");
+    const cw = byId("la-canvas-wrap");
+    if (cw && state.simResult) cw.classList.add("is-dirty");
+    const vcdBtn = byId("btn-export-vcd");
+    if (vcdBtn) {
+      vcdBtn.disabled = true;
+      vcdBtn.title = "Inputs modified — click Assemble & Run (Ctrl+Enter) to export updated .vcd";
+    }
+    setRunStatus("pasm-run-status", reason || "Modified — press Assemble & Run (Ctrl+↵)", "dirty");
+  }
+
+  function markWldDirty(reason) {
+    state.wldDirty = true;
+    const expEl = byId("preset-expected");
+    if (expEl) expEl.textContent = "";
+    const btn = byId("btn-wld-compile-run");
+    if (btn) btn.classList.add("btn-dirty");
+    setRunStatus("wld-run-status", reason || "Modified — press Compile & Run (Ctrl+↵)", "dirty");
+    invalidateSimResult(reason || "inputs edited — click Compile & Run");
+  }
+
+  function clearSimDirtyUi() {
+    state.pasmDirty = false;
+    state.wldDirty = false;
+    const pasmBtn = byId("btn-run-sim");
+    if (pasmBtn) pasmBtn.classList.remove("btn-dirty");
+    const wldBtn = byId("btn-wld-compile-run");
+    if (wldBtn) wldBtn.classList.remove("btn-dirty");
+    const dirtyBadge = byId("scope-dirty-badge");
+    if (dirtyBadge) dirtyBadge.classList.add("hidden");
+    const cw = byId("la-canvas-wrap");
+    if (cw) cw.classList.remove("is-dirty");
+    const vcdBtn = byId("btn-export-vcd");
+    if (vcdBtn) vcdBtn.title = "Export full-resolution 1 ps IEEE 1364 .vcd waveform";
+  }
+
+  function flashRunConfirmation(btnId, statusId, msg, userTriggered, flashScope) {
+    setRunStatus(statusId, msg, "ok");
+    if (!userTriggered) return;
+    const btn = byId(btnId);
+    if (btn) {
+      const lbl = btn.querySelector(".btn-run-label");
+      if (lbl) {
+        if (!lbl.dataset.origLabel) lbl.dataset.origLabel = lbl.textContent;
+        if (!btn.style.minWidth && btn.offsetWidth > 0) btn.style.minWidth = btn.offsetWidth + "px";
+        lbl.textContent = "Ran ✓";
+      }
+      btn.classList.remove("btn-dirty");
+      btn.classList.add("btn-ran");
+      clearTimeout(runFlashTimers[btnId]);
+      runFlashTimers[btnId] = setTimeout(() => {
+        btn.classList.remove("btn-ran");
+        btn.style.minWidth = "";
+        if (lbl && lbl.dataset.origLabel) lbl.textContent = lbl.dataset.origLabel;
+      }, 650);
+    }
+    if (flashScope) {
+      const pane = document.querySelector(".analyzer-pane");
+      if (pane) {
+        pane.classList.remove("scope-flash");
+        void pane.offsetWidth;
+        pane.classList.add("scope-flash");
+        clearTimeout(runFlashTimers._scope);
+        runFlashTimers._scope = setTimeout(() => pane.classList.remove("scope-flash"), 360);
+      }
+    }
+  }
+
   function invalidateSimResult(reason) {
     state.simResult = null;
     state.lastSimProject = null;
+    const dirtyBadge = byId("scope-dirty-badge");
+    if (dirtyBadge) dirtyBadge.classList.add("hidden");
+    const cw = byId("la-canvas-wrap");
+    if (cw) cw.classList.remove("is-dirty");
     const vcdBtn = byId("btn-export-vcd");
     if (vcdBtn) vcdBtn.disabled = true;
     const msg = reason ? String(reason) : "no valid simulation";
@@ -668,7 +766,9 @@
     mpyBtn.disabled = !(anyActive && allValid);
     if (vcdBtn) {
       const simValid = Boolean(state.simResult && state.simResult.ok);
-      vcdBtn.disabled = state.ideMode === "pasm" ? !(simValid && anyActive && allValid) : !simValid;
+      vcdBtn.disabled = state.ideMode === "pasm"
+        ? !(simValid && anyActive && allValid && !state.pasmDirty)
+        : !(simValid && !state.wldDirty);
     }
   }
 
@@ -816,13 +916,18 @@
     };
   }
 
-  function runMultiCoreSimFromProject(project, diagEl) {
+  function runMultiCoreSimFromProject(project, diagEl, opts) {
+    const userTriggered = Boolean(opts && opts.userTriggered);
+    const isWld = state.ideMode === "wld";
+    const statusId = isWld ? "wld-run-status" : "pasm-run-status";
+    const btnId = isWld ? "btn-wld-compile-run" : "btn-run-sim";
     const built = buildProjectSimSpec(project);
     if (!built.ok) {
       if (diagEl) {
         diagEl.className = "asm-diag diag-err";
         diagEl.textContent = "Config error: " + built.error;
       }
+      setRunStatus(statusId, "Fix error to run", "err");
       invalidateSimResult("config error");
       return false;
     }
@@ -845,10 +950,12 @@
           (e.line ? "Line " + e.line + ": " : "") +
           e.msg;
       }
+      setRunStatus(statusId, "Run failed", "err");
       invalidateSimResult("simulation failed");
       return false;
     }
 
+    clearSimDirtyUi();
     state.simResult = res;
     state.lastSimProject = deepClone(project);
     const vcdBtn = byId("btn-export-vcd");
@@ -865,6 +972,12 @@
       (s.sampleStride > 1 ? " · display stride " + s.sampleStride + " (VCD full 1×)" : "") +
       " · " + s.totalWords + "w · " + ms + " ms";
 
+    state.runSeq += 1;
+    const summaryMsg = userTriggered
+      ? "✓ Run #" + state.runSeq + " · " + s.cyclesRun + " cyc · " + ms + " ms"
+      : "Up to date · " + s.cyclesRun + " cyc · " + ms + " ms";
+    flashRunConfirmation(btnId, statusId, summaryMsg, userTriggered, true);
+
     updateZoomUi();
     renderAnalyzer();
     renderInspector();
@@ -874,7 +987,8 @@
     return true;
   }
 
-  function runMultiCoreSim() {
+  function runMultiCoreSim(userTriggered) {
+    const manual = userTriggered === true;
     saveCurrentCoreFieldsToState();
     const diagEl = byId("asm-diag");
 
@@ -886,13 +1000,14 @@
     } catch (err) {
       diagEl.className = "asm-diag diag-err";
       diagEl.textContent = "Config error: " + err.message;
+      setRunStatus("pasm-run-status", "Config error", "err");
       invalidateSimResult("config error");
       updateExportButtonsState();
       return false;
     }
 
     assembleAllCores();
-    return runMultiCoreSimFromProject(state.project, diagEl);
+    return runMultiCoreSimFromProject(state.project, diagEl, { userTriggered: manual });
   }
 
   function findInterestingSampleIndex(res) {
@@ -2119,10 +2234,14 @@
     };
   }
 
-  function compileAndRunWld() {
+  function compileAndRunWld(userTriggered) {
+    const manual = userTriggered === true;
     const diagEl = byId("wld-diag");
     const compiled = compileWldOnly();
-    if (!compiled || !compiled.ok) return false;
+    if (!compiled || !compiled.ok) {
+      setRunStatus("wld-run-status", "Compile error", "err");
+      return false;
+    }
 
     let txFifo = [];
     let maxCycles = 820;
@@ -2134,6 +2253,7 @@
     } catch (err) {
       diagEl.className = "asm-diag diag-err";
       diagEl.textContent = "Simulation config error: " + err.message;
+      setRunStatus("wld-run-status", "Config error", "err");
       invalidateSimResult("WLD config error");
       return false;
     }
@@ -2144,7 +2264,7 @@
     state.zoom = 1;
     state.panFrac = 0;
     state.cursorIdx = 0;
-    return runMultiCoreSimFromProject(wldProj, diagEl);
+    return runMultiCoreSimFromProject(wldProj, diagEl, { userTriggered: manual });
   }
 
   function loadCompiledWldIntoCoreEditor() {
@@ -2198,15 +2318,89 @@
     holdoutA: { request: [37, 64, 42], turnaround: 83, reply: [35, 47, 307], tolerance: 2 },
   };
 
-  function setPtMode(mode) {
-    state.ptMode = mode;
-    byId("pt-mode-draw").setAttribute("aria-pressed", String(mode === "draw"));
-    byId("pt-mode-seed").setAttribute("aria-pressed", String(mode === "seed"));
-    byId("pt-pane-draw").classList.toggle("hidden", mode !== "draw");
-    byId("pt-pane-seed").classList.toggle("hidden", mode !== "seed");
-    if (mode === "draw") {
+  function setPtMode(mode, autoRun) {
+    const validModes = ["draw", "seed", "custom", "hex"];
+    const next = validModes.includes(mode) ? mode : "draw";
+    state.ptMode = next;
+    for (const m of validModes) {
+      const btn = byId("pt-mode-" + m);
+      const pane = byId("pt-pane-" + m);
+      if (btn) btn.setAttribute("aria-pressed", String(m === next));
+      if (pane) pane.classList.toggle("hidden", m !== next);
+    }
+    if (next === "hex") {
+      const hexEl = byId("pt-hex-input");
+      const ev = window.WIRELINGO_RECORDED_EVIDENCE;
+      if (hexEl && !hexEl.value.trim() && ev && ev.archived_hex && ev.archived_hex.pulse_a) {
+        hexEl.value = ev.archived_hex.pulse_a;
+      }
+    }
+    if (next === "draw") {
       requestAnimationFrame(() => renderDrawCanvas());
     }
+    if (autoRun) {
+      runPulseTeach(false);
+    }
+  }
+
+  function setPtCodeTab(tab) {
+    state.ptCodeTab = tab === "words" ? "words" : "pasm";
+    const isPasm = state.ptCodeTab === "pasm";
+    const btnP = byId("pt-code-tab-pasm");
+    const btnW = byId("pt-code-tab-words");
+    if (btnP) btnP.setAttribute("aria-pressed", String(isPasm));
+    if (btnW) btnW.setAttribute("aria-pressed", String(!isPasm));
+    const copyBtn = byId("btn-pt-copy-pasm");
+    if (copyBtn) {
+      const lbl = isPasm ? "Copy .pasm" : "Copy words";
+      copyBtn.textContent = lbl;
+      copyBtn.dataset.origLabel = lbl;
+    }
+    renderPtCodeView();
+  }
+
+  function formatPtBankWords(d) {
+    if (!d) return "";
+    const rel = d.relocatedWordsHex && d.relocatedWordsHex.length ? d.relocatedWordsHex : null;
+    const raw = d.wordsHex && d.wordsHex.length ? d.wordsHex : null;
+    const words = rel || raw;
+    if (!words) return "; Machine words unavailable for this capture.";
+    const hdr = rel
+      ? "; Relocated Core 1 instruction SRAM words (Bank 1: 0x100..0x1FF)\n"
+      : "; Assembled Core 1 instruction words (base 0x000; relocate +0x100 for Bank 1)\n";
+    const base = rel ? 0x100 : 0x000;
+    return hdr + words
+      .map((w, i) => "+" + String(i).padStart(2, "0") + " (0x" + (base + i).toString(16).padStart(3, "0") + "):  0x" + String(w).replace(/^0x/i, ""))
+      .join("\n");
+  }
+
+  function renderPtCodeView() {
+    const view = byId("pt-pasm-view");
+    const d = state.ptLastData;
+    if (!view || !d) return;
+    if (state.ptCodeTab === "words") {
+      view.textContent = formatPtBankWords(d);
+    } else {
+      view.innerHTML = highlightPasmBlock(d.pasm);
+    }
+  }
+
+  function getPtBudget() {
+    const el = byId("pt-cycle-budget");
+    return parseIntClamped(el ? el.value : 100000, 100000, 1000, 500000);
+  }
+
+  function syncPtCustomProbes() {
+    const r0 = parseIntClamped(byId("pt-c-req0").value, 37, 18, 2000);
+    const r1 = parseIntClamped(byId("pt-c-req1").value, 54, 18, 2000);
+    const r2 = parseIntClamped(byId("pt-c-req2").value, 31, 18, 2000);
+    const tol = parseIntClamped(byId("pt-c-tol").value, 2, 0, 15);
+    byId("pt-c-pin0").value = String(r0 + tol);
+    byId("pt-c-pin1").value = String(Math.max(10, r1 - tol));
+    byId("pt-c-pin2").value = String(r2 + tol);
+    byId("pt-c-pout0").value = String(r0);
+    byId("pt-c-pout1").value = String(r1 + tol + 1);
+    byId("pt-c-pout2").value = String(r2);
   }
 
   function resizeIntervals(arr, highCount, defaultHi, defaultLo) {
@@ -2437,10 +2631,17 @@
     byId("pt-results").classList.add("hidden");
     byId("pt-score-strip").replaceChildren();
     byId("pt-trial-tbody").replaceChildren();
+    const ivBody = byId("pt-interval-tbody");
+    if (ivBody) ivBody.replaceChildren();
     byId("pt-windows-chips").replaceChildren();
     byId("pt-pasm-view").textContent = "";
     byId("pt-sha-text").textContent = "";
     byId("pt-trial-badge").textContent = "";
+    const fifoView = byId("pt-raw-fifo-view");
+    if (fifoView) fifoView.textContent = "";
+    const fifoMeta = byId("pt-raw-fifo-meta");
+    if (fifoMeta) fifoMeta.textContent = "";
+    setRunStatus("pt-run-status", "Validation error", "err");
     const errEl = byId("pt-error");
     errEl.textContent = errMsg;
     errEl.classList.remove("hidden");
@@ -2454,9 +2655,22 @@
     return best + 4;
   }
 
-  function runPulseTeach() {
+  function buildAcceptanceWindows(req, tol) {
+    return (req || []).map((w, idx) => ({
+      index: idx,
+      level: idx % 2 === 0 ? "HIGH" : "LOW",
+      nominal: w,
+      min: w - tol,
+      max: w + tol,
+    }));
+  }
+
+  function runPulseTeach(userTriggered) {
+    const manual = userTriggered === true;
     const errEl = byId("pt-error");
     errEl.classList.add("hidden");
+    const budget = getPtBudget();
+    const t0 = performance.now();
 
     if (state.ptMode === "draw") {
       state.ptDraw.tolerance = parseIntClamped(byId("pt-draw-tol").value, 2, 0, 10);
@@ -2467,7 +2681,7 @@
         turnaround: d.turnaround,
         reply: d.reply,
         tolerance: d.tolerance,
-        maxCycles: 100000,
+        maxCycles: budget,
       });
       if (!res.ok) {
         clearPulseTeachResults("Pulse-Teach validation error: " + (res.message || "invalid timings"));
@@ -2487,6 +2701,9 @@
         wordCount: res.wordCount,
         maxWords: res.maxWords,
         captureCycles: res.captureCycles,
+        rawWordsHex: res.rawWordsHex || [],
+        wordsHex: res.wordsHex || [],
+        relocatedWordsHex: res.relocatedWordsHex || [],
         trials: res.trials,
         validPassed: res.validPassed,
         validTotal: res.validTotal,
@@ -2494,10 +2711,11 @@
         invalidTotal: res.invalidTotal,
         suiteValidText: res.validPassed + " / " + res.validTotal,
         suiteInvalidText: res.invalidPassed + " / " + res.invalidTotal,
+        truncated: Boolean(res.captureTruncated || (res.trials || []).some(t => t.truncated)),
       };
       state.ptSelectedTrialIdx = 0;
       renderPulseTeachResults();
-    } else {
+    } else if (state.ptMode === "seed") {
       const seedStr = byId("pt-seed-input").value.trim();
       if (!seedStr) {
         clearPulseTeachResults("Seed error: enter a decimal or 0x hex integer seed.");
@@ -2505,13 +2723,138 @@
       }
       const tol = parseIntClamped(byId("pt-seed-tol").value, 2, 0, 10);
       const sensorIdx = parseIntClamped(byId("pt-seed-sensor").value, 0, 0, 1);
-      const res = JSON.parse(window.WirelingoCore.pulseTeachSeedJson(seedStr, tol, 100000));
+      const res = JSON.parse(window.WirelingoCore.pulseTeachSeedJson(seedStr, tol, budget));
       if (!res.ok) {
         clearPulseTeachResults("Seed error: " + (res.message || "invalid seed"));
         return;
       }
       state.ptSeedResult = res;
       selectSeedSensor(sensorIdx);
+    } else if (state.ptMode === "custom") {
+      const req = [
+        parseIntClamped(byId("pt-c-req0").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-req1").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-req2").value, -1, -1, 2000),
+      ];
+      const ta = parseIntClamped(byId("pt-c-ta").value, -1, -1, 2000);
+      const rep = [
+        parseIntClamped(byId("pt-c-rep0").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-rep1").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-rep2").value, -1, -1, 2000),
+      ];
+      const tol = parseIntClamped(byId("pt-c-tol").value, 2, 0, 15);
+      const pin = [
+        parseIntClamped(byId("pt-c-pin0").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-pin1").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-pin2").value, -1, -1, 2000),
+      ];
+      const pout = [
+        parseIntClamped(byId("pt-c-pout0").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-pout1").value, -1, -1, 2000),
+        parseIntClamped(byId("pt-c-pout2").value, -1, -1, 2000),
+      ];
+      if ([...req, ta, ...rep, ...pin, ...pout].some(v => v <= 0)) {
+        clearPulseTeachResults("Custom probe error: all pulse widths and turnaround must be positive integers.");
+        return;
+      }
+      const res = JSON.parse(window.WirelingoCore.pulseTeachCustomJson(req, ta, rep, tol, pin, pout, budget));
+      if (!res.ok) {
+        clearPulseTeachResults("Custom timing rejected: " + (res.message || "invalid timings"));
+        return;
+      }
+      const trials = [res.in_trial, res.out_trial];
+      const validTrials = trials.filter(t => t.expect_reply);
+      const invalidTrials = trials.filter(t => !t.expect_reply);
+      const validPassed = validTrials.filter(t => t.passed).length;
+      const invalidPassed = invalidTrials.filter(t => t.passed).length;
+      const slotNote = (res.in_trial.expect_reply && !res.out_trial.expect_reply)
+        ? ""
+        : " · check probe slots";
+      state.ptSeedResult = null;
+      state.ptLastData = {
+        mode: "custom",
+        title: "Custom probes (±" + tol + "t)" + slotNote,
+        learned: res.learned,
+        tolerance: tol,
+        quietTicks: res.quiet_ticks,
+        requestGapTicks: res.request_gap_ticks,
+        windows: buildAcceptanceWindows(res.learned.request, tol),
+        pasm: res.pasm,
+        sha256: res.assembly_sha256,
+        wordCount: res.code_words,
+        maxWords: res.bank_words,
+        captureCycles: res.capture_cycles,
+        rawWordsHex: res.raw_words_hex || [],
+        wordsHex: res.words_hex || [],
+        relocatedWordsHex: res.relocated_words_hex || [],
+        trials,
+        validPassed,
+        validTotal: validTrials.length,
+        invalidPassed,
+        invalidTotal: invalidTrials.length,
+        suiteValidText: validPassed + " / " + validTrials.length,
+        suiteInvalidText: invalidPassed + " / " + invalidTrials.length,
+        truncated: Boolean(res.capture_truncated || res.in_trial.truncated || res.out_trial.truncated),
+      };
+      state.ptSelectedTrialIdx = 0;
+      renderPulseTeachResults();
+    } else if (state.ptMode === "hex") {
+      const hexText = byId("pt-hex-input").value.trim();
+      if (!hexText) {
+        clearPulseTeachResults("FIFO hex error: paste one or more 32-bit hexadecimal la_capture words.");
+        return;
+      }
+      const tol = parseIntClamped(byId("pt-hex-tol").value, 2, 0, 15);
+      const res = JSON.parse(window.WirelingoCore.pulseTeachDecodeHexJson(hexText, tol, budget));
+      if (!res.ok) {
+        clearPulseTeachResults("Capture rejected by pe.la / pe.pulse_teach: " + (res.message || "invalid capture"));
+        return;
+      }
+      const trials = [res.in_trial, res.out_trial];
+      const validTrials = trials.filter(t => t.expect_reply);
+      const invalidTrials = trials.filter(t => !t.expect_reply);
+      const validPassed = validTrials.filter(t => t.passed).length;
+      const invalidPassed = invalidTrials.filter(t => t.passed).length;
+      state.ptSeedResult = null;
+      state.ptLastData = {
+        mode: "hex",
+        title: "Decoded raw FIFO capture (" + (res.raw_words_hex || []).length + "w, ±" + tol + "t)",
+        learned: res.learned,
+        tolerance: tol,
+        quietTicks: res.quiet_ticks,
+        requestGapTicks: res.request_gap_ticks,
+        windows: buildAcceptanceWindows(res.learned.request, tol),
+        pasm: res.pasm,
+        sha256: res.assembly_sha256,
+        wordCount: res.code_words,
+        maxWords: res.bank_words,
+        captureCycles: null,
+        rawWordsHex: res.raw_words_hex || [],
+        wordsHex: res.words_hex || [],
+        relocatedWordsHex: res.relocated_words_hex || [],
+        trials,
+        validPassed,
+        validTotal: validTrials.length,
+        invalidPassed,
+        invalidTotal: invalidTrials.length,
+        suiteValidText: validPassed + " / " + validTrials.length,
+        suiteInvalidText: invalidPassed + " / " + invalidTrials.length,
+        truncated: Boolean(res.in_trial.truncated || res.out_trial.truncated),
+      };
+      state.ptSelectedTrialIdx = 0;
+      renderPulseTeachResults();
+    }
+
+    const ms = Math.round(performance.now() - t0);
+    if (state.ptLastData) {
+      state.ptRunSeq += 1;
+      const d = state.ptLastData;
+      const prefix = manual ? "✓ Run #" + state.ptRunSeq : "Up to date";
+      const statusMsg =
+        prefix + " · " + d.wordCount + "/" + d.maxWords + " words · " +
+        d.suiteValidText + " valid · " + d.suiteInvalidText + " silent" +
+        (d.truncated ? " · CYCLE BUDGET HIT" : "") + " · " + ms + " ms";
+      flashRunConfirmation("btn-pt-run", "pt-run-status", statusMsg, manual, false);
     }
   }
 
@@ -2520,13 +2863,6 @@
     if (!res) return;
     const sr = res.sensors[sensorIdx] || res.sensors[0];
     const tol = res.tolerance_ticks;
-    const windows = sr.learned.request.map((w, idx) => ({
-      index: idx,
-      level: idx % 2 === 0 ? "HIGH" : "LOW",
-      nominal: w,
-      min: w - tol,
-      max: w + tol,
-    }));
     state.ptLastData = {
       mode: "seed",
       title: "Seed " + res.seed_decimal + " · Sensor " + sr.sensor,
@@ -2534,12 +2870,15 @@
       tolerance: tol,
       quietTicks: sr.quiet_ticks,
       requestGapTicks: sr.request_gap_ticks,
-      windows,
+      windows: buildAcceptanceWindows(sr.learned.request, tol),
       pasm: sr.pasm,
       sha256: sr.assembly_sha256,
       wordCount: sr.code_words,
       maxWords: sr.bank_words,
       captureCycles: sr.capture_cycles,
+      rawWordsHex: sr.raw_words_hex || [],
+      wordsHex: sr.words_hex || [],
+      relocatedWordsHex: sr.relocated_words_hex || [],
       trials: sr.trials,
       validPassed: sr.valid_passed,
       validTotal: sr.valid_total,
@@ -2547,6 +2886,7 @@
       invalidTotal: sr.invalid_total,
       suiteValidText: res.valid_passed + " / " + res.valid_total + " (A+B)",
       suiteInvalidText: res.invalid_passed + " / " + res.invalid_total + " (A+B)",
+      truncated: Boolean(sr.capture_truncated || (sr.trials || []).some(t => t.truncated)),
     };
     const exactIdx = sr.trials.findIndex(t => t.label === "exact");
     state.ptSelectedTrialIdx = exactIdx >= 0 ? exactIdx : 0;
@@ -2560,9 +2900,13 @@
     byId("btn-pt-open-ide").disabled = false;
     byId("btn-pt-copy-pasm").disabled = false;
 
-    const validAll = d.validPassed === d.validTotal && d.validTotal > 0;
-    const invalidAll = d.invalidPassed === d.invalidTotal && d.invalidTotal > 0;
-    const allTrialsOk = validAll && invalidAll;
+    const validAll = d.validPassed === d.validTotal && (d.validTotal > 0 || d.mode === "custom");
+    const invalidAll = d.invalidPassed === d.invalidTotal && (d.invalidTotal > 0 || d.mode === "custom");
+    const allTrialsOk = validAll && invalidAll && !d.truncated && d.trials.every(t => t.passed);
+    const capTitle = d.mode === "hex" ? "Decoded FIFO Input" : "Core 0 la_capture";
+    const capVal = d.mode === "hex"
+      ? (d.rawWordsHex.length + " FIFO words")
+      : (d.captureCycles + " clocks");
     const score = byId("pt-score-strip");
     score.innerHTML =
       '<div class="metric-box"><div class="metric-k">Valid Replies Matched</div><div class="metric-v ' + (validAll ? "ok" : "err") + '">' +
@@ -2574,14 +2918,27 @@
       '<div class="metric-box"><div class="metric-k">Core 1 SRAM Footprint</div><div class="metric-v teal">' +
       d.wordCount + " / " + d.maxWords + " words" +
       '</div><div class="metric-sub">' + ((d.wordCount / d.maxWords) * 100).toFixed(1) + '% of private Bank 1</div></div>' +
-      '<div class="metric-box"><div class="metric-k">Core 0 la_capture</div><div class="metric-v amber">' +
-      d.captureCycles + " clocks" +
+      '<div class="metric-box"><div class="metric-k">' + capTitle + '</div><div class="metric-v amber">' +
+      escapeHtml(capVal) +
       '</div><div class="metric-sub">Learned TA ' + d.learned.turnaround + "t · Reply [" + d.learned.reply.join(",") + "]</div></div>";
+
+    const fifoWords = d.rawWordsHex || [];
+    const fifoDetails = byId("pt-fifo-details");
+    if (fifoDetails) {
+      fifoDetails.classList.toggle("hidden", fifoWords.length === 0);
+      const fifoMeta = byId("pt-raw-fifo-meta");
+      if (fifoMeta) {
+        fifoMeta.textContent = fifoWords.length + " words (pasteable into Raw FIFO .hex mode)";
+      }
+      const fifoView = byId("pt-raw-fifo-view");
+      if (fifoView) fifoView.textContent = fifoWords.join("\n");
+    }
 
     const trialBadge = byId("pt-trial-badge");
     trialBadge.className = (allTrialsOk ? "badge-ok" : "badge-err") + " mono";
     trialBadge.textContent =
-      d.validPassed + "/" + d.validTotal + " Valid · " + d.invalidPassed + "/" + d.invalidTotal + " Silent";
+      d.validPassed + "/" + d.validTotal + " Valid · " + d.invalidPassed + "/" + d.invalidTotal + " Silent" +
+      (d.truncated ? " · Budget hit" : "");
 
     // Learned acceptance windows chips
     const winEl = byId("pt-windows-chips");
@@ -2597,7 +2954,7 @@
     byId("pt-bank-count").textContent = d.wordCount + " / " + d.maxWords + "w";
     byId("pt-bank-fill").style.width = Math.min(100, (d.wordCount / d.maxWords) * 100) + "%";
     byId("pt-pasm-meta").textContent = d.title;
-    byId("pt-pasm-view").innerHTML = highlightPasmBlock(d.pasm);
+    renderPtCodeView();
     byId("pt-sha-text").textContent = "SHA-256: " + d.sha256;
 
     // Trial pass/fail table
@@ -2607,11 +2964,13 @@
       const row = document.createElement("tr");
       row.className = "clickable" + (idx === state.ptSelectedTrialIdx ? " row-selected" : "");
       const expText = tr.expect_reply ? "Reply" : "Silent";
-      const resBadge = tr.passed
+      const resBadge = tr.truncated
+        ? '<span class="badge-warn">BUDGET</span>'
+        : tr.passed
         ? '<span class="badge-ok">' + (tr.expect_reply ? "MATCH" : "SILENT") + "</span>"
         : '<span class="badge-err">FAIL</span>';
       row.innerHTML =
-        "<td>" + escapeHtml(tr.label) + "</td>" +
+        "<td>" + escapeHtml(trialLabel(tr.label)) + "</td>" +
         "<td>[" + tr.request_ticks.join(", ") + "]</td>" +
         "<td>" + expText + "</td>" +
         "<td>" + resBadge + "</td>";
@@ -2703,6 +3062,8 @@
       ctx.font = "500 10.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText("Strictly silent (0 edges — rejected)", padL + 14, 114);
     }
+    const ivBody = byId("pt-interval-tbody");
+    if (ivBody) renderTimingTable(ivBody, d.learned.request, tr.request_ticks, d.tolerance);
   }
 
   function openSynthesizedInIde() {
@@ -2743,7 +3104,7 @@
       title: "Synthesized Pulse-Teach Core 1 (" + d.title + ")",
       shortTitle: "Synthesized Pulse-Teach",
       description:
-        "Live Core 1 firmware synthesized in Tab 02 (" + d.wordCount + "/256 words, quiet=" + quietTicks +
+        "Live Core 1 firmware synthesized in Pulse-Teach Lab (" + d.wordCount + "/256 words, quiet=" + quietTicks +
         "t, gap=" + reqGapTicks + "t). Stimulus sends near-miss [" + nearMiss.join(",") +
         "] then exact [" + req.join(",") + "] on ui0.",
       expectedNote: "Simulating Core 1 trace...",
@@ -2822,6 +3183,362 @@
     }
     state.project.expectedNote = verdict;
     byId("preset-expected").textContent = verdict;
+  }
+
+  // =========================================================================
+  // Shared Timing Table & Recorded Post-Layout SDF SVG Trace Helpers
+  // =========================================================================
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+    if (text !== undefined) el.textContent = String(text);
+    return el;
+  }
+
+  function trialLabel(key) {
+    const m = /^outside_(\d+)_([+-]1)$/.exec(key);
+    if (m) return "Interval " + (Number(m[1]) + 1) + (m[2] === "-1" ? " too short (−1)" : " too long (+1)");
+    const map = {
+      exact: "Exact match",
+      lower_limit: "Lower limit (−tol)",
+      upper_limit: "Upper limit (+tol)",
+      recovered: "Recovered (reset-chip)",
+      other_sensor: "Other taught sensor",
+      truncated: "Truncated request",
+      extra_pulse: "Extra pulse (turnaround)",
+      in_tolerance_probe: "In-tolerance probe",
+      out_of_tolerance_probe: "Out-of-tolerance probe",
+    };
+    return map[key] || key;
+  }
+
+  function transitionsFromWidths(start, widths) {
+    const res = [start];
+    for (const w of widths) res.push(res[res.length - 1] + w);
+    return res;
+  }
+
+  function niceStep(span) {
+    const raw = Math.max(1, span / 6);
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [1, 2, 5, 10]) {
+      if (m * pow >= raw) return m * pow;
+    }
+    return 10 * pow;
+  }
+
+  function stepPath(edges, lowY, highY, xFn, xStart, xStop) {
+    let y = lowY;
+    let d = "M" + xStart.toFixed(1) + " " + y;
+    for (const t of edges) {
+      y = y === lowY ? highY : lowY;
+      d += " H" + xFn(t).toFixed(1) + " V" + y;
+    }
+    d += " H" + xFn(xStop).toFixed(1);
+    return d;
+  }
+
+  function renderVerifySvg(svg, learned, sentWidths, measuredReplyTicks, observedUntil, isViolation) {
+    svg.replaceChildren();
+    const taughtReq = transitionsFromWidths(0, learned.request);
+    const taughtRep = transitionsFromWidths(taughtReq[taughtReq.length - 1] + learned.turnaround, learned.reply);
+    const sentReq = transitionsFromWidths(0, sentWidths);
+    const maxEnd = Math.max(taughtRep[taughtRep.length - 1], observedUntil, sentReq[sentReq.length - 1] + 20) + 12;
+
+    const left = 154, right = 860, width = right - left;
+    const x = t => left + (t * width) / maxEnd;
+
+    svg.append(svgEl("title", {}, "Comparison of taught exchange and recorded Core 1 output"));
+    const step = niceStep(maxEnd);
+    for (let t = 0; t <= maxEnd; t += step) {
+      const px = x(t);
+      svg.append(
+        svgEl("line", { x1: px, x2: px, y1: 14, y2: 204, class: "grid" }),
+        svgEl("text", { x: px, y: 224, "text-anchor": "middle", class: "mono" }, t)
+      );
+    }
+    svg.append(svgEl("text", { x: 14, y: 224, class: "mono" }, "Core ticks"));
+
+    const rows = [
+      ["Taught request", taughtReq, taughtRep[taughtRep.length - 1], "trace-taught"],
+      ["Taught reply", taughtRep, taughtRep[taughtRep.length - 1], "trace-taught"],
+      ["Sent ui[0]", sentReq, observedUntil, isViolation ? "trace-bad" : "trace-live"],
+      ["Core 1 uo[0]", measuredReplyTicks, observedUntil, measuredReplyTicks.length ? "trace-live" : "trace-bad"],
+    ];
+
+    rows.forEach(([label, edges, stop, cls], i) => {
+      const low = 40 + 48 * i;
+      svg.append(
+        svgEl("text", { x: 14, y: low - 5 }, label),
+        svgEl("path", { d: stepPath(edges, low, low - 20, x, left - 6, stop), class: cls })
+      );
+    });
+  }
+
+  function renderTimingTable(tbody, taughtReq, sentReq, tol) {
+    tbody.replaceChildren();
+    const len = Math.max(taughtReq.length, sentReq.length);
+    for (let i = 0; i < len; i++) {
+      const want = taughtReq[i];
+      const got = sentReq[i];
+      const outside = want === undefined || got === undefined || Math.abs(want - got) > tol;
+      const tr = document.createElement("tr");
+      const name = (i % 2 ? "Low " : "High ") + (Math.floor(i / 2) + 1);
+      const range = want === undefined ? "—" : (want - tol) + "–" + (want + tol) + "t";
+      const sentText = got === undefined
+        ? "Missing"
+        : got + "t" + (outside ? (want === undefined ? " · extra" : " · outside") : "");
+      [name, want === undefined ? "—" : want + "t", range, sentText].forEach((val, j) => {
+        const td = document.createElement("td");
+        td.textContent = String(val);
+        if (j > 0) td.className = "mono";
+        if (j === 3 && outside) td.classList.add("outside");
+        tr.append(td);
+      });
+      tbody.append(tr);
+    }
+  }
+
+  function switchRecordedSubtab(which) {
+    const next = ["pulse", "reload", "i2c"].includes(which) ? which : "pulse";
+    state.recordedTab = next;
+    for (const k of ["pulse", "reload", "i2c"]) {
+      const btn = byId("rec-tab-" + k);
+      const pane = byId("rec-pane-" + k);
+      if (btn) {
+        btn.setAttribute("aria-selected", String(k === next));
+        btn.setAttribute("aria-pressed", String(k === next));
+      }
+      if (pane) pane.classList.toggle("hidden", k !== next);
+    }
+  }
+
+  function initRecordedSdfViewer() {
+    const ev = window.WIRELINGO_RECORDED_EVIDENCE;
+    const section = byId("recorded-sdf-viewer");
+    if (!ev || !section) return;
+
+    // 1. pulse-teach recorded slow-corner SDF
+    const pt = ev.pulse_teach;
+    const sSel = byId("rec-pulse-sensor");
+    const tSel = byId("rec-pulse-trial");
+    sSel.replaceChildren(...pt.images.map((_, i) => new Option("Sensor " + String.fromCharCode(65 + i), i)));
+
+    function renderRecPulse() {
+      const img = pt.images[Number(sSel.value)];
+      const item = img.trials[tSel.value];
+      const tol = pt.tolerance_ticks;
+      const sent = transitionsFromWidths(0, item.request_ticks);
+      const measuredTicks = item.reply_edges_ps_after_request.map(ps => sent[sent.length - 1] + ps / pt.clock_ps);
+      const obsTicks = sent[sent.length - 1] + item.observed_until_ps_after_request / pt.clock_ps;
+
+      byId("rec-pulse-source").textContent =
+        "seed " + pt.seed + " · " + img.code_words + "/256w · SHA-256 " + img.assembly_sha256.slice(0, 12);
+      renderVerifySvg(byId("svg-rec-pulse"), img, item.request_ticks, measuredTicks, obsTicks, !measuredTicks.length);
+      byId("rec-pulse-readout").textContent = measuredTicks.length
+        ? "Reply observed: taught turnaround " + img.turnaround + " ticks; slow-corner SDF output rose " +
+          (measuredTicks[0] - sent[sent.length - 1]).toFixed(2) + " ticks (" +
+          item.reply_edges_ps_after_request[0].toLocaleString() + " ps) after input fell (1 tick = " +
+          (pt.clock_ps / 1000).toFixed(3) + " ns)."
+        : "Reply stayed low: 0 output transitions observed through tick " + obsTicks.toFixed(0) +
+          " (" + item.observed_until_ps_after_request.toLocaleString() + " ps after request fall).";
+      renderTimingTable(byId("rec-pulse-table"), img.request, item.request_ticks, tol);
+    }
+
+    function populateRecPulseTrials() {
+      const trials = pt.images[Number(sSel.value)].trials;
+      tSel.replaceChildren(...Object.keys(trials).map(k => new Option(trialLabel(k), k)));
+      if (Object.prototype.hasOwnProperty.call(trials, "exact")) tSel.value = "exact";
+      renderRecPulse();
+    }
+
+    sSel.addEventListener("change", populateRecPulseTrials);
+    tSel.addEventListener("change", renderRecPulse);
+    populateRecPulseTrials();
+
+    // 2. live-reload recorded functional & slow-corner SDF
+    function renderRecReload() {
+      const corner = byId("rec-reload-corner").value;
+      const win = byId("rec-reload-window").value;
+      const cap = ev.live_reload[corner];
+      const loads = cap.loads;
+      const items = [
+        ["UART max error", cap.timing.uart_error_ps + " ps"],
+        ["SCL error (w1 / w2)", cap.timing.scl_error_ps.join(" / ") + " ps"],
+        ["Per-edge limit", cap.timing.limit_ps.toLocaleString() + " ps"],
+        ["UART payload", "0x" + cap.uart_bytes.slice(0, 8) + "…"],
+        ["I²C reads", cap.i2c.map(x => "0x" + x).join(", ")],
+        ["Core 2 loads", loads[0].target + " " + loads[0].words + "w → " + loads[1].target + " " + loads[1].words + "w"],
+      ];
+      byId("rec-reload-metrics").innerHTML = items
+        .map(([k, v]) => '<div class="metric-box"><div class="metric-k">' + escapeHtml(k) + '</div><div class="metric-v">' + escapeHtml(v) + "</div></div>")
+        .join("");
+
+      const allUart = cap.uart;
+      const allScl = [...cap.scl[0], ...cap.scl[1]];
+      let tMin = Math.min(allUart[0][0], allScl[0][0]);
+      let tMax = Math.max(allUart[allUart.length - 1][0], allScl[allScl.length - 1][0]);
+      if (win !== "all") {
+        const ld = loads[Number(win)];
+        const pad = (ld.end_ps - ld.start_ps) * 0.25;
+        tMin = ld.start_ps - pad;
+        tMax = ld.end_ps + pad;
+      }
+
+      const svg = byId("svg-rec-reload");
+      svg.replaceChildren();
+      const left = 148, right = 860, span = Math.max(1, tMax - tMin);
+      const x = t => left + ((t - tMin) * (right - left)) / span;
+
+      const stepUs = niceStep((tMax - tMin) / 1e6) * 1e6;
+      const t0Grid = Math.ceil(tMin / stepUs) * stepUs;
+      for (let t = t0Grid; t <= tMax; t += stepUs) {
+        const px = x(t);
+        svg.append(
+          svgEl("line", { x1: px, x2: px, y1: 14, y2: 184, class: "grid" }),
+          svgEl("text", { x: px, y: 204, "text-anchor": "middle", class: "mono" }, (t / 1e6).toFixed(0) + " µs")
+        );
+      }
+      svg.append(svgEl("text", { x: 14, y: 204, class: "mono" }, "Sim time"));
+
+      function buildLevelPath(pairs, lowY, highY) {
+        let cur = 1;
+        let d = "M" + (left - 6) + " " + highY;
+        for (const [t, lvl] of pairs) {
+          if (t < tMin) { cur = lvl; continue; }
+          if (t > tMax) break;
+          const px = x(t);
+          const yNext = lvl ? highY : lowY;
+          if (d === "M" + (left - 6) + " " + highY && cur === 0) d = "M" + (left - 6) + " " + lowY;
+          d += " H" + px.toFixed(1) + " V" + yNext;
+          cur = lvl;
+        }
+        d += " H" + right;
+        return d;
+      }
+
+      svg.append(
+        svgEl("text", { x: 14, y: 46 }, "Core 0 UART TX"),
+        svgEl("path", { d: buildLevelPath(allUart, 54, 28), class: "trace-live" }),
+        svgEl("text", { x: 14, y: 108 }, "Core 1 I²C SCL"),
+        svgEl("path", { d: buildLevelPath(allScl, 116, 90), class: "trace-taught" }),
+        svgEl("text", { x: 14, y: 164 }, "Core 2 SPI load")
+      );
+      loads.forEach(ld => {
+        if (ld.end_ps < tMin || ld.start_ps > tMax) return;
+        const x1 = Math.max(left, x(ld.start_ps));
+        const x2 = Math.min(right, x(ld.end_ps));
+        const w = Math.max(2, x2 - x1);
+        const labelInside = w >= 72;
+        svg.append(
+          svgEl("rect", { x: x1, y: 144, width: w, height: 26, rx: 1, class: "trace-win" }),
+          svgEl("text", {
+            x: (x1 + x2) / 2,
+            y: labelInside ? 161 : 139,
+            "text-anchor": "middle",
+            class: "mono",
+          }, ld.target + " (" + ld.words + "w)")
+        );
+      });
+
+      byId("rec-reload-readout").textContent =
+        (corner === "slow" ? "Slow-corner SDF" : "Packaged functional netlist") +
+        ": Core 2 loaded SENT (" + loads[0].words + " words across " + loads[0].uart_edges +
+        " UART edges & " + loads[0].scl_edges + " SCL edges) and restored UART (" + loads[1].words +
+        " words across " + loads[1].uart_edges + " UART edges & " + loads[1].scl_edges +
+        " SCL edges) with max UART timing error " + cap.timing.uart_error_ps + " ps and 0 ps SCL error.";
+    }
+
+    byId("rec-reload-corner").addEventListener("change", renderRecReload);
+    byId("rec-reload-window").addEventListener("change", renderRecReload);
+    renderRecReload();
+
+    // 3. i2c-autonomous recorded functional & slow-corner SDF
+    const i2c = ev.i2c_autonomous;
+    const learnedEntries = Object.entries(i2c.learned).sort((a, b) => Number(a[0]) - Number(b[0]));
+    const i2cMetrics = [
+      ["Captured FIFO", i2c.captureWords + " words"],
+      ["Learned EEPROM", learnedEntries.length + " bytes"],
+      ["SRAM code", i2c.instructions + " words"],
+      ["Lookup table", i2c.tableWords.length + " words"],
+      ["I²C addr", "0x" + i2c.address.toString(16).toUpperCase()],
+      ["Recovery", i2c.recovery.length + " / " + i2c.recovery.length + " pass"],
+    ];
+    byId("rec-i2c-metrics").innerHTML = i2cMetrics
+      .map(([k, v]) => '<div class="metric-box"><div class="metric-k">' + escapeHtml(k) + '</div><div class="metric-v">' + escapeHtml(v) + "</div></div>")
+      .join("");
+
+    byId("rec-i2c-code").style.width = ((i2c.instructions * 100) / i2c.bankWords).toFixed(1) + "%";
+    byId("rec-i2c-table").style.width = ((i2c.tableWords.length * 100) / i2c.bankWords).toFixed(1) + "%";
+    byId("rec-i2c-bank-text").textContent =
+      i2c.instructions + " code + " + i2c.tableWords.length + " table = " +
+      (i2c.instructions + i2c.tableWords.length) + " / " + i2c.bankWords + " words (" +
+      (i2c.bankWords - i2c.instructions - i2c.tableWords.length) + " free)";
+
+    const recBody = byId("rec-i2c-recovery");
+    recBody.replaceChildren();
+    for (const r of i2c.recovery) {
+      const tr = document.createElement("tr");
+      [
+        r.field,
+        String(r.prefix_bits),
+        r.ending,
+        String(r.observed_clocks_before_boundary),
+        "0x" + r.read_byte.toString(16).toUpperCase().padStart(2, "0"),
+      ].forEach((val, idx) => {
+        const td = document.createElement("td");
+        td.textContent = val;
+        if (idx >= 3) td.className = "mono";
+        tr.append(td);
+      });
+      recBody.append(tr);
+    }
+
+    function renderRecI2cTransfer() {
+      const corner = byId("rec-i2c-corner").value;
+      const simRec = i2c.simulations[corner];
+      const sel = byId("rec-i2c-transfer");
+      if (!sel.options.length) {
+        simRec.transfers.forEach((xf, idx) => {
+          const rw = xf.rw === "W" ? "Write" : "Read";
+          const bytes = xf.data.map(b => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+          sel.append(new Option(
+            "#" + (idx + 1) + " " + rw + " 0x" + xf.addr.toString(16).toUpperCase() +
+            (xf.addr_ack ? ": " + bytes : " (NACK)"),
+            idx
+          ));
+        });
+        sel.value = "2";
+      }
+      const xf = simRec.transfers[Number(sel.value)];
+      const tm = simRec.timing;
+      byId("rec-i2c-transfer-info").textContent =
+        (xf.rw === "W" ? "Write" : "Read") + " 0x" + xf.addr.toString(16).toUpperCase() +
+        " · addr " + (xf.addr_ack ? "ACK" : "NACK") + " · [" +
+        xf.data.map(b => "0x" + b.toString(16).toUpperCase().padStart(2, "0")).join(", ") +
+        "] · end " + xf.end + " · " + (tm.period / 1e6).toFixed(2) + " µs period (400 kHz), tLOW " +
+        (tm.tLOW / 1e6).toFixed(2) + " µs, tHIGH " + (tm.tHIGH / 1e6).toFixed(2) + " µs.";
+
+      const regGrid = byId("rec-i2c-regs");
+      regGrid.replaceChildren();
+      const activeRegs = new Set(xf.registers || []);
+      for (const [regStr, byteVal] of learnedEntries) {
+        const reg = Number(regStr);
+        const div = document.createElement("div");
+        div.className = "rec-reg-cell" + (activeRegs.has(reg) ? " active" : "");
+        div.textContent = "0x" + reg.toString(16).toUpperCase().padStart(2, "0") + "=" +
+          byteVal.toString(16).toUpperCase().padStart(2, "0");
+        regGrid.append(div);
+      }
+    }
+
+    byId("rec-i2c-corner").addEventListener("change", renderRecI2cTransfer);
+    byId("rec-i2c-transfer").addEventListener("change", renderRecI2cTransfer);
+    renderRecI2cTransfer();
+
+    byId("rec-tab-pulse").addEventListener("click", () => switchRecordedSubtab("pulse"));
+    byId("rec-tab-reload").addEventListener("click", () => switchRecordedSubtab("reload"));
+    byId("rec-tab-i2c").addEventListener("click", () => switchRecordedSubtab("i2c"));
   }
 
   // =========================================================================
@@ -2965,32 +3682,34 @@
     });
     editor.addEventListener("input", () => {
       state.project.cores[state.selectedCore].source = editor.value;
-      byId("preset-expected").textContent = "";
+      markPasmDirty("Source edited — press Assemble & Run (Ctrl+↵)");
       updateEditorDecorations(false);
       clearTimeout(asmDebounceTimer);
       asmDebounceTimer = setTimeout(() => {
-        assembleCore(state.selectedCore);
+        const res = assembleCore(state.selectedCore);
         updateAsmStatusForSelectedCore();
         updateEditorDecorations(false);
+        if (res && !res.ok && !res.empty) {
+          setRunStatus("pasm-run-status", "Fix syntax error to run", "err");
+        }
       }, 180);
     });
     editor.addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-        e.preventDefault();
-        runMultiCoreSim();
-      } else if (e.key === "Tab") {
+      if (e.key === "Tab") {
         e.preventDefault();
         const s = editor.selectionStart;
         const end = editor.selectionEnd;
         editor.value = editor.value.slice(0, s) + "    " + editor.value.slice(end);
         editor.selectionStart = editor.selectionEnd = s + 4;
         state.project.cores[state.selectedCore].source = editor.value;
+        markPasmDirty("Source edited — press Assemble & Run (Ctrl+↵)");
         updateEditorDecorations(false);
       }
     });
 
     byId("core-enabled-chk").addEventListener("change", () => {
       state.project.cores[state.selectedCore].enabled = byId("core-enabled-chk").checked;
+      markPasmDirty("Core config changed — press Assemble & Run (Ctrl+↵)");
       assembleCore(state.selectedCore);
       updateAsmStatusForSelectedCore();
       updateEditorDecorations(false);
@@ -2998,6 +3717,7 @@
 
     const onCoreConfigInput = () => {
       saveCurrentCoreFieldsToState();
+      markPasmDirty("Inputs modified — press Assemble & Run (Ctrl+↵)");
       assembleCore(state.selectedCore);
       updateAsmStatusForSelectedCore();
       updateEditorDecorations(false);
@@ -3005,8 +3725,14 @@
     byId("core-tx-fifo").addEventListener("input", onCoreConfigInput);
     byId("core-defines").addEventListener("input", onCoreConfigInput);
     byId("core-clkdiv").addEventListener("input", onCoreConfigInput);
+    const onGlobalSimConfigChange = () => {
+      markPasmDirty("Sim config modified — press Assemble & Run (Ctrl+↵)");
+    };
+    byId("sim-max-cycles").addEventListener("input", onGlobalSimConfigChange);
+    byId("sim-clock-mhz").addEventListener("change", onGlobalSimConfigChange);
+    byId("sim-stimulus-json").addEventListener("input", onGlobalSimConfigChange);
 
-    byId("btn-run-sim").addEventListener("click", runMultiCoreSim);
+    byId("btn-run-sim").addEventListener("click", () => runMultiCoreSim(true));
     byId("btn-export-pasm").addEventListener("click", () => openExportModal("pasm"));
     byId("btn-export-mpy").addEventListener("click", () => openExportModal("mpy"));
     byId("btn-export-vcd").addEventListener("click", exportVcd);
@@ -3024,19 +3750,16 @@
     });
     wldEditor.addEventListener("input", () => {
       state.wldSource = wldEditor.value;
-      byId("preset-expected").textContent = "";
       updateWldEditorDecorations();
-      invalidateSimResult("source edited — click Compile & Run");
+      markWldDirty("source edited — click Compile & Run");
       clearTimeout(wldDebounceTimer);
       wldDebounceTimer = setTimeout(() => {
-        compileWldOnly();
+        const res = compileWldOnly();
+        if (res && !res.ok) setRunStatus("wld-run-status", "Compile error", "err");
       }, 220);
     });
     wldEditor.addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-        e.preventDefault();
-        compileAndRunWld();
-      } else if (e.key === "Tab") {
+      if (e.key === "Tab") {
         e.preventDefault();
         const s = wldEditor.selectionStart;
         const end = wldEditor.selectionEnd;
@@ -3044,12 +3767,34 @@
         wldEditor.selectionStart = wldEditor.selectionEnd = s + 4;
         state.wldSource = wldEditor.value;
         updateWldEditorDecorations();
+        markWldDirty("source edited — click Compile & Run");
       }
     });
+    const onWldConfigInput = () => {
+      markWldDirty("inputs edited — click Compile & Run");
+    };
+    byId("wld-tx-fifo").addEventListener("input", onWldConfigInput);
+    byId("wld-defines").addEventListener("input", onWldConfigInput);
+    byId("wld-max-cycles").addEventListener("input", onWldConfigInput);
     byId("wld-core-select").addEventListener("change", () => {
-      compileAndRunWld();
+      compileAndRunWld(false);
     });
-    byId("btn-wld-compile-run").addEventListener("click", compileAndRunWld);
+    byId("btn-wld-compile-run").addEventListener("click", () => compileAndRunWld(true));
+
+    // Global Ctrl+Enter / Cmd+Enter shortcut anywhere on IDE or Pulse-Teach tabs
+    document.addEventListener("keydown", e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== "Enter") return;
+      const modal = byId("export-modal");
+      if (modal && !modal.classList.contains("hidden")) return;
+      if (state.activeTab === "ide") {
+        e.preventDefault();
+        if (state.ideMode === "wld") compileAndRunWld(true);
+        else runMultiCoreSim(true);
+      } else if (state.activeTab === "pulse") {
+        e.preventDefault();
+        runPulseTeach(true);
+      }
+    });
     byId("btn-wld-load-pasm").addEventListener("click", loadCompiledWldIntoCoreEditor);
     byId("btn-export-wld").addEventListener("click", openExportWldModal);
 
@@ -3153,14 +3898,43 @@
       );
     });
 
-    // Tab 2: Pulse-Teach Lab controls
-    byId("pt-mode-draw").addEventListener("click", () => setPtMode("draw"));
-    byId("pt-mode-seed").addEventListener("click", () => setPtMode("seed"));
-    byId("btn-pt-run").addEventListener("click", runPulseTeach);
+    // Tab 2: Pulse-Teach Lab controls (all 4 modes consolidated)
+    byId("pt-mode-draw").addEventListener("click", () => setPtMode("draw", true));
+    byId("pt-mode-seed").addEventListener("click", () => setPtMode("seed", true));
+    byId("pt-mode-custom").addEventListener("click", () => setPtMode("custom", true));
+    byId("pt-mode-hex").addEventListener("click", () => setPtMode("hex", true));
+    byId("btn-pt-run").addEventListener("click", () => runPulseTeach(true));
     byId("btn-pt-open-ide").addEventListener("click", openSynthesizedInIde);
+    byId("pt-code-tab-pasm").addEventListener("click", () => setPtCodeTab("pasm"));
+    byId("pt-code-tab-words").addEventListener("click", () => setPtCodeTab("words"));
     byId("btn-pt-copy-pasm").addEventListener("click", () => {
-      if (state.ptLastData) copyText(state.ptLastData.pasm, byId("btn-pt-copy-pasm"));
+      if (!state.ptLastData) return;
+      const payload = state.ptCodeTab === "words" ? formatPtBankWords(state.ptLastData) : state.ptLastData.pasm;
+      copyText(payload, byId("btn-pt-copy-pasm"));
     });
+    byId("btn-pt-copy-fifo").addEventListener("click", () => {
+      if (!state.ptLastData || !state.ptLastData.rawWordsHex) return;
+      copyText(state.ptLastData.rawWordsHex.join("\n"), byId("btn-pt-copy-fifo"));
+    });
+    byId("btn-pt-sync-probes").addEventListener("click", () => {
+      syncPtCustomProbes();
+      runPulseTeach(true);
+    });
+    byId("btn-pt-load-hex-a").addEventListener("click", () => {
+      const ev = window.WIRELINGO_RECORDED_EVIDENCE;
+      if (ev && ev.archived_hex && ev.archived_hex.pulse_a) {
+        byId("pt-hex-input").value = ev.archived_hex.pulse_a;
+        runPulseTeach(true);
+      }
+    });
+    byId("btn-pt-load-hex-b").addEventListener("click", () => {
+      const ev = window.WIRELINGO_RECORDED_EVIDENCE;
+      if (ev && ev.archived_hex && ev.archived_hex.pulse_b) {
+        byId("pt-hex-input").value = ev.archived_hex.pulse_b;
+        runPulseTeach(true);
+      }
+    });
+    byId("pt-cycle-budget").addEventListener("change", () => runPulseTeach(true));
 
     document.querySelectorAll("[data-pt-tpl]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3274,6 +4048,34 @@
   // =========================================================================
   // Boot
   // =========================================================================
+  function applyLocationHash() {
+    const h = (window.location.hash || "").toLowerCase();
+    if (h === "#wld") {
+      switchTab("ide");
+      setIdeMode("wld");
+    } else if (h === "#pulse" || h === "#pulse-draw") {
+      switchTab("pulse");
+      setPtMode("draw", true);
+    } else if (h === "#pulse-seed") {
+      switchTab("pulse");
+      setPtMode("seed", true);
+    } else if (h === "#pulse-custom") {
+      switchTab("pulse");
+      setPtMode("custom", true);
+    } else if (h === "#pulse-hex") {
+      switchTab("pulse");
+      setPtMode("hex", true);
+    } else if (h === "#receipts") {
+      switchTab("receipts");
+    } else if (h === "#recorded") {
+      switchTab("receipts");
+      requestAnimationFrame(() => {
+        const el = byId("recorded-sdf-viewer");
+        if (el) el.scrollIntoView({ block: "start" });
+      });
+    }
+  }
+
   function init() {
     if (!window.WirelingoCore || !window.WirelingoCore.studio) {
       byId("asm-diag").className = "asm-diag diag-err";
@@ -3289,7 +4091,10 @@
     renderWldPresetButtons();
     syncDrawInputsFromState();
     renderReceiptsTab();
+    initRecordedSdfViewer();
     loadPreset("uart_loopback");
+    applyLocationHash();
+    window.addEventListener("hashchange", applyLocationHash);
   }
 
   if (document.readyState === "loading") {
