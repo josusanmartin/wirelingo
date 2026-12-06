@@ -518,4 +518,16 @@ jobs:
       pages: write # to deploy to Pages
       id-token: write # to verify the deployment originates from an appropriate source
     steps:
+      - name: Checkout repo for Browser Studio and print PDFs
+        uses: actions/checkout@v6
+        with:
+          path: site-src
+      - name: Stage Browser Studio and print PDFs for GitHub Pages
+        run: |
+          mkdir -p gh-pages/studio gh-pages/pulse-teach gh-pages/manual
+          cp -a site-src/web/studio/. gh-pages/studio/
+          cp -a site-src/web/pulse-teach/. gh-pages/pulse-teach/
+          cp -a site-src/manual/wirelingo-manual.pdf site-src/manual/wirelingo-wall-poster-A3.pdf site-src/manual/wirelingo-reference-card.pdf gh-pages/manual/
+          touch gh-pages/.nojekyll
+          rm -rf site-src
       - uses: TinyTapeout/tt-gds-action/viewer@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a

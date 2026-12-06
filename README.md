@@ -6,10 +6,10 @@
 
 <p align="center">
   <strong><a href="https://josusanmartin.com/wirelingo/">Explore the Chip in 3D (Live ttihp27a GDS Viewer)</a></strong> ·
-  <strong><a href="web/studio/index.html">Wirelingo Studio (OCaml/JS Browser IDE &amp; .wld Compiler)</a></strong> ·
-  <a href="manual/wirelingo-manual.pdf">Technical Manual (PDF)</a> ·
-  <a href="manual/wirelingo-wall-poster-A3.pdf">A3 Wall Poster (PDF)</a> ·
-  <a href="manual/wirelingo-reference-card.pdf">ISA Reference Card (PDF)</a>
+  <strong><a href="https://josusanmartin.com/wirelingo/studio/">Wirelingo Studio (Live OCaml/JS Browser IDE &amp; .wld Compiler)</a></strong> ·
+  <a href="https://josusanmartin.com/wirelingo/manual/wirelingo-manual.pdf">Technical Manual (PDF)</a> ·
+  <a href="https://josusanmartin.com/wirelingo/manual/wirelingo-wall-poster-A3.pdf">A3 Wall Poster (PDF)</a> ·
+  <a href="https://josusanmartin.com/wirelingo/manual/wirelingo-reference-card.pdf">ISA Reference Card (PDF)</a>
 </p>
 
 Wirelingo (`protoemu` in the source) is an entry for the [Jane Street Protocol Emulator ASIC Competition](https://blog.janestreet.com/protocol-emulator-asic-competition/) targeting the March 2027 Tiny Tapeout `ttihp27a` shuttle (IHP SG13CMOS5L 130 nm, 8×4 tiles, `1.225 mm²`, ID `0x50453303`). **No target workload protocol is fixed in silicon** (only the SPI/QSPI host control port and Core 0's selectable line-coding menu are fixed logic). Three bit-banging cores—each with a private 256×32 instruction SRAM bank, joinable 8/16-word FIFOs, a 1..32-bit hardware CRC tap, and qualified timeout-bounded `WAIT` instructions—run protocols compiled from our OCaml timing-typed DSL ([`wlcc`](docs/dsl.md)) or assembled offline ([docs/asm.md](docs/asm.md)) and loaded over 1-bit or quad SPI ([docs/isa.md](docs/isa.md)).
@@ -19,7 +19,7 @@ Wirelingo was built by one person with no prior chip-design background, directin
 | Stack Layer | What It Delivers on Frozen `ttihp27a` RTL & Netlist (`src/` Untouched) | Evidence Level |
 |---|---|---|
 | **Layout & 3D GDS** | 3-core 8×4, `3×256×32` SRAM, **50.0 MHz** slow/typ/fast STA closure (`0` vio, `0.25 ns` hold audit), 10/10 precheck, 10,754/10,754 formal equiv, [Live 3D Viewer](https://josusanmartin.com/wirelingo/) | Hosted CI (`47189724107` on `5ae40e51`), OpenSTA, Formal, GL/SDF |
-| **Browser Studio & `.vcd`** | Zero-CDN OCaml→JS Studio ([web/studio/index.html](web/studio/index.html)): live `.pasm` **and** `.wld` (`wlcc`) IDE, 8 presets, zoomable 3-core oscilloscope, IEEE 1364 `.vcd` export, validated MicroPython loader export, Draw-Your-Own-Protocol `Pulse-Teach` lab | `js_of_ocaml` Gate 0 (`0` mismatches: 13 assembled + 80 diagnostics), Chromium (`file://` + HTTP) |
+| **Browser Studio & `.vcd`** | Zero-CDN OCaml→JS Studio ([Live](https://josusanmartin.com/wirelingo/studio/) · offline [web/studio/index.html](web/studio/index.html)): live `.pasm` **and** `.wld` (`wlcc`) IDE, 8 presets, zoomable 3-core oscilloscope, IEEE 1364 `.vcd` export, validated MicroPython loader export, Draw-Your-Own-Protocol `Pulse-Teach` lab | `js_of_ocaml` Gate 0 (`0` mismatches: 13 assembled + 80 diagnostics), Chromium (`file://` + HTTP) |
 | **OCaml Protocol DSL (`wlcc`)** | Timing-typed `.wld` compiler ([docs/dsl.md](docs/dsl.md)): per-statement `[delay]` synthesis, 4-reg allocator, sound `@budget` verifier (rejecting unbounded waits, explicit/implicit FIFO/LINE stalls, state-cap exhaustion, exact rational physical budgets), Lean 4 `CERT`/`PHASE_CERT` emission for all 4 shipped examples | `30/30` DSL inline tests (`dune runtest`), dual-asm parity, **6/6 Lean 4 `ACCEPT`**, **50 MHz slow SDF** (official `89d42ee6` PDK, `140–280 ps`) |
 | **Lean 4 Proofs & Pareto** | **152/152** public audited theorems (+ 39 private helper lemmas) across 11 modules (`0 sorry`, standard axioms only): reply-phase proofs for **62 live-synthesized `pulse_teach` images**, **6 shipped protocols**, **6 `wlcc` certs** (4 base + 2 SDF-bank placed), and **20 receipt-calibrated 8×4 Pareto-frontier theorems** ([docs/pareto-frontier.md](docs/pareto-frontier.md)) | Lean 4.28.0 kernel (`verify.sh`), **60/60** negative controls rejected |
 | **Post-Freeze Demos** | **7 flagship slow-SDF demos** (`48 MHz`: Pulse-Teach, Live-Reload, I²C clone, BMC-8; `50 MHz`: 1 Gbit/s speed ladder, **Autonomous 3-Core Firewall Bridge**, **ADIv5.2 SWD Debug Probe**) + 19-protocol list + 14 earlier protocols | Model, RTL, Functional GL, **48/50 MHz slow-corner SDF** (official `89d42ee6` PDK) |
@@ -31,12 +31,12 @@ Wirelingo was built by one person with no prior chip-design background, directin
 
 ## Try Wirelingo in 60 Seconds
 
-### Option A — Zero-Install Browser Studio (Offline `file://` or Local HTTP)
+### Option A — Zero-Install Browser Studio (Live Hosted or Offline `file://`)
 
-Open [`web/studio/index.html`](web/studio/index.html) directly in any modern browser (zero CDNs, zero external fonts, zero `fetch()` calls — runs compiled OCaml `Wirelingo_dsl` (`wlcc`) + `Wirelingo_asm` + `Wirelingo_sim.Chip` + `Wirelingo_pulse` via `js_of_ocaml`, 340 KB, Gate 0 verified with 0 mismatches across 93 `firmware/*.pasm` files [13 assembled + 80 exact diagnostics; `swd_probe.pasm` verified separately]):
+Launch **[Wirelingo Studio live in your browser](https://josusanmartin.com/wirelingo/studio/)** — or open [`web/studio/index.html`](web/studio/index.html) offline directly via `file://` (zero CDNs, zero external fonts, zero `fetch()` calls — runs compiled OCaml `Wirelingo_dsl` (`wlcc`) + `Wirelingo_asm` + `Wirelingo_sim.Chip` + `Wirelingo_pulse` via `js_of_ocaml`, 340 KB, Gate 0 verified with 0 mismatches across 93 `firmware/*.pasm` files [13 assembled + 80 exact diagnostics; `swd_probe.pasm` verified separately]):
 
 <p align="center">
-  <a href="web/studio/index.html"><img src="web/studio/preview-wld.png" alt="Wirelingo Studio in live .wld OCaml DSL mode: compile-time @budget badges, OCaml certificate precheck, exact picosecond .vcd export, and 3-core oscilloscope" width="100%"/></a>
+  <a href="https://josusanmartin.com/wirelingo/studio/"><img src="web/studio/preview-wld.png" alt="Wirelingo Studio in live .wld OCaml DSL mode: compile-time @budget badges, OCaml certificate precheck, exact picosecond .vcd export, and 3-core oscilloscope" width="100%"/></a>
 </p>
 
 - **Tab 1 — Live `.pasm` & `.wld` OCaml DSL IDE + 3-Core Logic Analyzer:** Toggle between raw **`.pasm` Assembly** (8 working firmware presets) and high-level **`.wld` OCaml DSL (`wlcc`)** (all 4 shipped `.wld` protocols with instant compile-time `@budget` verdicts, relocated per-core machine words, and OCaml `checkCert`/`checkPhaseCert` certificate precheck; offline Lean 4 verifies the committed `.cert.json` files). Zoom/pan the oscilloscope (`uo`, `uio` incl. High-Z, `ui`, `V0..V7`, flags, per-core PCs), click any clock cycle to highlight the executing source line across Cores 0–2, download a full-resolution (`1 ps` timescale) IEEE 1364 **`.vcd`** file for GTKWave/Surfer, or export a validated **MicroPython loader** matching the exact Studio configuration.
@@ -46,10 +46,10 @@ Open [`web/studio/index.html`](web/studio/index.html) directly in any modern bro
 <details>
 <summary>More Studio Screenshots: 3-Core Concurrent Mix IDE &amp; Draw-Your-Own-Protocol Lab</summary>
 <p align="center">
-  <a href="web/studio/index.html"><img src="web/studio/preview-ide.png" alt="Wirelingo Studio 3-Core Concurrent Mix: live .pasm IDE, 3-core oscilloscope, and Cycle Inspector" width="100%"/></a>
+  <a href="https://josusanmartin.com/wirelingo/studio/"><img src="web/studio/preview-ide.png" alt="Wirelingo Studio 3-Core Concurrent Mix: live .pasm IDE, 3-core oscilloscope, and Cycle Inspector" width="100%"/></a>
 </p>
 <p align="center">
-  <a href="web/studio/index.html"><img src="web/studio/preview-pulse.png" alt="Wirelingo Studio Tab 2: Interactive Draw-Your-Own-Protocol Pulse-Teach Lab with draggable pulse edges and live adversarial verification" width="100%"/></a>
+  <a href="https://josusanmartin.com/wirelingo/studio/"><img src="web/studio/preview-pulse.png" alt="Wirelingo Studio Tab 2: Interactive Draw-Your-Own-Protocol Pulse-Teach Lab with draggable pulse edges and live adversarial verification" width="100%"/></a>
 </p>
 </details>
 
@@ -129,7 +129,7 @@ All seven experiments keep `src/` (`854166a2…`, 18 tracked files) completely u
 
 ### 1. Teach an Unknown Pulse Sensor by Example (`pulse-teach`, 48 MHz)
 
-Pick any 64-bit seed to generate two unseen pulse-coded sensors. Core 0 records raw pin edges with `la_capture`; `tools/pe/pulse_teach.py` infers the acceptance window and compiles standalone Core 1 firmware (whose reply-emission phase is Lean-4-checked via `check_pulse_teach.py`); host SPI goes idle. On holdout seed `879826646236892377` (above JavaScript's `2^53` integer ceiling, team-reported 26 Nov 2026 reviewer selection, reproduced on frozen RTL and authenticated December `ttihp27a-rel1` slow-corner SDF `38deb232…`), Wirelingo answered **8 of 8 valid requests** (`0 ps` RTL / `280 ps` max reply-width error on `ttihp27a` slow SDF) and stayed LOW on **18 of 18 invalid requests** (12 near-miss widths ±3 ticks, 2 other-sensor, 2 truncated, 2 extra-pulse). Receipts: [evidence/8x4-release-ttihp27a/pulse-teach-holdout/](evidence/8x4-release-ttihp27a/pulse-teach-holdout/slow-sdf/pulse_exchange.json) · [docs/pulse-teach.md](docs/pulse-teach.md) · [Browser Studio](web/studio/index.html) · [Classic Pulse-Teach Studio](web/pulse-teach/index.html).
+Pick any 64-bit seed to generate two unseen pulse-coded sensors. Core 0 records raw pin edges with `la_capture`; `tools/pe/pulse_teach.py` infers the acceptance window and compiles standalone Core 1 firmware (whose reply-emission phase is Lean-4-checked via `check_pulse_teach.py`); host SPI goes idle. On holdout seed `879826646236892377` (above JavaScript's `2^53` integer ceiling, team-reported 26 Nov 2026 reviewer selection, reproduced on frozen RTL and authenticated December `ttihp27a-rel1` slow-corner SDF `38deb232…`), Wirelingo answered **8 of 8 valid requests** (`0 ps` RTL / `280 ps` max reply-width error on `ttihp27a` slow SDF) and stayed LOW on **18 of 18 invalid requests** (12 near-miss widths ±3 ticks, 2 other-sensor, 2 truncated, 2 extra-pulse). Receipts: [evidence/8x4-release-ttihp27a/pulse-teach-holdout/](evidence/8x4-release-ttihp27a/pulse-teach-holdout/slow-sdf/pulse_exchange.json) · [docs/pulse-teach.md](docs/pulse-teach.md) · [Browser Studio](https://josusanmartin.com/wirelingo/studio/) · [Classic Pulse-Teach Studio](https://josusanmartin.com/wirelingo/pulse-teach/).
 
 <p align="center">
   <img src="docs/figures/pulse-teach-story.svg" alt="Pulse-teach post-freeze workflow: capture on Core 0, compile for Core 1, 8/8 valid replies and 18/18 silent rejections" width="100%"/>
@@ -313,8 +313,8 @@ Every row separates 2-core v0.2 KV260 FPGA runs from 3-core v0.3 KV260 fabric sm
 
 ## Technical Manual, Wall Poster, Reference Card & Docs Index
 
-- **[Technical Reference Manual (PDF)](manual/wirelingo-manual.pdf)** — Wide-margin monograph covering architecture, `ttihp27a` physical signoff, ISA v0.3, host port, post-freeze proofs, speed scaling, and judge replay *(note: print PDFs snapshot the `5ae40e51` release; see `README.md`, `docs/dsl.md`, `docs/pareto-frontier.md`, and `formal/lean/README.md` for the 152-theorem / `wlcc` / Studio / bridge / SWD additions)*
-- **[Wall Poster (A3 Landscape PDF)](manual/wirelingo-wall-poster-A3.pdf)** — 3-core microarchitecture, GDS render, signoff table, 24-pad pinout, and 32-bit ISA encoding matrix on one sheet
-- **[Architectural Reference Card ("Green Card", 2-Page Duplex PDF)](manual/wirelingo-reference-card.pdf)** — Side A: pinout, GDS render & ISA matrix; Side B: MMIO register map, condition/WAIT/ALU tables, QSPI timing & protocol cookbook
-- **[Full Documentation Reading Order (`docs/README.md`)](docs/README.md)** · **[Interactive 3D GDS Viewer](https://josusanmartin.com/wirelingo/)** · **[Wirelingo Browser Studio](web/studio/index.html)**
+- **[Technical Reference Manual (PDF)](https://josusanmartin.com/wirelingo/manual/wirelingo-manual.pdf)** ([repo file](manual/wirelingo-manual.pdf)) — Wide-margin monograph covering architecture, `ttihp27a` physical signoff, ISA v0.3, host port, post-freeze proofs, speed scaling, and judge replay *(note: print PDFs snapshot the `5ae40e51` release; see `README.md`, `docs/dsl.md`, `docs/pareto-frontier.md`, and `formal/lean/README.md` for the 152-theorem / `wlcc` / Studio / bridge / SWD additions)*
+- **[Wall Poster (A3 Landscape PDF)](https://josusanmartin.com/wirelingo/manual/wirelingo-wall-poster-A3.pdf)** ([repo file](manual/wirelingo-wall-poster-A3.pdf)) — 3-core microarchitecture, GDS render, signoff table, 24-pad pinout, and 32-bit ISA encoding matrix on one sheet
+- **[Architectural Reference Card ("Green Card", 2-Page Duplex PDF)](https://josusanmartin.com/wirelingo/manual/wirelingo-reference-card.pdf)** ([repo file](manual/wirelingo-reference-card.pdf)) — Side A: pinout, GDS render & ISA matrix; Side B: MMIO register map, condition/WAIT/ALU tables, QSPI timing & protocol cookbook
+- **[Full Documentation Reading Order (`docs/README.md`)](docs/README.md)** · **[Interactive 3D GDS Viewer](https://josusanmartin.com/wirelingo/)** · **[Wirelingo Browser Studio](https://josusanmartin.com/wirelingo/studio/)**
 - Vector diagrams in [`docs/figures/`](docs/figures/) are rendered by [`manual/gen_diagrams.py`](manual/gen_diagrams.py) from `tools/pe/isa.py`, [`manual/floorplan_data.json`](manual/floorplan_data.json), and `docs/sent-fast/live-reload-slow.json`.
