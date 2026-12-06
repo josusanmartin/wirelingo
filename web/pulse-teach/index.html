@@ -16,11 +16,12 @@
       <div class="header-top">
         <span><strong>Wirelingo</strong> · 3-Core Protocol Emulator (Tiny Tapeout IHP SG13CMOS5L)</span>
         <nav class="header-links" aria-label="Documentation links">
-          <a href="../studio/index.html"><strong>Wirelingo Studio (3-Core IDE)</strong></a>
-          <a href="../../docs/pulse-teach.md">pulse-teach docs</a>
-          <a href="../../docs/live-reload.md">live-reload docs</a>
-          <a href="../../docs/i2c-autonomous.md">i2c-autonomous docs</a>
-          <a href="README.md">offline build &amp; notices</a>
+          <a class="studio-back" href="../studio/index.html">← Wirelingo Studio</a>
+          <a href="../manual/wirelingo-manual.pdf" target="_blank" rel="noopener">Manual PDF</a>
+          <a href="https://josusanmartin.com/wirelingo/" target="_blank" rel="noopener">3D GDS ↗</a>
+          <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/pulse-teach.md" target="_blank" rel="noopener">pulse-teach docs</a>
+          <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/live-reload.md" target="_blank" rel="noopener">live-reload docs</a>
+          <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/i2c-autonomous.md" target="_blank" rel="noopener">i2c-autonomous docs</a>
         </nav>
       </div>
       <h1>Teach a pulse-coded sensor by example</h1>
@@ -50,7 +51,7 @@
 
     <noscript>
       <div class="boundary-banner boundary-warn">
-        JavaScript is required to run the compiled OCaml cycle model and render SVG waveforms. All CLI reproduction commands are documented in <a href="../../docs/pulse-teach.md">docs/pulse-teach.md</a>.
+        JavaScript is required to run the compiled OCaml cycle model and render SVG waveforms. All CLI reproduction commands are documented in <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/pulse-teach.md" target="_blank" rel="noopener">docs/pulse-teach.md</a>.
       </div>
     </noscript>
 
@@ -359,7 +360,7 @@
         <div id="rec-pane-pulse">
           <div class="panel-head">
             <h2>Recorded slow-corner SDF: <code>pulse-teach</code> (seed 20261126)</h2>
-            <a href="../../docs/pulse-teach/index.html">Open standalone inspector ↗</a>
+            <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/pulse-teach/index.html" target="_blank" rel="noopener">View source inspector ↗</a>
           </div>
           <p class="muted" style="margin-top:0;">
             Embedded traces below come from the archived Nov 2026 gate-level netlist (<code>453d0af7…</code>) annotated with slow-corner OpenSTA SDF delays at 48 MHz (<code>20,834 ps</code>/tick): exact requests elicited first rising edges at <code>70.85</code> and <code>65.85</code> ticks (taught: 68 and 63 ticks) with max reply width error <code>80 ps</code>. On the current 50 MHz <code>ttihp27a-rel1</code> netlist (<code>38deb232…</code>), the committed holdout receipt (<code>879826646236892377</code>) measures <code>280 ps</code> max reply width error. (In live seed runs on a fresh chip, <code>exact</code> and <code>recovered</code> send the same request, so 8/8 valid checks exercise 6 distinct request waveforms.)
@@ -383,7 +384,7 @@
         <div id="rec-pane-reload" class="hidden">
           <div class="panel-head">
             <h2>Recorded post-layout simulation: <code>live-reload</code> (Core 2 reloaded while UART &amp; I²C run)</h2>
-            <a href="../../docs/sent-fast/live-reload/index.html">Open standalone inspector ↗</a>
+            <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/sent-fast/live-reload/index.html" target="_blank" rel="noopener">View source inspector ↗</a>
           </div>
           <div class="control-row">
             <label class="field">
@@ -413,7 +414,7 @@
         <div id="rec-pane-i2c" class="hidden">
           <div class="panel-head">
             <h2>Recorded post-layout simulation: <code>i2c-autonomous</code> (400 kHz EEPROM snapshot &amp; 28/28 recovery)</h2>
-            <a href="../../docs/i2c-autonomous/index.html">Open standalone inspector ↗</a>
+            <a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/i2c-autonomous/index.html" target="_blank" rel="noopener">View source inspector ↗</a>
           </div>
           <div class="metrics-strip" id="rec-i2c-metrics"></div>
           <div class="bank-wrap">

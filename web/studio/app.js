@@ -170,6 +170,176 @@
       .join(", ");
   }
 
+  // Zero-dependency syntax highlighters (.pasm, .wld, JSON) for transparent-textarea
+  // editors and read-only artifact previews (GitHub-Light / Datasheet palette).
+  const PASM_OPS = new Set([
+    "pull", "push", "out", "in", "ldi", "mov", "jmp", "call", "ret",
+    "wait", "set", "pin", "nop", "irq", "add", "sub", "and", "or", "xor",
+    "shl", "shr", "rol", "ror", "cmp", "cmpw", "crc", "halt", "flag", "tbl",
+    "ld", "st", "not", "neg", "inc", "dec", "clr", "tst"
+  ]);
+  const PASM_KWS = new Set([
+    "side", "block", "noblock", "opt", "pindirs", "pindir", "pins", "pin",
+    "null", "isr", "osr", "line", "ticks", "timeout", "rise", "fall", "edge",
+    "hi", "lo", "left", "right", "autopull", "autopush", "txne", "rxne",
+    "txf", "rxf", "ifempty", "iffull", "status", "pc", "x", "y"
+  ]);
+  const WLD_KWS = new Set([
+    "protocol", "loop", "repeat", "if", "else", "reg", "pin", "const",
+    "drive", "shift_out", "shift_in", "pull", "push", "wait", "wait_rise",
+    "wait_fall", "wait_edge", "delay", "for", "side", "avoid", "clk", "clkdiv",
+    "bit", "side_set", "out_pins", "side_pins", "in_pins", "set_pins",
+    "crc_init", "crc_feed", "crc_read", "crc", "opt", "block", "noblock",
+    "left", "right", "autopull", "autopush", "line", "flag", "irq", "halt",
+    "nop", "txne", "rxne", "timeout", "from", "to", "return", "call", "fn"
+  ]);
+  const WLD_UNITS = new Set(["MHz", "kHz", "Hz", "ns", "us", "ms", "s", "cycles", "cycle", "ticks", "tick"]);
+
+  function highlightCommentBody(cmtText) {
+    return escapeHtml(cmtText).replace(
+      /(@(?:assume|deadline|point|budget|origin)\b)/g,
+      '<span class="tok-ann">$1</span>'
+    );
+  }
+
+  function highlightPasmCode(code) {
+    const tokRe = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\.[A-Za-z_][A-Za-z0-9_]*)|(\[[0-9A-Za-z_+\-]+\])|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*:)|(!?r[0-3](?:--|\+\+)?\b|!t\b|\b(?:uo|ui|uio)[0-7]\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = tokRe.exec(code)) !== null) {
+      if (m.index > last) out += escapeHtml(code.slice(last, m.index));
+      const full = m[0];
+      if (m[1]) {
+        out += '<span class="tok-str">' + escapeHtml(full) + "</span>";
+      } else if (m[2]) {
+        out += '<span class="tok-dir">' + escapeHtml(full) + "</span>";
+      } else if (m[3]) {
+        out += '<span class="tok-dly">' + escapeHtml(full) + "</span>";
+      } else if (m[4]) {
+        out += '<span class="tok-num">' + escapeHtml(full) + "</span>";
+      } else if (m[5]) {
+        out += '<span class="tok-lbl">' + escapeHtml(full) + "</span>";
+      } else if (m[6]) {
+        out += '<span class="tok-reg">' + escapeHtml(full) + "</span>";
+      } else if (m[7]) {
+        const low = full.toLowerCase();
+        if (PASM_OPS.has(low)) {
+          out += '<span class="tok-op">' + escapeHtml(full) + "</span>";
+        } else if (PASM_KWS.has(low)) {
+          out += '<span class="tok-kw">' + escapeHtml(full) + "</span>";
+        } else {
+          out += escapeHtml(full);
+        }
+      }
+      last = tokRe.lastIndex;
+    }
+    if (last < code.length) out += escapeHtml(code.slice(last));
+    return out;
+  }
+
+  function highlightPasmLine(line) {
+    if (!line) return " ";
+    const semi = line.indexOf(";");
+    if (semi < 0) return highlightPasmCode(line) || " ";
+    const head = line.slice(0, semi);
+    const tail = line.slice(semi);
+    return highlightPasmCode(head) + '<span class="tok-cmt">' + highlightCommentBody(tail) + "</span>";
+  }
+
+  function highlightWldCode(code) {
+    const tokRe = /("(?:[^"\\]|\\.)*")|(@[A-Za-z_][A-Za-z0-9_]*)|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:uo|ui|uio|r)[0-7]\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)|(->|==|!=|<=|>=)/g;
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = tokRe.exec(code)) !== null) {
+      if (m.index > last) out += escapeHtml(code.slice(last, m.index));
+      const full = m[0];
+      if (m[1]) {
+        out += '<span class="tok-str">' + escapeHtml(full) + "</span>";
+      } else if (m[2]) {
+        out += '<span class="tok-dir">' + escapeHtml(full) + "</span>";
+      } else if (m[3]) {
+        out += '<span class="tok-num">' + escapeHtml(full) + "</span>";
+      } else if (m[4]) {
+        out += '<span class="tok-reg">' + escapeHtml(full) + "</span>";
+      } else if (m[5]) {
+        if (WLD_KWS.has(full)) {
+          out += '<span class="tok-op">' + escapeHtml(full) + "</span>";
+        } else if (WLD_UNITS.has(full)) {
+          out += '<span class="tok-unit">' + escapeHtml(full) + "</span>";
+        } else {
+          out += escapeHtml(full);
+        }
+      } else if (m[6]) {
+        out += '<span class="tok-punc">' + escapeHtml(full) + "</span>";
+      }
+      last = tokRe.lastIndex;
+    }
+    if (last < code.length) out += escapeHtml(code.slice(last));
+    return out;
+  }
+
+  function highlightWldLine(line) {
+    if (!line) return " ";
+    // Find // outside string literals
+    let inStr = false;
+    let cut = -1;
+    for (let i = 0; i < line.length - 1; i++) {
+      if (line[i] === '"' && line[i - 1] !== "\\") inStr = !inStr;
+      if (!inStr && line[i] === "/" && line[i + 1] === "/") {
+        cut = i;
+        break;
+      }
+    }
+    if (cut < 0) return highlightWldCode(line) || " ";
+    return (
+      highlightWldCode(line.slice(0, cut)) +
+      '<span class="tok-cmt">' + highlightCommentBody(line.slice(cut)) + "</span>"
+    );
+  }
+
+  function highlightPasmBlock(src) {
+    return String(src || "").split("\n").map(highlightPasmLine).join("\n");
+  }
+
+  function highlightJsonBlock(src) {
+    const escaped = escapeHtml(String(src || ""));
+    return escaped.replace(
+      /(&quot;(?:[^&\\]|\\.|&(?!quot;))*&quot;)(\s*:)?|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?)\b/g,
+      (m, str, colon, kw, num) => {
+        if (str) {
+          return colon
+            ? '<span class="tok-key">' + str + "</span>" + colon
+            : '<span class="tok-str">' + str + "</span>";
+        }
+        if (kw) return '<span class="tok-dir">' + kw + "</span>";
+        if (num) return '<span class="tok-num">' + num + "</span>";
+        return m;
+      }
+    );
+  }
+
+  // Map preset channel trace colors onto high-contrast ink-on-white datasheet strokes
+  const PAPER_TRACE_MAP = {
+    "#2dd4bf": "#1d4ed8",
+    "#38bdf8": "#0369a1",
+    "#60a5fa": "#0369a1",
+    "#34d399": "#0f766e",
+    "#fbbf24": "#b45309",
+    "#f59e0b": "#b45309",
+    "#f472b6": "#be123c",
+    "#fb7185": "#be123c",
+    "#818cf8": "#6d28d9",
+    "#a78bfa": "#6d28d9",
+    "#c084fc": "#7e22ce",
+    "#f87171": "#b91c1c",
+  };
+  function paperTraceColor(hex) {
+    const key = String(hex || "").toLowerCase();
+    return PAPER_TRACE_MAP[key] || hex || "#1d4ed8";
+  }
+
   function decodeAscii(hexWords) {
     if (!hexWords || !hexWords.length) return "";
     let chars = "";
@@ -206,19 +376,23 @@
   // =========================================================================
   function switchTab(tab) {
     state.activeTab = tab;
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     const tabs = ["ide", "pulse", "receipts"];
     for (const t of tabs) {
       byId("tab-btn-" + t).setAttribute("aria-selected", String(t === tab));
       byId("panel-" + t).classList.toggle("hidden", t !== tab);
     }
     const pill = byId("epistemic-pill");
+    const tag = byId("epistemic-tag");
     const txt = byId("epistemic-text");
     if (tab === "receipts") {
-      pill.className = "epistemic-pill pill-recorded";
-      txt.textContent = "Recorded ttihp27a-rel1 Post-PnR Signoff & Slow-Corner SDF Receipts";
+      pill.className = "epistemic-bar pill-recorded";
+      if (tag) tag.textContent = "RECORDED";
+      txt.textContent = "Recorded ttihp27a-rel1 post-PnR OpenSTA & slow-corner SDF simulation receipts (official 89d42ee6 PDK; silicon not yet fabricated).";
     } else {
-      pill.className = "epistemic-pill pill-live";
-      txt.textContent = "Live OCaml/JS Cycle Model (Ideal Clocks · Direct Regs)";
+      pill.className = "epistemic-bar pill-live";
+      if (tag) tag.textContent = "MODEL";
+      txt.textContent = "Compiled OCaml/JS cycle model (Wirelingo_dsl wlcc + Wirelingo_asm + Wirelingo_sim.Chip, Gate-0 verified, 0 mismatches). Ideal clocks & direct register loads — post-layout SDF receipts are in Signoff & SDF Receipts.";
     }
     if (tab === "ide") {
       requestAnimationFrame(() => renderAnalyzer());
@@ -374,7 +548,7 @@
 
     const bankLo = "0x" + (coreIdx * 256).toString(16).padStart(3, "0").toUpperCase();
     const bankHi = "0x" + (coreIdx * 256 + 255).toString(16).padStart(3, "0").toUpperCase();
-    byId("sram-label").textContent = "Core " + coreIdx + " SRAM Bank (" + bankLo + "–" + bankHi + ")";
+    byId("sram-label").textContent = bankLo + "–" + bankHi;
 
     updateEditorDecorations();
     updateAsmStatusForSelectedCore();
@@ -388,14 +562,14 @@
     const wEl = byId("core-words-" + coreIdx);
     if (!c.enabled || !String(c.source || "").trim()) {
       state.asmCache[coreIdx] = { ok: true, wordCount: 0, maxWords: 256, lineMap: [], errors: [], empty: true };
-      dot.className = "core-dot";
+      dot.className = "core-indicator idle";
       wEl.textContent = "off";
       return state.asmCache[coreIdx];
     }
     if (c._definesErr) {
       const fail = { ok: false, wordCount: 0, maxWords: 256, lineMap: [], errors: [{ line: null, msg: c._definesErr }] };
       state.asmCache[coreIdx] = fail;
-      dot.className = "core-dot err";
+      dot.className = "core-indicator err";
       wEl.textContent = "err";
       return fail;
     }
@@ -409,7 +583,7 @@
         c._definesErr = err.message;
         const fail = { ok: false, wordCount: 0, maxWords: 256, lineMap: [], errors: [{ line: null, msg: err.message }] };
         state.asmCache[coreIdx] = fail;
-        dot.className = "core-dot err";
+        dot.className = "core-indicator err";
         wEl.textContent = "err";
         return fail;
       }
@@ -417,10 +591,10 @@
     const res = window.WirelingoCore.studio.assemble(c.source, JSON.stringify(defsObj), coreIdx * 256);
     state.asmCache[coreIdx] = res;
     if (res.ok) {
-      dot.className = "core-dot active";
+      dot.className = "core-indicator ok";
       wEl.textContent = res.wordCount + "w";
     } else {
-      dot.className = "core-dot err";
+      dot.className = "core-indicator err";
       wEl.textContent = "err";
     }
     return res;
@@ -574,23 +748,25 @@
       const isErr = errLine === i;
       const isExec = !isErr && execLine === i;
       const cls = isErr ? " err-line" : isExec ? " exec-active" : "";
-      gHtml += '<div class="gutter-line' + cls + '">' + (isExec ? "▶ " : "") + i + "</div>";
-      hHtml += '<div class="hl-row' + cls + '"></div>';
+      gHtml += '<div class="gutter-line' + cls + '">' + (isExec ? "▸" : "") + i + "</div>";
+      hHtml += '<div class="hl-row' + cls + '">' + highlightPasmLine(lines[i - 1]) + "</div>";
     }
     gutter.innerHTML = gHtml;
     hlLayer.innerHTML = hHtml;
 
+    const lineH = 18;
     if (scrollToExec && execLine) {
-      const targetTop = Math.max(0, (execLine - 5) * 20);
+      const targetTop = Math.max(0, (execLine - 5) * lineH);
       const viewTop = editor.scrollTop;
-      const viewBot = viewTop + editor.clientHeight - 40;
-      const lineY = (execLine - 1) * 20;
+      const viewBot = viewTop + editor.clientHeight - 36;
+      const lineY = (execLine - 1) * lineH;
       if (lineY < viewTop || lineY > viewBot) {
         editor.scrollTop = targetTop;
       }
     }
     gutter.scrollTop = editor.scrollTop;
     hlLayer.scrollTop = editor.scrollTop;
+    hlLayer.scrollLeft = editor.scrollLeft;
   }
 
   // =========================================================================
@@ -831,14 +1007,14 @@
       "cyc " + s.cycle[win.start] + " .. " + s.cycle[win.end] +
       " (" + formatTimeUs(s.cycle[win.end] - s.cycle[win.start], clockMhz) + ")";
 
-    // Background
-    ctx.fillStyle = "#090e14";
+    // Background (crisp white timing diagram matching print datasheet)
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, cssW, cssH);
 
     // Label column backdrop
-    ctx.fillStyle = "#0d1520";
+    ctx.fillStyle = "#f5f5f2";
     ctx.fillRect(0, 0, labelW, cssH);
-    ctx.strokeStyle = "#223246";
+    ctx.strokeStyle = "#d4d4ce";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(labelW + 0.5, 0);
@@ -846,16 +1022,16 @@
     ctx.stroke();
 
     // Header ruler
-    ctx.fillStyle = "#0f1926";
+    ctx.fillStyle = "#f2f2ef";
     ctx.fillRect(labelW, 0, cssW - labelW, headerH);
-    ctx.strokeStyle = "#223246";
+    ctx.strokeStyle = "#d4d4ce";
     ctx.beginPath();
     ctx.moveTo(0, headerH + 0.5);
     ctx.lineTo(cssW, headerH + 0.5);
     ctx.stroke();
 
-    ctx.fillStyle = "#768fa8";
-    ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillStyle = "#666660";
+    ctx.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
     ctx.fillText("SIGNAL / CORE", 10, 22);
 
     const xOfIdx = idx => labelW + ((idx - win.start) / Math.max(1, win.count - 1)) * plotW;
@@ -866,14 +1042,14 @@
     for (let t = 0; t <= tickCount; t++) {
       const idx = Math.round(win.start + (t / tickCount) * (win.count - 1));
       const x = Math.round(xOfIdx(idx)) + 0.5;
-      ctx.strokeStyle = "rgba(38, 56, 78, 0.55)";
+      ctx.strokeStyle = "#eaeae4";
       ctx.beginPath();
       ctx.moveTo(x, headerH);
       ctx.lineTo(x, cssH);
       ctx.stroke();
 
       const cyc = s.cycle[idx];
-      ctx.fillStyle = "#8aa3bc";
+      ctx.fillStyle = "#52524e";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       const lbl = cyc + " (" + formatTimeUs(cyc, clockMhz) + ")";
       const lw = ctx.measureText(lbl).width;
@@ -890,24 +1066,25 @@
       const yMid = yTop + rowH / 2;
       const yHi = yTop + 8;
       const yLo = yTop + rowH - 8;
+      const inkColor = paperTraceColor(ch.color);
 
       // Subtle alternating row stripe
       if (rowIdx % 2 === 1) {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.018)";
+        ctx.fillStyle = "#fafaf8";
         ctx.fillRect(labelW, yTop, cssW - labelW, rowH);
       }
-      ctx.strokeStyle = "rgba(34, 50, 70, 0.55)";
+      ctx.strokeStyle = "#e8e8e2";
       ctx.beginPath();
       ctx.moveTo(0, yTop + rowH + 0.5);
       ctx.lineTo(cssW, yTop + rowH + 0.5);
       ctx.stroke();
 
-      // Channel color tag + label
-      ctx.fillStyle = ch.color || "#2dd4bf";
-      ctx.fillRect(0, yTop + 6, 3, rowH - 12);
-      ctx.fillStyle = "#d5e3f0";
-      ctx.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillText(ch.label, 10, yMid + 4);
+      // Channel color tick + label
+      ctx.fillStyle = inkColor;
+      ctx.fillRect(0, yTop + 5, 3, rowH - 10);
+      ctx.fillStyle = "#141413";
+      ctx.font = "500 10.5px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText(ch.label, 10, yMid + 3.5);
 
       if (ch.kind === "uo" || ch.kind === "ui" || ch.kind === "vpin" || ch.kind === "irq") {
         const arr =
@@ -915,17 +1092,17 @@
           ch.kind === "ui" ? s.ui :
           ch.kind === "vpin" ? s.vpins : s.irq;
         const bit = ch.bit || 0;
-        drawDigitalTrace(ctx, arr, bit, win, xOfIdx, yHi, yLo, ch.color);
+        drawDigitalTrace(ctx, arr, bit, win, xOfIdx, yHi, yLo, inkColor);
       } else if (ch.kind === "uio") {
-        drawTriStateTrace(ctx, s.uioIn, s.uioOut, s.uioOe, ch.bit || 0, win, xOfIdx, yHi, yLo, ch.color);
+        drawTriStateTrace(ctx, s.uioIn, s.uioOut, s.uioOe, ch.bit || 0, win, xOfIdx, yHi, yLo, inkColor);
       } else if (ch.kind === "bus") {
         const arr = s[ch.field];
-        drawBusTrace(ctx, arr, win, xOfIdx, yHi, yLo, ch.color, v => "0x" + hex2(v));
+        drawBusTrace(ctx, arr, win, xOfIdx, yHi, yLo, inkColor, v => "0x" + hex2(v));
       } else if (ch.kind === "pc") {
         const cTrace = state.simResult.cores[ch.core];
         if (cTrace && cTrace.pc) {
           const base = cTrace.base;
-          drawBusTrace(ctx, cTrace.pc, win, xOfIdx, yHi, yLo, ch.color, v => {
+          drawBusTrace(ctx, cTrace.pc, win, xOfIdx, yHi, yLo, inkColor, v => {
             const rel = v - base;
             return rel >= 0 ? "+" + rel : String(v);
           });
@@ -933,26 +1110,25 @@
       }
     });
 
-    // Cursor line
+    // Cursor hairline
     if (state.cursorIdx >= win.start && state.cursorIdx <= win.end) {
       const cx = Math.round(xOfIdx(state.cursorIdx)) + 0.5;
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(cx, 0);
       ctx.lineTo(cx, cssH);
       ctx.stroke();
 
-      // Top cursor badge (positioned cleanly in upper lane above time ticks)
       const cycVal = s.cycle[state.cursorIdx];
       const badge = "C" + cycVal;
-      ctx.font = "700 10px ui-monospace, Menlo, Consolas, monospace";
-      const bw = ctx.measureText(badge).width + 10;
+      ctx.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
+      const bw = ctx.measureText(badge).width + 8;
       const bx = Math.max(labelW + 2, Math.min(cssW - bw - 2, cx - bw / 2));
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillRect(bx, 1, bw, 14);
-      ctx.fillStyle = "#161204";
-      ctx.fillText(badge, bx + 5, 11.5);
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(bx, 1, bw, 13);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(badge, bx + 4, 11);
     }
 
     canvas._laGeom = { labelW, plotW, win };
@@ -1012,11 +1188,11 @@
       ctx.save();
       if (prevOe) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.75;
         ctx.setLineDash([]);
       } else {
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1.4;
         ctx.setLineDash([4, 3]);
       }
       ctx.beginPath();
@@ -1026,7 +1202,7 @@
       ctx.restore();
 
       if (!prevOe && x1 - x0 >= 22) {
-        ctx.fillStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.fillStyle = "#92400e";
         ctx.font = "600 9px ui-monospace, Menlo, Consolas, monospace";
         ctx.fillText("Z", (x0 + x1) / 2 - 3, y + (prevIn ? 11 : -4));
       }
@@ -1039,8 +1215,8 @@
         flushRun(i);
         if (curIn !== prevIn) {
           const x = xOfIdx(i);
-          ctx.strokeStyle = curOe || prevOe ? color : "#f59e0b";
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = curOe || prevOe ? color : "#b45309";
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(x, prevIn ? yHi : yLo);
           ctx.lineTo(x, curIn ? yHi : yLo);
@@ -1064,9 +1240,9 @@
       const x1 = xOfIdx(segEnd);
       const w = x1 - x0;
       const active = segVal !== 0;
-      ctx.fillStyle = active ? hexToRgba(color, 0.16) : "rgba(255,255,255,0.03)";
-      ctx.strokeStyle = active ? color : "#334861";
-      ctx.lineWidth = 1.25;
+      ctx.fillStyle = active ? hexToRgba(color, 0.1) : "#f5f5f2";
+      ctx.strokeStyle = active ? color : "#c4c4be";
+      ctx.lineWidth = 1.15;
       const slant = Math.min(4, w / 3);
       ctx.beginPath();
       ctx.moveTo(x0, yMid);
@@ -1081,8 +1257,8 @@
 
       if (w >= 26) {
         const label = fmtFn(segVal);
-        ctx.fillStyle = active ? "#eef6fd" : "#6c849d";
-        ctx.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
+        ctx.fillStyle = active ? "#141413" : "#73736c";
+        ctx.font = "600 9.5px ui-monospace, Menlo, Consolas, monospace";
         const tw = ctx.measureText(label).width;
         if (tw + 8 <= w) {
           ctx.fillText(label, x0 + (w - tw) / 2, yMid + 3.5);
@@ -1573,9 +1749,7 @@
     byId("wld-preset-chips").classList.toggle("hidden", !isWld);
     byId("pasm-editor-card").classList.toggle("hidden", isWld);
     byId("wld-editor-card").classList.toggle("hidden", !isWld);
-    byId("preset-kicker").textContent = isWld
-      ? "Shipped .wld Protocols (ocaml/dsl/examples/)"
-      : "Protocol Presets (Real Repo Firmware)";
+    byId("preset-kicker").textContent = isWld ? "Examples" : "Presets";
 
     if (isWld) {
       if (!state.wldPresetObj) {
@@ -1625,7 +1799,7 @@
     const c = state.wldCoreIdx;
     const bankLo = "0x" + (c * 256).toString(16).padStart(3, "0").toUpperCase();
     const bankHi = "0x" + (c * 256 + 255).toString(16).padStart(3, "0").toUpperCase();
-    byId("wld-sram-label").textContent = "Core " + c + " SRAM Bank (" + bankLo + "–" + bankHi + ")";
+    byId("wld-sram-label").textContent = bankLo + "–" + bankHi;
   }
 
   function loadWldPreset(presetId) {
@@ -1669,12 +1843,13 @@
       const isErr = errLine === i;
       const cls = isErr ? " err-line" : "";
       gHtml += '<div class="gutter-line' + cls + '">' + i + "</div>";
-      hHtml += '<div class="hl-row' + cls + '"></div>';
+      hHtml += '<div class="hl-row' + cls + '">' + highlightWldLine(lines[i - 1]) + "</div>";
     }
     gutter.innerHTML = gHtml;
     hlLayer.innerHTML = hHtml;
     gutter.scrollTop = editor.scrollTop;
     hlLayer.scrollTop = editor.scrollTop;
+    hlLayer.scrollLeft = editor.scrollLeft;
   }
 
   function setWldOutTab(tab) {
@@ -1724,6 +1899,8 @@
       byId("wld-pasm-preview").textContent = "; Defines error — fix the error above to emit .pasm.\n";
       byId("wld-cert-preview").textContent = "// Defines error — no certificate emitted.";
       byId("wld-cert-badge").textContent = "";
+      const errCertRow = byId("wld-cert-badge-row");
+      if (errCertRow) errCertRow.classList.add("hidden");
       byId("wld-words-preview").textContent = "; No machine words assembled.";
       byId("btn-wld-load-pasm").disabled = true;
       setWldOutTab(state.wldOutTab);
@@ -1769,7 +1946,7 @@
     fillEl.classList.toggle("over", wc > 256);
 
     byId("wld-proto-meta").textContent = res.ok
-      ? res.protocol + " · " + res.clkMhz + " MHz · clkdiv " + res.divInt + "+" + res.divFrac + "/256 (" + res.tickNs + " ns/tick)"
+      ? res.protocol + " · " + res.clkMhz + " MHz · div " + res.divInt + (res.divFrac ? "+" + res.divFrac + "/256" : "") + " (" + res.tickNs + " ns/t)"
       : res.protocol || "compile error";
 
     // Diagnostic banner
@@ -1825,14 +2002,15 @@
       budgetsList.appendChild(empty);
     }
 
-    // Update Compiled Output Inspector panes
-    byId("wld-pasm-preview").textContent = res.ok
-      ? res.pasm
-      : "; Compilation failed — fix the .wld error above to emit .pasm.\n";
+    // Update Compiled Output Inspector panes (syntax highlighted)
+    byId("wld-pasm-preview").innerHTML = res.ok
+      ? highlightPasmBlock(res.pasm)
+      : '<span class="tok-cmt">; Compilation failed — fix the .wld error above to emit .pasm.</span>\n';
 
     const certBadge = byId("wld-cert-badge");
+    const certBadgeRow = byId("wld-cert-badge-row");
     if (res.ok && res.certJson) {
-      byId("wld-cert-preview").textContent = res.certJson;
+      byId("wld-cert-preview").innerHTML = highlightJsonBlock(res.certJson);
       const checkerFn = res.certKind === "PHASE_CERT" ? "checkPhaseCert" : "checkCert";
       if (res.certLeanOk) {
         certBadge.innerHTML =
@@ -1844,11 +2022,13 @@
           '<span class="badge-warn" title="' + escapeHtml(res.certError || "") + '">Cert JSON (' +
           escapeHtml(res.certBudget || "budget") + ") · " + escapeHtml(res.certError || "Lean subset note") + "</span>";
       }
+      if (certBadgeRow) certBadgeRow.classList.remove("hidden");
     } else {
       byId("wld-cert-preview").textContent = res.ok
         ? "// No DeadlineCert generated" + (res.certError ? ": " + res.certError : ".")
         : "// Compilation failed — no certificate emitted.";
       certBadge.textContent = "";
+      if (certBadgeRow) certBadgeRow.classList.add("hidden");
     }
 
     if (res.ok && res.words && res.words.length) {
@@ -2094,18 +2274,27 @@
     const pxPerTick = plotW / Math.max(100, totalTicks);
     const xOf = t => padL + t * pxPerTick;
 
-    // Background & grid
-    ctx.fillStyle = "#080d13";
+    // Background & grid (datasheet paper style)
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, cssW, cssH);
-    ctx.strokeStyle = "rgba(34, 50, 70, 0.55)";
+    ctx.fillStyle = "#f5f5f2";
+    ctx.fillRect(0, 0, padL - 6, cssH);
+    ctx.strokeStyle = "#d4d4ce";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL - 5.5, 0);
+    ctx.lineTo(padL - 5.5, cssH);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#eaeae4";
     ctx.lineWidth = 1;
     for (let t = 0; t <= totalTicks; t += 50) {
       const x = Math.round(xOf(t)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, 22);
-      ctx.lineTo(x, cssH - 18);
+      ctx.lineTo(x, cssH - 12);
       ctx.stroke();
-      ctx.fillStyle = "#5f7891";
+      ctx.fillStyle = "#666660";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText(t + "t", x + 3, 14);
     }
@@ -2114,18 +2303,18 @@
     const repHi = 128, repLo = 180;
 
     // Track labels
-    ctx.fillStyle = "#38bdf8";
-    ctx.font = "700 11px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
     ctx.fillText("ui[0] REQ", 10, 66);
-    ctx.fillStyle = "#2dd4bf";
+    ctx.fillStyle = "#0f766e";
     ctx.fillText("uo[0] REP", 10, 158);
 
     const handles = [];
 
     // Draw Request Waveform + ±tol acceptance bands
     let t = leadIn;
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#1d4ed8";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(xOf(0), reqLo);
     ctx.lineTo(xOf(t), reqLo);
@@ -2139,13 +2328,13 @@
       // Tolerance band at right edge
       const tolPx = Math.max(2, d.tolerance * pxPerTick);
       ctx.save();
-      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.fillStyle = "rgba(29, 78, 216, 0.14)";
       ctx.fillRect(xEnd - tolPx, reqHi - 4, tolPx * 2, reqLo - reqHi + 8);
       ctx.restore();
 
       if (isHi) {
         ctx.save();
-        ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.08)";
         ctx.fillRect(xStart, reqHi, xEnd - xStart, reqLo - reqHi);
         ctx.restore();
       }
@@ -2153,10 +2342,10 @@
       ctx.lineTo(xStart, y);
       ctx.lineTo(xEnd, y);
 
-      // Segment width badge
+      // Segment width label
       ctx.save();
-      ctx.fillStyle = isHi ? "#bae6fd" : "#fbbf24";
-      ctx.font = "700 10.5px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillStyle = isHi ? "#1e3a8a" : "#92400e";
+      ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
       const lbl = w + "t";
       const tw = ctx.measureText(lbl).width;
       ctx.fillText(lbl, (xStart + xEnd - tw) / 2, isHi ? reqHi - 6 : reqLo + 13);
@@ -2172,17 +2361,17 @@
     const reqEnd = t;
     const repStart = reqEnd + d.turnaround;
 
-    // Turnaround span arrow
+    // Turnaround span line
     ctx.save();
-    ctx.strokeStyle = "#fbbf24";
+    ctx.strokeStyle = "#92400e";
     ctx.setLineDash([4, 3]);
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(xOf(reqEnd), 108);
     ctx.lineTo(xOf(repStart), 108);
     ctx.stroke();
-    ctx.fillStyle = "#fbbf24";
-    ctx.font = "700 10.5px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillStyle = "#92400e";
+    ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
     const taLbl = "TA " + d.turnaround + "t";
     ctx.fillText(taLbl, (xOf(reqEnd) + xOf(repStart) - ctx.measureText(taLbl).width) / 2, 104);
     ctx.restore();
@@ -2190,8 +2379,8 @@
 
     // Draw Reply Waveform
     t = repStart;
-    ctx.strokeStyle = "#2dd4bf";
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#0f766e";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(xOf(0), repLo);
     ctx.lineTo(xOf(t), repLo);
@@ -2203,7 +2392,7 @@
       const xEnd = xOf(t + w);
       if (isHi) {
         ctx.save();
-        ctx.fillStyle = "rgba(45, 212, 191, 0.16)";
+        ctx.fillStyle = "rgba(15, 118, 110, 0.09)";
         ctx.fillRect(xStart, repHi, xEnd - xStart, repLo - repHi);
         ctx.restore();
       }
@@ -2211,8 +2400,8 @@
       ctx.lineTo(xEnd, y);
 
       ctx.save();
-      ctx.fillStyle = isHi ? "#99f6e4" : "#fbbf24";
-      ctx.font = "700 10.5px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillStyle = isHi ? "#134e4a" : "#92400e";
+      ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
       const lbl = w + "t";
       const tw = ctx.measureText(lbl).width;
       ctx.fillText(lbl, (xStart + xEnd - tw) / 2, isHi ? repHi - 6 : repLo + 13);
@@ -2225,16 +2414,14 @@
     ctx.lineTo(xOf(totalTicks), repLo);
     ctx.stroke();
 
-    // Draw glowing drag handles
+    // Draw flat square edge drag handles
     for (const h of handles) {
       const ym = (h.yTop + h.yBot) / 2;
-      ctx.fillStyle = h.kind === "ta" ? "#fbbf24" : h.kind === "req" ? "#38bdf8" : "#2dd4bf";
-      ctx.beginPath();
-      ctx.arc(h.x, ym, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#080d13";
+      ctx.fillStyle = h.kind === "ta" ? "#b45309" : h.kind === "req" ? "#1d4ed8" : "#0f766e";
+      ctx.fillRect(h.x - 4, ym - 4, 8, 8);
+      ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.strokeRect(h.x - 4, ym - 4, 8, 8);
     }
 
     canvas._ptHandles = handles;
@@ -2410,7 +2597,7 @@
     byId("pt-bank-count").textContent = d.wordCount + " / " + d.maxWords + "w";
     byId("pt-bank-fill").style.width = Math.min(100, (d.wordCount / d.maxWords) * 100) + "%";
     byId("pt-pasm-meta").textContent = d.title;
-    byId("pt-pasm-view").textContent = d.pasm;
+    byId("pt-pasm-view").innerHTML = highlightPasmBlock(d.pasm);
     byId("pt-sha-text").textContent = "SHA-256: " + d.sha256;
 
     // Trial pass/fail table
@@ -2452,7 +2639,7 @@
     const cssH = 150;
     const ctx = setupHiDpiCanvas(canvas, cssW, cssH);
 
-    ctx.fillStyle = "#080d13";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, cssW, cssH);
 
     const padL = 88;
@@ -2461,8 +2648,17 @@
     const totalT = Math.max(100, tr.observed_until_ticks || 400);
     const xOf = t => padL + (t / totalT) * plotW;
 
+    ctx.fillStyle = "#f5f5f2";
+    ctx.fillRect(0, 0, padL - 6, cssH);
+    ctx.strokeStyle = "#d4d4ce";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL - 5.5, 0);
+    ctx.lineTo(padL - 5.5, cssH);
+    ctx.stroke();
+
     // Grid
-    ctx.strokeStyle = "rgba(34, 50, 70, 0.5)";
+    ctx.strokeStyle = "#eaeae4";
     ctx.lineWidth = 1;
     for (let k = 0; k <= 5; k++) {
       const tk = Math.round((k / 5) * totalT);
@@ -2471,7 +2667,7 @@
       ctx.moveTo(x, 18);
       ctx.lineTo(x, cssH - 10);
       ctx.stroke();
-      ctx.fillStyle = "#69829b";
+      ctx.fillStyle = "#666660";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       const lbl = tk + "t";
       const tx = k === 5 ? x - ctx.measureText(lbl).width - 3 : x + 3;
@@ -2480,11 +2676,11 @@
 
     const drawEdges = (edges, yHi, yLo, color, label) => {
       ctx.fillStyle = color;
-      ctx.font = "700 11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText(label, 8, (yHi + yLo) / 2 + 4);
 
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       let lvl = 0;
       ctx.moveTo(xOf(0), yLo);
@@ -2498,14 +2694,14 @@
       ctx.stroke();
     };
 
-    drawEdges(tr.input_edges_ticks, 30, 68, "#60a5fa", "ui[0] IN");
-    const repColor = tr.expect_reply ? "#34d399" : tr.reply_edges_ticks.length === 0 ? "#fbbf24" : "#f87171";
+    drawEdges(tr.input_edges_ticks, 30, 68, "#1d4ed8", "ui[0] IN");
+    const repColor = tr.expect_reply ? "#0f766e" : tr.reply_edges_ticks.length === 0 ? "#666660" : "#b91c1c";
     drawEdges(tr.reply_edges_ticks, 92, 130, repColor, "uo[0] OUT");
 
     if (!tr.expect_reply && tr.reply_edges_ticks.length === 0) {
-      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-      ctx.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillText("STRICTLY SILENT (0 spurious edges — rejected!)", padL + 16, 114);
+      ctx.fillStyle = "#666660";
+      ctx.font = "500 10.5px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText("Strictly silent (0 edges — rejected)", padL + 14, 114);
     }
   }
 
@@ -2685,7 +2881,7 @@
       .map(
         c =>
           "<tr><td>" + escapeHtml(c.corner) + "</td><td>" + escapeHtml(c.clock) +
-          "</td><td style='color:#34d399'>" + escapeHtml(c.setupSlack) + "</td><td>" + escapeHtml(c.hold10) +
+          "</td><td style='color:#166534;font-weight:600'>" + escapeHtml(c.setupSlack) + "</td><td>" + escapeHtml(c.hold10) +
           "</td><td>" + escapeHtml(c.hold25) + "</td><td>" + escapeHtml(c.vio) +
           "</td><td>" + escapeHtml(c.drcLvsAnt) + "</td></tr>"
       )
@@ -2694,8 +2890,8 @@
     byId("rec-speed-tbody").innerHTML = ev.speedLeaderboard
       .map(
         row =>
-          "<tr><td>" + row.rank + "</td><td style='color:#2dd4bf'>" + escapeHtml(row.entry) +
-          "</td><td style='color:#f4f9fd;font-weight:700'>" + escapeHtml(row.active) +
+          "<tr><td>" + row.rank + "</td><td style='color:#1d4ed8;font-weight:500'>" + escapeHtml(row.entry) +
+          "</td><td style='color:#141413;font-weight:700'>" + escapeHtml(row.active) +
           "</td><td>" + escapeHtml(row.framed) + "</td><td>" + escapeHtml(row.qspi) +
           "</td><td>" + escapeHtml(row.width) + "</td><td>" + row.cores + "C / " + escapeHtml(row.words) +
           "</td><td>" + escapeHtml(row.check) + "</td></tr>"
@@ -2720,14 +2916,57 @@
       });
     });
 
-    // Editor typing, scroll sync, Tab indentation, Ctrl+Enter
+    // Split / Stacked layout toggle + draggable vertical splitter
+    const ideGrid = byId("ide-grid");
+    const btnSplit = byId("btn-layout-split");
+    const btnStacked = byId("btn-layout-stacked");
+    if (ideGrid && btnSplit && btnStacked) {
+      const setLayout = stacked => {
+        ideGrid.classList.toggle("stacked", stacked);
+        btnSplit.setAttribute("aria-pressed", String(!stacked));
+        btnStacked.setAttribute("aria-pressed", String(stacked));
+        requestAnimationFrame(() => renderAnalyzer());
+      };
+      btnSplit.addEventListener("click", () => setLayout(false));
+      btnStacked.addEventListener("click", () => setLayout(true));
+    }
+    const splitter = byId("ide-splitter");
+    if (splitter && ideGrid) {
+      let draggingSplit = false;
+      splitter.addEventListener("pointerdown", e => {
+        draggingSplit = true;
+        splitter.classList.add("dragging");
+        splitter.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      splitter.addEventListener("pointermove", e => {
+        if (!draggingSplit) return;
+        const rect = ideGrid.getBoundingClientRect();
+        const x = Math.max(420, Math.min(rect.width - 380, e.clientX - rect.left));
+        ideGrid.style.setProperty("--editor-w", Math.round(x) + "px");
+        renderAnalyzer();
+      });
+      const endDrag = () => {
+        if (!draggingSplit) return;
+        draggingSplit = false;
+        splitter.classList.remove("dragging");
+      };
+      splitter.addEventListener("pointerup", endDrag);
+      splitter.addEventListener("pointercancel", endDrag);
+    }
+
+    // Editor typing, scroll sync (vertical + horizontal), Tab indentation, Ctrl+Enter
     const editor = byId("code-editor");
     editor.addEventListener("scroll", () => {
       byId("code-gutter").scrollTop = editor.scrollTop;
-      byId("code-highlight-layer").scrollTop = editor.scrollTop;
+      const hl = byId("code-highlight-layer");
+      hl.scrollTop = editor.scrollTop;
+      hl.scrollLeft = editor.scrollLeft;
     });
     editor.addEventListener("input", () => {
       state.project.cores[state.selectedCore].source = editor.value;
+      byId("preset-expected").textContent = "";
+      updateEditorDecorations(false);
       clearTimeout(asmDebounceTimer);
       asmDebounceTimer = setTimeout(() => {
         assembleCore(state.selectedCore);
@@ -2746,6 +2985,7 @@
         editor.value = editor.value.slice(0, s) + "    " + editor.value.slice(end);
         editor.selectionStart = editor.selectionEnd = s + 4;
         state.project.cores[state.selectedCore].source = editor.value;
+        updateEditorDecorations(false);
       }
     });
 
@@ -2778,10 +3018,14 @@
     const wldEditor = byId("wld-code-editor");
     wldEditor.addEventListener("scroll", () => {
       byId("wld-code-gutter").scrollTop = wldEditor.scrollTop;
-      byId("wld-code-highlight-layer").scrollTop = wldEditor.scrollTop;
+      const hl = byId("wld-code-highlight-layer");
+      hl.scrollTop = wldEditor.scrollTop;
+      hl.scrollLeft = wldEditor.scrollLeft;
     });
     wldEditor.addEventListener("input", () => {
       state.wldSource = wldEditor.value;
+      byId("preset-expected").textContent = "";
+      updateWldEditorDecorations();
       invalidateSimResult("source edited — click Compile & Run");
       clearTimeout(wldDebounceTimer);
       wldDebounceTimer = setTimeout(() => {
@@ -2799,6 +3043,7 @@
         wldEditor.value = wldEditor.value.slice(0, s) + "    " + wldEditor.value.slice(end);
         wldEditor.selectionStart = wldEditor.selectionEnd = s + 4;
         state.wldSource = wldEditor.value;
+        updateWldEditorDecorations();
       }
     });
     byId("wld-core-select").addEventListener("change", () => {
