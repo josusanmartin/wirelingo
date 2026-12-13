@@ -1,0 +1,29 @@
+// 8N1 UART transmitter (LSB first, 8 ticks per bit).
+// At 50 MHz with clkdiv = 2 (25 MHz ticks -> 3.125 Mbaud, 320 ns/bit);
+// override clkdiv with 54.253 for 115200 baud at 50 MHz (or 52.083 at 48 MHz).
+protocol uart_tx {
+    clk 50 MHz;
+    clkdiv 2;
+    bit 8 cycles;
+    side_set 1 opt;
+    shift_out right;
+    pin tx = uo0;
+    out_pins tx 1;
+    side_pins tx;
+}
+
+loop {
+    @point stop;
+    pull block side 1 for 8 cycles;   // stop bit / idle high; stalls until TX FIFO has a byte
+    @point start;
+    drive tx = 0 for 8 cycles;        // start bit (8 ticks); fuses `repeat 8` counter init
+    repeat 8 {
+        @point bit;
+        shift_out 1 for 8 cycles;     // 8 LSB-first data bits, exact 8 ticks each
+    }
+}
+
+@budget start_bit: start.enter -> bit.done == 8 cycles;
+@budget data_bit:  bit.done -> bit.done avoid stop == 8 cycles;
+@budget last_bit:  bit.done -> stop.enter avoid bit == 8 cycles;
+@budget frame:     start.enter -> stop.enter == 72 cycles;

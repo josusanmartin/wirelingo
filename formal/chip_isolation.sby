@@ -1,0 +1,64 @@
+[tasks]
+reload_c0
+reload_c1
+reload_c2
+active_pins
+imem_concrete
+cover
+
+[options]
+reload_c0: multiclock on
+reload_c1: multiclock on
+reload_c2: multiclock on
+active_pins: multiclock on
+cover: multiclock on
+reload_c0: mode prove
+reload_c1: mode prove
+reload_c2: mode prove
+active_pins: mode prove
+imem_concrete: mode prove
+cover: mode cover
+# 2 global steps = 1 full synchronous clock cycle (clk=0 then clk=1).
+reload_c0: depth 4
+reload_c1: depth 4
+reload_c2: depth 4
+active_pins: depth 4
+imem_concrete: depth 2
+cover: depth 28
+cover: vcd off
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+plugin -i slang
+reload_c0: read_slang --empty-blackboxes --top chip_reload_isolation_props -G RELOAD_CORE=0 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_line.sv pe_core.sv pe_imem.sv pe_chip.sv chip_isolation_props.sv
+reload_c1: read_slang --empty-blackboxes --top chip_reload_isolation_props -G RELOAD_CORE=1 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_line.sv pe_core.sv pe_imem.sv pe_chip.sv chip_isolation_props.sv
+reload_c2: read_slang --empty-blackboxes --top chip_reload_isolation_props -G RELOAD_CORE=2 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_line.sv pe_core.sv pe_imem.sv pe_chip.sv chip_isolation_props.sv
+active_pins: read_slang --empty-blackboxes --top chip_active_pin_props pe_cg.sv pe_fifo.sv pe_fifos.sv pe_line.sv pe_core.sv pe_imem.sv pe_chip.sv chip_isolation_props.sv
+imem_concrete: read_slang -DPE_FLOP_IMEM --top imem_concrete_props pe_imem.sv chip_isolation_props.sv
+cover: read_slang --empty-blackboxes --top chip_reload_isolation_props -G RELOAD_CORE=2 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_line.sv pe_core.sv pe_imem.sv pe_chip.sv chip_isolation_props.sv
+reload_c0: read_verilog -formal -overwrite sram_anyseq.v
+reload_c1: read_verilog -formal -overwrite sram_anyseq.v
+reload_c2: read_verilog -formal -overwrite sram_anyseq.v
+active_pins: read_verilog -formal -overwrite sram_anyseq.v
+cover: read_verilog -formal -overwrite sram_anyseq.v
+prep
+opt_clean
+
+[file sram_anyseq.v]
+module sram_anyseq (
+    output wire [31:0] y
+);
+  assign y = $anyseq;
+endmodule
+
+[files]
+../src/pe_cg.sv
+../src/pe_fifo.sv
+../src/pe_fifos.sv
+../src/pe_line.sv
+../src/pe_core.sv
+../src/pe_imem.sv
+../src/pe_chip.sv
+chip_isolation_props.sv

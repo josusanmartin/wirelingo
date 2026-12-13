@@ -1,0 +1,23 @@
+import Wirelingo.PulseTeachFull
+
+#print axioms Wirelingo.PulseTeachFull.runTicks_zero
+#print axioms Wirelingo.PulseTeachFull.runTicks_succ
+#print axioms Wirelingo.PulseTeachFull.runTicks_add
+#print axioms Wirelingo.PulseTeachFull.stepTick_tcnt
+#print axioms Wirelingo.PulseTeachFull.runTicks_tcnt
+#print axioms Wirelingo.PulseTeachFull.edgeAt_zero
+#print axioms Wirelingo.PulseTeachFull.edgeAt_succ
+#print axioms Wirelingo.PulseTeachFull.pulse_full_reply_cert_valid
+#print axioms Wirelingo.PulseTeachFull.pulse_full_prefix_step_silent
+#print axioms Wirelingo.PulseTeachFull.pulse_full_prefix_silent
+#print axioms Wirelingo.PulseTeachFull.pulse_full_entry_to_idle
+#print axioms Wirelingo.PulseTeachFull.pulse_full_idle_glitch_rejects
+#print axioms Wirelingo.PulseTeachFull.pulse_full_idle_qualify_accept
+#print axioms Wirelingo.PulseTeachFull.pulse_full_interval_accept
+#print axioms Wirelingo.PulseTeachFull.pulse_full_interval_reject_short
+#print axioms Wirelingo.PulseTeachFull.pulse_full_interval_reject_long
+#print axioms Wirelingo.PulseTeachFull.pulse_full_interval_reject_timeout
+#print axioms Wirelingo.PulseTeachFull.pulse_full_turnaround_accept
+#print axioms Wirelingo.PulseTeachFull.pulse_full_turnaround_glitch_rejects
+#print axioms Wirelingo.PulseTeachFull.pulse_full_reply_waveform
+#print axioms Wirelingo.PulseTeachFull.pulse_full_accept_and_reply

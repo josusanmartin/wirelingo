@@ -1,0 +1,38 @@
+// WS2812B ("NeoPixel") 800 kHz 1-wire pulse-width LED protocol at 50 MHz (20 ns clock, clkdiv = 1).
+// Exact to the single 20 ns clock with zero fractional-divider jitter:
+//   0-bit: T0H = 400 ns (20 clk), T0L = 840 ns (42 clk = 400 ns pre-refill + 440 ns post-refill)
+//   1-bit: T1H = 800 ns (40 clk), T1L = 440 ns (22 clk), intra-word bit cell = 1240 ns (62 clk)
+// Push 24-bit GRB values left-aligned in TX FIFO bits [31:8].
+// Note: `bit_low` uses `autopull 24` and stalls low whenever the TX FIFO is empty (generating the
+// >50 us LED reset/latch gap between frames), so stall-free contracts begin after `bit_low.done`
+// and end at or before `bit_low.enter`.
+protocol ws2812 {
+    clk 50 MHz;
+    clkdiv 1;
+    bit 1240 ns;
+    side_set 1;
+    shift_out left autopull 24;
+    pin dout = uo0;
+    side_pins dout;
+}
+
+reg bit;
+
+loop {
+    @point bit_low;
+    shift_out 1 -> bit side 0 for 440 ns;  // 22 clk low (T1L = 440 ns; stalls low when FIFO empty)
+    @point rise;
+    if (bit != 0) side 1 for 400 ns {      // 20 clk high (T0H = 400 ns)
+        @point one_hi;
+        drive side 1 for 400 ns;           // +20 clk high -> T1H = 800 ns; folds back-jump to bit_low
+    } else {
+        @point zero_lo;
+        drive side 0 for 400 ns;           // +20 clk low  -> T0L = 400 + 440 = 840 ns (no stall); free .wrap
+    }
+}
+
+@budget t0h:                  rise.enter -> zero_lo.enter avoid one_hi == 400 ns;
+@budget t1h:                  rise.enter -> bit_low.enter avoid zero_lo == 800 ns;
+@budget t0l_pre_refill:       zero_lo.enter -> bit_low.enter avoid one_hi == 400 ns;
+@budget t1l:                  bit_low.done -> rise.enter == 440 ns;
+@budget bit_loop_post_refill: bit_low.done -> bit_low.enter == 1240 ns;

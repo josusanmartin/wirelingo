@@ -1,0 +1,17 @@
+import Wirelingo.UartTx
+
+#print axioms Wirelingo.ownerAt_uniformOwnerWord
+#print axioms Wirelingo.uart_tx_decode_words
+#print axioms Wirelingo.uart_tx_cert_accepted
+#print axioms Wirelingo.uart_tx_frame_deadline
+#print axioms Wirelingo.uart_tx_stalled_pull_drives_high
+#print axioms Wirelingo.uart_tx_completed_pull_reaches_start
+#print axioms Wirelingo.uart_tx_stop_window_any_fifo
+#print axioms Wirelingo.quietEnv_satisfies_contract
+#print axioms Wirelingo.uart_tx_start_reachable_direct
+#print axioms Wirelingo.uart_tx_start_reachable_after_idle_stall
+#print axioms Wirelingo.uart_tx_waveform_all_256_bytes
+#print axioms Wirelingo.uart_tx_no_interior_transition_special_bytes
+#print axioms Wirelingo.uart_tx_back_to_back_next_start
+#print axioms Wirelingo.uart_tx_empty_reaches_idle_ready
+#print axioms Wirelingo.uart_tx_nominal_115200_tight_bounds

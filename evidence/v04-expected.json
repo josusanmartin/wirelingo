@@ -1,0 +1,17 @@
+{
+  "schema": "protoemu-release-expected-1",
+  "chip_id": "0x50453304",
+  "shuttle": "ttihp27a",
+  "pdk_revision": "e73adb4045731ddec21634146d536380057f6a26",
+  "librelane_version": "3.1.0rc1",
+  "gds_sha256": "747a797a757e9c4af77595420b54f5bb690d8bd2ba9cd1b0111d86117c3ba1e0",
+  "lef_sha256": "8d579a7a1438bfd01d6c4dbc38104c268ccc91cc436c1a0c9f7163b5b07933d5",
+  "netlist_sha256": "f774452c498b90a61dd67ebaf09a1db813f0903bccd7c8feb2f1f0884c34f175",
+  "gds_normalized_sha256": "572c9d3f03693606776cc08e211c2acb9e7bd25b98079dd4f713bebe9ca5a5ab",
+  "late_clock": {
+    "registers": 0,
+    "branches": 0
+  },
+  "nonlatch_floor_ns": 0.5,
+  "slow_mhz": 50.0
+}

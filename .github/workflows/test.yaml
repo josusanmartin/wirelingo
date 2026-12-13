@@ -1,0 +1,129 @@
+name: test
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install iverilog, sigrok-cli and Tcl/Tk
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli libtcl8.6 libtk8.6
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        shell: bash
+        run: pip install -r test/requirements.txt pytest
+
+      - name: Verify locked 32-file v0.4 layout manifest
+        run: sha256sum --strict -c evidence/v04-release-layout.sha256
+
+      - name: Top-level tests through the SPI port (8x4 v0.4, 3 cores, SRAM model)
+        run: |
+          cd test
+          make clean
+          make COCOTB_RESULTS_FILE=top.xml
+          python3 check_results.py top.xml $(grep -c '^@cocotb.test()' test.py)
+
+      - name: Top-level tests through the SPI port (2-core build, SRAM model)
+        run: |
+          cd test
+          make PE_NCORES=2 PE_NBANKS=2 COCOTB_RESULTS_FILE=top2.xml
+          python3 check_results.py top2.xml $(grep -c '^@cocotb.test()' test.py)
+
+      - name: Compiled RP2 PIO host transport & Ethernet service through SPI
+        run: |
+          cd test
+          for module in test_pio test_eth_service test_eth_checked_rtl test_eth_reply_rtl \
+              test_eth_stack_rtl test_eth10_48 test_hostport_edges test_post_freeze test_rmii_rtl; do
+            make PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 COCOTB_TEST_MODULES="$module" \
+              SIM_BUILD="sim_build/$module" COCOTB_RESULTS_FILE="$module.xml"
+            python3 check_results.py "$module.xml" "$(grep -c '^@cocotb.test()' "$module.py")"
+          done
+
+      - name: Bench firmware (MDIO, QSFP-style stand-in, PMBus) & PPS timestamps
+        run: |
+          cd test
+          make COCOTB_TEST_MODULES=test_bench_fw SIM_BUILD=sim_build/bench_fw COCOTB_RESULTS_FILE=bench_fw.xml
+          python3 check_results.py bench_fw.xml 6
+          make COCOTB_TEST_MODULES=test_pps SIM_BUILD=sim_build/pps COCOTB_RESULTS_FILE=pps.xml
+          python3 check_results.py pps.xml 4 pps_record_paths pps_rollover_phases pps_train pps_fifo_full
+
+      - name: Python model, v0.4 contract, workflow, hygiene, and MicroPython tests
+        run: |
+          python -c "import tkinter; print('Tcl', tkinter.Tcl().eval('info patchlevel'))"
+          PYTHONPATH=tools python -m pytest -q -rs test/model
+          PYTHONPATH=tools python -m pe.mpy_bundle --check
+
+      - name: Lockstep RTL vs model, 8x4 v0.4 (3 cores, 3 SRAM banks, 8-deep FIFOs)
+        run: |
+          cd test
+          LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 \
+            make TB=chip COCOTB_RESULTS_FILE=lockstep_tapeout.xml
+          python3 check_results.py lockstep_tapeout.xml $(grep -c '^@cocotb.test()' test_lockstep.py)
+          PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 \
+            make TB=chip COCOTB_TEST_MODULES=test_line_lockstep COCOTB_RESULTS_FILE=test_line_lockstep.xml
+          python3 check_results.py test_line_lockstep.xml $(grep -c '^@cocotb.test()' test_line_lockstep.py)
+
+      - name: Lockstep RTL vs model, 2-core build
+        run: |
+          cd test
+          LOCKSTEP_SEEDS=40 LOCKSTEP_CYCLES=1000 PE_NCORES=2 PE_NBANKS=2 PE_FIFO_LOG2=3 \
+            make TB=chip COCOTB_RESULTS_FILE=lockstep_fallback.xml
+          python3 check_results.py lockstep_fallback.xml $(grep -c '^@cocotb.test()' test_lockstep.py)
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            test/*.xml
+
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Install OSS CAD Suite (yosys, slang, sby, yices, bitwuzla)
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version: '2026-12-04'
+
+      - name: Formal proofs and covers (35 tasks across 11 SBY suites)
+        shell: bash
+        run: |
+          make -C formal 2>&1 | tee formal.log
+          ! grep -E "DONE \((FAIL|ERROR|UNKNOWN)" formal.log
+          test "$(grep -c 'DONE (PASS' formal.log)" -ge 35
+
+  mutants:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt pytest
+
+      - name: Mutation check
+        run: python3 test/mutants.py

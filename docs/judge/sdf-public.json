@@ -1,0 +1,13 @@
+{
+  "layout_id": "v0.4-candidate-locked",
+  "chip_id": "0x50453304",
+  "pdk_revision": "e73adb4045731ddec21634146d536380057f6a26",
+  "librelane_version": "3.1.0rc1",
+  "public_gds_runs": [],
+  "gds_logs_artifacts": [],
+  "sdf_sha256_without_date": {
+    "slow": "bb38305b2c0f19e6180afa56352d1b67b80482e2964537697624e2328c695e5f",
+    "typ": "909c02df870dd9d99c78f6ba9ce0b9beeb471fa18c20b8a33350a42951fe811c",
+    "fast": "6751258fd5fa83dd67cf748c0072ca739ae2bdec7c23b9c58bb55e8a01dbdf54"
+  }
+}

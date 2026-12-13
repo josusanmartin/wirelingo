@@ -1,0 +1,14 @@
+import Wirelingo.RtlTopImemBridge
+
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_exact
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_rst_clamp_safe
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_ena_irrelevant
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_quad_mux_safe
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_rst_sync_2flop
+#print axioms Wirelingo.RtlTopImemBridge.rtlImem_exact
+#print axioms Wirelingo.RtlTopImemBridge.rtlImem_bank_isolation
+#print axioms Wirelingo.RtlTopImemBridge.rtlChipFull_exact
+#print axioms Wirelingo.RtlTopImemBridge.rtlChipFull_id_value
+#print axioms Wirelingo.RtlTopImemBridge.rtlChipFull_core3_absent
+#print axioms Wirelingo.RtlTopImemBridge.rtlChipFull_opendrain_safe
+#print axioms Wirelingo.RtlTopImemBridge.rtlTop_physical_pads_eq_pinOut

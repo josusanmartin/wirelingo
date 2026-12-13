@@ -1,0 +1,47 @@
+{
+  "schema": "wirelingo.deadline_cert.v1",
+  "certKind": "PHASE_CERT",
+  "protocol": "ws2812",
+  "budget": "bit_loop_post_refill",
+  "lean_check_cert_ok": true,
+  "lean_check_cert_error": null,
+  "prog": {
+    "words": [413663233, 77103107, 77070336, 815534080],
+    "wordsHex": ["0x18a80001", "0x04988003", "0x04980000", "0x309c1000"],
+    "coreIdx": 0,
+    "entry": 0,
+    "wrapBottom": 0,
+    "wrapTop": 3
+  },
+  "cfg": {
+    "divInt": 1,
+    "divFrac": 0,
+    "outBase": 0,
+    "outCount": 0,
+    "sideBase": 8,
+    "sideCount": 1,
+    "sideOpt": false,
+    "sidePindir": false,
+    "outShr": false,
+    "autopull": true,
+    "pullThresh": 24,
+    "fifoDepth": 8,
+    "txPin": 8,
+    "ownerLo": 0,
+    "ownerHi": 0
+  },
+  "startEv": { "pc": 0, "kind": "complete" },
+  "endEv": { "pc": 0, "kind": "attempt" },
+  "startNodeIdx": 0,
+  "claimedMinTicks": 62,
+  "claimedMaxTicks": 62,
+  "claimedMinClk": 62,
+  "claimedMaxClk": 62,
+  "nodes": [
+    { "idx": 0, "pc": 0, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 3, "remMinSlope": 0, "remMinConst": 62, "remMaxSlope": 0, "remMaxConst": 62, "nextTaken": 1, "nextFallthrough": 1 },
+    { "idx": 1, "pc": 1, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 2, "remMinSlope": 0, "remMinConst": 40, "remMaxSlope": 0, "remMaxConst": 40, "nextTaken": 2, "nextFallthrough": 3 },
+    { "idx": 2, "pc": 3, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 1, "remMinSlope": 0, "remMinConst": 20, "remMaxSlope": 0, "remMaxConst": 20, "nextTaken": 4, "nextFallthrough": 4 },
+    { "idx": 3, "pc": 2, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 1, "remMinSlope": 0, "remMinConst": 20, "remMaxSlope": 0, "remMaxConst": 20, "nextTaken": 4, "nextFallthrough": 4 },
+    { "idx": 4, "pc": 0, "isEnd": true, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 0, "remMinSlope": 0, "remMinConst": 0, "remMaxSlope": 0, "remMaxConst": 0, "nextTaken": 4, "nextFallthrough": 4 }
+  ]
+}

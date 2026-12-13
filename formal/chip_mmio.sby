@@ -1,0 +1,45 @@
+[tasks]
+prove
+cover
+
+[options]
+multiclock on
+prove: mode prove
+prove: depth 6
+cover: mode cover
+cover: depth 24
+vcd off
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+plugin -i slang
+read_slang --top chip_mmio_props pe_cg.sv chip_mmio_stubs.sv pe_chip.sv chip_mmio_ref.sv chip_mmio_props.sv
+read_verilog -formal -overwrite sym_helpers.v
+prep -top chip_mmio_props
+opt_clean
+
+[file sym_helpers.v]
+module sym_anyseq #(parameter W = 1) (output wire [W-1:0] y);
+  assign y = $anyseq;
+endmodule
+
+module sym_gclk_init (output wire init);
+  reg r = 1'b1;
+  always @($global_clock) r <= 1'b0;
+  assign init = r;
+endmodule
+
+module sym_gclk_prev #(parameter W = 1) (input wire [W-1:0] d, output wire [W-1:0] q);
+  reg [W-1:0] r = {W{1'b0}};
+  always @($global_clock) r <= d;
+  assign q = r;
+endmodule
+
+[files]
+../src/pe_cg.sv
+../src/pe_chip.sv
+chip_mmio_stubs.sv
+chip_mmio_ref.sv
+chip_mmio_props.sv

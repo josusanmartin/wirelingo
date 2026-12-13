@@ -1,0 +1,198 @@
+[
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 1,
+    "observed_clocks_before_boundary": 2,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 2,
+    "observed_clocks_before_boundary": 3,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 3,
+    "observed_clocks_before_boundary": 4,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 4,
+    "observed_clocks_before_boundary": 5,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 5,
+    "observed_clocks_before_boundary": 6,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 6,
+    "observed_clocks_before_boundary": 7,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "repeated START",
+    "prefix_bits": 7,
+    "observed_clocks_before_boundary": 8,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 1,
+    "observed_clocks_before_boundary": 2,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 2,
+    "observed_clocks_before_boundary": 3,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 3,
+    "observed_clocks_before_boundary": 4,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 4,
+    "observed_clocks_before_boundary": 5,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 5,
+    "observed_clocks_before_boundary": 6,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 6,
+    "observed_clocks_before_boundary": 7,
+    "read_byte": 113
+  },
+  {
+    "field": "address",
+    "ending": "STOP",
+    "prefix_bits": 7,
+    "observed_clocks_before_boundary": 8,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 1,
+    "observed_clocks_before_boundary": 11,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 2,
+    "observed_clocks_before_boundary": 12,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 3,
+    "observed_clocks_before_boundary": 13,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 4,
+    "observed_clocks_before_boundary": 14,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 5,
+    "observed_clocks_before_boundary": 15,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 6,
+    "observed_clocks_before_boundary": 16,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "repeated START",
+    "prefix_bits": 7,
+    "observed_clocks_before_boundary": 17,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 1,
+    "observed_clocks_before_boundary": 11,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 2,
+    "observed_clocks_before_boundary": 12,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 3,
+    "observed_clocks_before_boundary": 13,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 4,
+    "observed_clocks_before_boundary": 14,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 5,
+    "observed_clocks_before_boundary": 15,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 6,
+    "observed_clocks_before_boundary": 16,
+    "read_byte": 113
+  },
+  {
+    "field": "pointer",
+    "ending": "STOP",
+    "prefix_bits": 7,
+    "observed_clocks_before_boundary": 17,
+    "read_byte": 113
+  }
+]

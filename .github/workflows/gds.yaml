@@ -1,0 +1,241 @@
+name: gds
+
+on:
+  push:
+  workflow_dispatch:
+
+# Wirelingo v0.4 (8x4 IHP SG13CMOS5L, 3x256x32 SRAM) is hardened locally with
+# the pinned Tiny Tapeout LibreLane 3.1.0rc1 / IHP-Open-PDK e73adb40 toolchain
+# (flow/release_pins.json) per Tiny Tapeout's local hardening guide and the
+# competition FAQ for >6 h builds.
+#
+# Packaging and verification use the official Tiny Tapeout custom_gds, precheck
+# and viewer actions pinned to ttihp27a (715292c3) + tt-support-tools (a329b99e).
+#
+# Note on gl_test: custom_gds/action.yml@715292c3 writes tt_submission/pdk.json
+# with only {"PDK": "ihp-sg13cmos5l"} (omitting PDK_VERSION), whereas stock
+# gl_test/action.yml passes .PDK_VERSION directly to ciel-action@v1 (yielding
+# literal "null"). The gl_test job below therefore downloads the exact
+# tt_submission artifact, checks that its netlist matches the committed GL
+# netlist byte-for-byte, installs the matching pinned PDK e73adb40 explicitly,
+# and runs the full Tiny Tapeout gate-level suite.
+
+jobs:
+  gds:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Read top module name
+        id: top_module
+        run: |
+          TOP_MODULE=$(yq -r '.project.top_module' info.yaml)
+          test -n "$TOP_MODULE"
+          echo "TOP_MODULE=$TOP_MODULE" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Verify locally hardened v0.4 layout and gate-level netlist
+        env:
+          TOP_MODULE: ${{ steps.top_module.outputs.TOP_MODULE }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          from pathlib import Path
+
+          top = os.environ["TOP_MODULE"]
+          gds = Path(f"gds/{top}.gds")
+          lef = Path(f"lef/{top}.lef")
+          nl = Path(f"gds/{top}.v")
+          for p in (gds, lef, nl):
+              assert p.is_file() and p.stat().st_size > 0, f"missing or empty layout input: {p}"
+
+          nl_text = nl.read_text(errors="replace")
+          assert "sg13cmos5l_" in nl_text, f"{nl} does not look like a synthesized SG13CMOS5L gate netlist"
+          assert "RM_IHPSG13_1P_256x32_c2_bm_bist" in nl_text, f"{nl} is missing SRAM macro instances"
+          assert "pe_chip" not in nl_text and "pe_core" not in nl_text, (
+              f"{nl} looks like an RTL wrapper rather than the flattened gate-level netlist"
+          )
+
+          cfg = json.loads(Path("src/config.json").read_text())
+          assert cfg.get("CLOCK_PERIOD") == 20, cfg.get("CLOCK_PERIOD")
+          assert cfg.get("CTS_APPLY_NDR") == "root_only", cfg.get("CTS_APPLY_NDR")
+          assert cfg.get("RUN_KLAYOUT_DRC") == 1, cfg.get("RUN_KLAYOUT_DRC")
+          cfg_text = json.dumps(cfg)
+          for forbidden in ("LATE_CLOCK", "SramClockAdvance", "ClockFanout"):
+              assert forbidden not in cfg_text, f"unexpected legacy clock hack in src/config.json: {forbidden}"
+
+          manifest = Path("evidence/v04-release-layout.sha256")
+          assert manifest.is_file() and manifest.stat().st_size > 0, f"missing or empty {manifest}"
+          expected_paths = {
+              "flow/antenna_fanout.tcl",
+              "flow/check_clock_tree.tcl",
+              "flow/check_tile_grid.tcl",
+              "flow/drt_antenna_fanout.tcl",
+              "flow/generate_tile_grid.tcl",
+              "flow/hold_repair_postgrt.tcl",
+              "flow/odb_sram_diodes.py",
+              "flow/odb_stripes.py",
+              "flow/sram_pin_buffers.tcl",
+              "flow/sram_pin_buffers_step.tcl",
+              "flow/supply_review.py",
+              "info.yaml",
+              "librelane_plugin_protoemu.py",
+              "src/config.json",
+              "src/macros/RM_IHPSG13_1P_256x32_c2_bm_bist.v",
+              "src/pdn_cfg.tcl",
+              "src/pe_cg.sv",
+              "src/pe_chip.sv",
+              "src/pe_config.vh",
+              "src/pe_core.sv",
+              "src/pe_fifo.sv",
+              "src/pe_fifos.sv",
+              "src/pe_hostport.sv",
+              "src/pe_imem.sv",
+              "src/pe_line.sv",
+              "src/project.v",
+              "src/protoemu.sdc",
+              "src/protoemu_pnr.sdc",
+              "src/timing_checks.tcl",
+              f"gds/{top}.gds",
+              f"lef/{top}.lef",
+              f"gds/{top}.v",
+          }
+          seen = []
+          for lineno, raw in enumerate(manifest.read_text().splitlines(), 1):
+              parts = raw.split("  ", 1)
+              assert len(parts) == 2 and len(parts[0]) == 64 and all(c in "0123456789abcdef" for c in parts[0]), (
+                  f"malformed sha256 line {lineno} in {manifest}: {raw!r}"
+              )
+              seen.append(parts[1])
+          assert len(seen) == len(set(seen)), f"duplicate entries in {manifest}"
+          missing = sorted(expected_paths - set(seen))
+          extra = sorted(set(seen) - expected_paths)
+          assert not missing and not extra, f"{manifest} inventory mismatch: missing={missing}, extra={extra}"
+          print(f"OK: verified {gds}, {lef}, {nl} ({nl.stat().st_size} bytes), stock-CTS v0.4 config, and {len(seen)}-entry layout manifest")
+          EOF
+          sha256sum --strict -c evidence/v04-release-layout.sha256
+
+      - name: Package and publish tt_submission via official custom_gds action
+        uses: TinyTapeout/tt-gds-action/custom_gds@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l
+          top_module: ${{ steps.top_module.outputs.TOP_MODULE }}
+          gds_path: gds/${{ steps.top_module.outputs.TOP_MODULE }}.gds
+          lef_path: lef/${{ steps.top_module.outputs.TOP_MODULE }}.lef
+          verilog_path: gds/${{ steps.top_module.outputs.TOP_MODULE }}.v
+          tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+
+  precheck:
+    needs: gds
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        with:
+          tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+
+  gl_test:
+    needs: gds
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Download tt_submission artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tt_submission
+
+      - name: Verify packaged GL netlist and PDK metadata
+        run: |
+          TOP_MODULE=$(yq -r '.project.top_module' info.yaml)
+          PDK=$(jq -r '.PDK' tt_submission/pdk.json)
+          test "$PDK" = "ihp-sg13cmos5l"
+          test -s "tt_submission/${TOP_MODULE}.v"
+          cmp -s "tt_submission/${TOP_MODULE}.v" "gds/${TOP_MODULE}.v"
+          grep -q "sg13cmos5l_" "tt_submission/${TOP_MODULE}.v"
+          sha256sum "tt_submission/${TOP_MODULE}.v"
+          echo "TOP_MODULE=$TOP_MODULE" >> "$GITHUB_ENV"
+          echo "PDK=ihp-sg13cmos5l" >> "$GITHUB_ENV"
+          echo "PDK_ROOT=${{ runner.temp }}/pdk" >> "$GITHUB_ENV"
+          echo "PDK_VERSION=e73adb4045731ddec21634146d536380057f6a26" >> "$GITHUB_ENV"
+
+      - name: Install pinned ihp-sg13cmos5l PDK (e73adb40)
+        uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: e73adb4045731ddec21634146d536380057f6a26
+          pdk_root: ${{ runner.temp }}/pdk
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt
+
+      - name: Install iverilog
+        run: |
+          wget https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -y
+          sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+
+      - name: Run gate-level tests
+        run: |
+          cp "tt_submission/${TOP_MODULE}.v" test/gate_level_netlist.v
+          cd test
+          rm -f sim_build/gl/wave.fst results.xml
+          make clean
+          GATES=yes PDK_ROOT="$PDK_ROOT" make COCOTB_RESULTS_FILE=results.xml
+          python3 check_results.py results.xml "$(grep -c '^@cocotb.test()' test.py)"
+
+      - name: Upload waveform and gate-level test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gatelevel_test_results
+          path: |
+            test/sim_build/gl/wave.fst
+            test/results.xml
+            test/output/*
+
+      - name: Test Summary
+        if: always()
+        uses: test-summary/action@v2.6
+        with:
+          paths: test/results.xml
+
+  viewer:
+    needs: gds
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify the deployment originates from an appropriate source
+    steps:
+      - name: Checkout repo for Browser Studio and print PDFs
+        uses: actions/checkout@v6
+        with:
+          path: site-src
+      - name: Stage Browser Studio and print PDFs for GitHub Pages
+        run: |
+          mkdir -p gh-pages/studio gh-pages/manual
+          cp -a site-src/web/studio/. gh-pages/studio/
+          if [ -d site-src/web/pulse-teach ]; then
+            mkdir -p gh-pages/pulse-teach
+            cp -a site-src/web/pulse-teach/. gh-pages/pulse-teach/
+          fi
+          cp -a site-src/manual/wirelingo-manual.pdf site-src/manual/wirelingo-wall-poster-A3.pdf site-src/manual/wirelingo-reference-card.pdf gh-pages/manual/
+          touch gh-pages/.nojekyll
+          rm -rf site-src
+      - uses: TinyTapeout/tt-gds-action/viewer@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a

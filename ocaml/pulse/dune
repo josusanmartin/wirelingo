@@ -1,0 +1,5 @@
+(library
+ (name wirelingo_pulse)
+ (libraries zarith wirelingo_asm wirelingo_sim)
+ (flags
+  (:standard -open Wirelingo_asm -open Wirelingo_sim -w -32-69)))

@@ -1,0 +1,12 @@
+import Wirelingo.RtlHostportBridge
+
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_comb_exact
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_sck_rise_cs_exact
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_sck_rise_rst_exact
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_sck_fall_exact
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_exact
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_io_oe_safe
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_quad_cmd_gated
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_bus_onehot
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_cs_preserves_holds
+#print axioms Wirelingo.RtlHostportBridge.rtlHostport_outstanding_inv

@@ -1,0 +1,41 @@
+[tasks]
+prove_c0
+prove_c1
+prove_c2
+cover_c0
+
+[options]
+multiclock on
+prove_c0: mode prove
+prove_c1: mode prove
+prove_c2: mode prove
+cover_c0: mode cover
+# 2 global steps = 1 full synchronous clock cycle (clk=0 then clk=1).
+# Because all architectural state + FIFO valid contents + retimed CRC invariants
+# are asserted on every cycle, k-induction closes at depth 4 (2 clock cycles)
+# across ALL 2^32 instruction encodings and ALL unbounded trace lengths!
+prove_c0: depth 4
+prove_c1: depth 4
+prove_c2: depth 4
+cover_c0: depth 16
+cover_c0: vcd off
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+plugin -i slang
+prove_c0: read_slang --top core_isa_props -G IDX=0 -G FIFO_LOG2=3 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_core.sv core_isa_ref.sv core_isa_props.sv
+prove_c1: read_slang --top core_isa_props -G IDX=1 -G FIFO_LOG2=3 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_core.sv core_isa_ref.sv core_isa_props.sv
+prove_c2: read_slang --top core_isa_props -G IDX=2 -G FIFO_LOG2=3 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_core.sv core_isa_ref.sv core_isa_props.sv
+cover_c0: read_slang --top core_isa_props -G IDX=0 -G FIFO_LOG2=3 pe_cg.sv pe_fifo.sv pe_fifos.sv pe_core.sv core_isa_ref.sv core_isa_props.sv
+prep
+opt_clean
+
+[files]
+../src/pe_cg.sv
+../src/pe_fifo.sv
+../src/pe_fifos.sv
+../src/pe_core.sv
+core_isa_ref.sv
+core_isa_props.sv

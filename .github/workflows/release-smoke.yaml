@@ -1,0 +1,112 @@
+name: release-smoke
+on: [push, workflow_dispatch]
+
+jobs:
+  judge-and-studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt pytest
+
+      - name: Verify judge source-manifest.json and ZIP replay
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, subprocess, sys
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("docs/judge").resolve()))
+          import replay
+
+          rev = replay.SOURCE_REVISION
+          m = json.loads(Path("docs/judge/source-manifest.json").read_text())
+          assert m["source_revision"] == rev, f"manifest {m['source_revision']} != replay.py {rev}"
+
+          snapshot_files = sorted(
+              replay._filtered_paths(
+                  subprocess.check_output(
+                      ["git", "ls-tree", "-rz", "--name-only", rev, "--", *replay.SNAPSHOT_ROOTS],
+                      text=True,
+                  ).split("\0")
+              )
+          )
+          fixture_files = sorted({rel for d in replay.DEMOS.values() for rel in d.fixtures})
+          expected_paths = sorted(set(snapshot_files) | set(fixture_files))
+
+          assert sorted(m.get("snapshot_files", [])) == snapshot_files
+          assert sorted(m["sha256"].keys()) == expected_paths
+
+          for rel in expected_paths:
+              exp = m["sha256"][rel]
+              assert hashlib.sha256(Path(rel).read_bytes()).hexdigest() == exp, rel
+              blob_sha = hashlib.sha256(subprocess.check_output(["git", "show", f"{rev}:{rel}"])).hexdigest()
+              assert blob_sha == exp, rel
+
+          print(f"OK: source-manifest.json verified ({len(expected_paths)} files at {rev[:12]})")
+          EOF
+          mkdir -p /tmp/ci-zip-tree
+          git archive HEAD | tar -x -C /tmp/ci-zip-tree
+          python3 /tmp/ci-zip-tree/docs/judge/replay.py --source /tmp/ci-zip-tree --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-zip-pulse
+
+      - name: Judge RTL replays (pulse-teach default + holdout, live-reload, i2c-autonomous)
+        run: |
+          python3 docs/judge/replay.py --source . --demo pulse-teach --rtl --out /tmp/ci-pulse-default
+          python3 docs/judge/replay.py --source . --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-pulse-holdout
+          python3 docs/judge/replay.py --source . --demo live-reload --rtl --out /tmp/ci-live-reload
+          python3 docs/judge/replay.py --source . --demo i2c-autonomous --rtl --out /tmp/ci-i2c
+
+      - name: Studio OCaml/JS parity and Node test suites
+        run: |
+          node --version
+          python3 ocaml/test/gate0_parity.py --bundle web/studio/wirelingo_core.js
+          for f in ocaml/test/studio_*.js; do
+            case "$f" in *browser*) continue;; esac
+            node "$f"
+          done
+
+      - name: TT bring-up kit, v0.4 contract, workflow guard, and path-hygiene checks
+        run: |
+          PYTHONPATH=tools python3 -m pytest -q test/model/test_v04_contract.py \
+            test/model/test_v04_workflows.py test/model/test_home_paths.py \
+            test/model/test_tt_bringup_kit.py test/model/test_pe_crcctrl.py
+
+  lean-proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install OSS CAD Suite (yosys, slang, bitwuzla, boolector)
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version: '2026-12-04'
+
+      - name: Install elan and pinned Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean 4 v0.4 proofs, audit axioms, check dual-solver SV-to-Lean SMT & frontend equiv
+        env:
+          REQUIRE_RTL_BRIDGE_SMT: '1'
+        run: formal/lean/verify.sh

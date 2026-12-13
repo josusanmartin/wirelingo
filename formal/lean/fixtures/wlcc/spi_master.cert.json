@@ -1,0 +1,44 @@
+{
+  "schema": "wirelingo.deadline_cert.v1",
+  "certKind": "PHASE_CERT",
+  "protocol": "spi_master",
+  "budget": "sck_lo",
+  "lean_check_cert_ok": true,
+  "lean_check_cert_error": null,
+  "prog": {
+    "words": [403308545, 336199681],
+    "wordsHex": ["0x180a0001", "0x140a0001"],
+    "coreIdx": 0,
+    "entry": 0,
+    "wrapBottom": 0,
+    "wrapTop": 1
+  },
+  "cfg": {
+    "divInt": 2,
+    "divFrac": 0,
+    "outBase": 3,
+    "outCount": 1,
+    "sideBase": 2,
+    "sideCount": 1,
+    "sideOpt": false,
+    "sidePindir": false,
+    "outShr": false,
+    "autopull": true,
+    "pullThresh": 8,
+    "fifoDepth": 8,
+    "txPin": 2,
+    "ownerLo": 0,
+    "ownerHi": 0
+  },
+  "startEv": { "pc": 0, "kind": "complete" },
+  "endEv": { "pc": 1, "kind": "attempt" },
+  "startNodeIdx": 0,
+  "claimedMinTicks": 2,
+  "claimedMaxTicks": 2,
+  "claimedMinClk": 4,
+  "claimedMaxClk": 4,
+  "nodes": [
+    { "idx": 0, "pc": 0, "isEnd": false, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 1, "remMinSlope": 0, "remMinConst": 2, "remMaxSlope": 0, "remMaxConst": 2, "nextTaken": 1, "nextFallthrough": 1 },
+    { "idx": 1, "pc": 1, "isEnd": true, "loopReg": 0, "regUnconstrained": true, "regLo": 0, "regHi": 0, "rankSlope": 0, "rankConst": 0, "remMinSlope": 0, "remMinConst": 0, "remMaxSlope": 0, "remMaxConst": 0, "nextTaken": 1, "nextFallthrough": 1 }
+  ]
+}

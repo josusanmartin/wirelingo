@@ -1,0 +1,208 @@
+{
+  "schema": "wirelingo-v04-signoff-summary-1",
+  "status": "local-hardened-unfabricated",
+  "chip_id": "0x50453304",
+  "shuttle": "ttihp27a",
+  "pdk": {
+    "name": "ihp-sg13cmos5l",
+    "revision": "e73adb4045731ddec21634146d536380057f6a26"
+  },
+  "toolchain": {
+    "librelane": "3.1.0rc1",
+    "tt_gds_action": "715292c32fb10dbb8efe8e4378e66828e6977c05",
+    "tt_support_tools": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd"
+  },
+  "artifacts": {
+    "gds_sha256": "747a797a757e9c4af77595420b54f5bb690d8bd2ba9cd1b0111d86117c3ba1e0",
+    "gds_normalized_sha256": "572c9d3f03693606776cc08e211c2acb9e7bd25b98079dd4f713bebe9ca5a5ab",
+    "lef_sha256": "8d579a7a1438bfd01d6c4dbc38104c268ccc91cc436c1a0c9f7163b5b07933d5",
+    "netlist_sha256": "f774452c498b90a61dd67ebaf09a1db813f0903bccd7c8feb2f1f0884c34f175",
+    "sdf_sha256_without_date": {
+      "slow": "bb38305b2c0f19e6180afa56352d1b67b80482e2964537697624e2328c695e5f",
+      "typ": "909c02df870dd9d99c78f6ba9ce0b9beeb471fa18c20b8a33350a42951fe811c",
+      "fast": "6751258fd5fa83dd67cf748c0072ca739ae2bdec7c23b9c58bb55e8a01dbdf54"
+    },
+    "reproducibility": "4 clean 80-stage builds matched all path slacks (+861.6/+243.8 ps); locked build vs portable /pdk build: 107/118 stage views byte-identical, 11 timestamp-only"
+  },
+  "physical": {
+    "tiles": "8x4",
+    "die_um": [
+      1724.16,
+      710.64
+    ],
+    "stdcell_count": 42981,
+    "def_instance_count": 101424,
+    "stdcell_area_um2": 589979,
+    "stdcell_utilization": 0.556738,
+    "total_utilization": 0.611208,
+    "wirelength_um": 2588065,
+    "via_count": 333795,
+    "clock_sinks": 3959,
+    "icg_count": 79,
+    "ndr_trunks": 10,
+    "late_clock_registers": 0,
+    "cts_recipe": "stock OpenROAD CTS (300 um macro cluster, 240 um buffer distance, root_only NDR, max 8 loads/branch)"
+  },
+  "sta_50mhz_600ps_250ps_unc": {
+    "scope": "Extracted nominal RC, propagated CLK=20 ns & SCK=20 ns, 600 ps input slew, 250 ps setup & hold uncertainty, 5% timing derate",
+    "unpropagated_rpt_bytes": {
+      "slow": 0,
+      "typ": 0,
+      "fast": 0
+    },
+    "rc1_clock_rpt_note": "Pinned LibreLane 3.1.0rc1 corner.tcl (a581f3f8:378-379) prints is_virtual for is_propagated in clock.rpt; direct OpenSTA queries confirm is_virtual=0 and is_propagated=1 for clk and sck, and all unpropagated.rpt files are empty.",
+    "corners": {
+      "stress_slow": {
+        "clean": true,
+        "clk_setup_ns": 0.861595,
+        "clk_hold_ns": 0.910967,
+        "sck_setup_ns": 2.75432,
+        "sck_hold_ns": 1.152466
+      },
+      "stress_typ": {
+        "clean": true,
+        "clk_setup_ns": 5.857607,
+        "clk_hold_ns": 0.491002,
+        "sck_setup_ns": 3.438423,
+        "sck_hold_ns": 0.623165
+      },
+      "stress_fast": {
+        "clean": true,
+        "clk_setup_ns": 5.865141,
+        "clk_hold_ns": 0.243783,
+        "sck_setup_ns": 3.866374,
+        "sck_hold_ns": 0.320128
+      },
+      "native_slow": {
+        "clean": true,
+        "clk_setup_ns": 0.863386,
+        "clk_hold_ns": 0.910966,
+        "sck_setup_ns": 2.976557,
+        "sck_hold_ns": 1.153038
+      },
+      "native_typ": {
+        "clean": true,
+        "clk_setup_ns": 5.710647,
+        "clk_hold_ns": 0.491001,
+        "sck_setup_ns": 3.609106,
+        "sck_hold_ns": 0.623797
+      },
+      "native_fast": {
+        "clean": true,
+        "clk_setup_ns": 5.765456,
+        "clk_hold_ns": 0.243783,
+        "sck_setup_ns": 3.984702,
+        "sck_hold_ns": 0.32072
+      }
+    },
+    "slow_fmax_mhz": 52.26,
+    "slow_2ns_slew_setup_ns": 0.843,
+    "slew_limit_note": "At 2.5 ns input slew, three clock-tree slew violations occur; do not rate above 2.0 ns input slew.",
+    "worst_slow_setup_path": {
+      "launch": "u_chip.u_imem.g_bank[1].g_on.u_bank.sram/A_DOUT[29]",
+      "capture_cell": "_52066_",
+      "architectural_signal": "shared PIN_OUT[14] (UO6 in single-SPI mode, pe_chip.sv:114,213)",
+      "slack_ns": 0.861595
+    },
+    "slow_latch_allowance_remaining_min_ns": 8.803198
+  },
+  "signoff_checks": {
+    "openroad_route_drc": 0,
+    "openroad_antenna": 0,
+    "klayout_drc_rules_checked": 328,
+    "klayout_drc_errors": 0,
+    "netgen_lvs": "unique match (0 errors)",
+    "tt_local_precheck": "10/10 PASS (SG13CMOS5L DRC, zero-area, pin, Verilog, manifest)",
+    "magic_extraction_note": "Raw Magic extraction emits 142 overlap fragments whose polygon union equals the 50 SRAM VPWR/Metal4 macro-abstraction crossings (no raw Magic-clean claim; Magic DRC disabled).",
+    "drawn_gds_connectivity": "Independent M1-M4/Via1-3 geometry & point-probing matched all 42,419 routed nets, 135,282 DEF signal pins, 132 rails, 202,852 stdcell + 312 SRAM supply labels (0 opens/shorts; 9/9 SRAM swaps + short/open-via negatives caught).",
+    "tile_dc_ir_sensitivity_mv": {
+      "scope": "Static tile-only sensitivity at 17.47 mW nominal vectorless load (not package or full-chip signoff)",
+      "stock_implicit_vdd_gnd": [
+        0.255,
+        0.287
+      ],
+      "dual_edge_m4_vdd_gnd": [
+        0.953,
+        0.95
+      ],
+      "one_sided_m4_vdd_gnd": [
+        3.94,
+        3.88
+      ]
+    },
+    "exploratory_rc_pm10pct_sta": {
+      "scope": "12 exploratory global wire R/C +-10% STA trials (not characterized process corners)",
+      "worst_clk_setup_ns": 0.358121,
+      "worst_clk_hold_ns": 0.228991
+    }
+  },
+  "matched_rel1_vs_v04_ablation": {
+    "rel1_control_240um": "Failed stage 38 fail-closed clock-load guard (clknet_0_ui_in[6] = 32 loads vs 8 allowed)",
+    "rel1_control_120um": {
+      "resolved_json_sha256": "0d13333c224a5f04fa56b63dd87c894f282f3bdf63208e18b855cca62f3f893e",
+      "slow_setup_ns_native": -2.110721,
+      "slow_setup_ns": -2.117263,
+      "slow_setup_violations": 222,
+      "worst_endpoint": "bank 0 A_DOUT[1] -> shared pin_oe[21]",
+      "fast_hold_ns": 0.25346,
+      "od_reset_high_pulse_slow_ps": 806,
+      "tt_local_precheck": "10/10 PASS (failed only setup)"
+    },
+    "v04_ablation_120um": {
+      "resolved_json_sha256": "0d13333c224a5f04fa56b63dd87c894f282f3bdf63208e18b855cca62f3f893e",
+      "slow_fmax_mhz": 52.3937,
+      "slow_setup_violations": 0,
+      "fast_hold_ns_native": 0.228494,
+      "stage_80_signoff": "PASS through stage 80 (0 KLayout DRC, 0 LVS, 0 route DRC, 0 antenna)",
+      "note": "Byte-identical resolved.json to rel1_control_120um (only the 4 RTL files differ), isolating the >3.0 ns slow-setup gain directly to v0.4 RTL"
+    },
+    "v04_candidate_locked_240um": {
+      "slow_setup_ns": 0.861595,
+      "slow_setup_violations": 0,
+      "fast_hold_ns": 0.243783,
+      "od_reset_high_pulse_cases": "0/771 (257 phases x 3 PVT, active FF clear arcs, release <= 276/416/646 ps fast/typ/slow)"
+    }
+  },
+  "digital_gl_and_sdf_verification": {
+    "scope": "Icarus Verilog digital simulation only; STA is authoritative for setup/hold timing (Icarus 14 vector SDF merges multi-bit SRAM A_DOUT delays onto bit 0).",
+    "tt_icarus13_full_gl_ci_rehearsal": "33/33 PASS on candidate-locked netlist + e73adb40 PDK (final379 & trial360; 103.54 ms simulated, 179.6 MB verified FST)",
+    "full_33test_3pvt_vector_sdf": "99/99 PASS (33/33 x nom_slow/nom_typ/nom_fast); 100 MHz overspeed control test_fetch_to_pin PASS functional / FAIL slow SDF",
+    "full_33test_3pvt_per_bit_sram_sdf": "99/99 PASS (33/33 x nom_slow/nom_typ/nom_fast using per-bit SRAM A_DOUT SDF delays); 100 MHz overspeed control FAIL slow per-bit SDF",
+    "od_reset_sweep": "771/771 PASS (257 phases x 3 PVT, active FF clear arcs, 0 HIGH pulses)",
+    "host_reset_spi_sessions": "1,158/1,158 PASS (386 x 3 PVT, 50/50 MHz, +-1 ns MOSI skew; latest host_ready with CS_n high = 120.244 ns typ -> 7-cycle startup contract)",
+    "hostport_cdc_digital_trials": "66,072/66,072 PASS (969/969 STA maxima, 8,820 equal-tick last-word vs CS; no analog/MTBF claim)",
+    "quad_spi_readback_sdf": "792/792 in-budget sessions PASS (5,544 txns, 69,696 nibbles, >=4.359 ns margin @ 50/50 MHz 2 ns one-way) + 48/48 late-control (5 ns) errors caught",
+    "demos_3pvt_sdf": "25/25 cases across 3 demos x 5 profiles (RTL, GL, fast/typ/slow SDF @ 20.834 ns): 0 ps SCL error, <=100 ps slow UART error; 18/18 delayed 50 MHz SWD/bridge/4xDSL",
+    "line_tx_and_pin_skew_findings": {
+      "simultaneous_set_spread_ps_fast_typ_slow": {
+        "all_15_outputs": [
+          1826,
+          2826,
+          4537
+        ],
+        "uo_6_0": [
+          982,
+          1523,
+          2462
+        ],
+        "registered_uio_7_0": [
+          69,
+          109,
+          160
+        ],
+        "uio5_6": [
+          21,
+          31,
+          41
+        ]
+      },
+      "eth_prbs9_uio5_6_skew_ps_slow_typ_fast": [
+        61,
+        51,
+        31
+      ],
+      "line_tx_preferred_pins": "Prefer registered UIO[7:0] pairs (0 command pulses across all UIO LINE mappings; UIO5/6 <=10,061 ps, 61 ps slow skew). Combinational UO[6:0] shows 18 unintended LOW command pulses (up to 2,180 ps slow / 1,390 ps typ) on LINE TX start/release; avoid UO for glitch-free LINE TX.",
+      "line_release_idle_matching": "Releasing a high LINE pin onto background PIN_OUT=0 shows 85/125/194 ps (fast/typ/slow) DATA-before-OE command skew in 48/48 simulated cases; matching background PIN_OUT to the final transmitted idle level eliminates it in 48/48 complementary cases."
+    }
+  }
+}

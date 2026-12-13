@@ -1,0 +1,42 @@
+[tasks]
+prove
+real_host
+cover
+
+[options]
+multiclock on
+prove: mode prove
+prove: depth 6
+real_host: mode prove
+real_host: depth 8
+cover: mode cover
+cover: depth 12
+cover: vcd off
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+plugin -i slang
+prove: read_slang --top top_wrapper_props project.v top_wrapper_stubs.sv top_wrapper_props.sv
+cover: read_slang --top top_wrapper_props project.v top_wrapper_stubs.sv top_wrapper_props.sv
+real_host: read_slang -DREAL_HOST --top top_wrapper_props project.v pe_hostport.sv top_wrapper_stubs.sv top_wrapper_props.sv
+read_verilog -formal -overwrite sym_anyseq.v
+prep -top top_wrapper_props
+
+[file sym_anyseq.v]
+module sym_anyseq #(parameter W = 1) (output wire [W-1:0] y);
+  assign y = $anyseq;
+endmodule
+module sym_gclk_init (output reg init = 1'b1);
+  always @($global_clock) init <= 1'b0;
+endmodule
+module sym_gclk_prev (input wire d, output reg q = 1'b0);
+  always @($global_clock) q <= d;
+endmodule
+
+[files]
+../src/project.v
+../src/pe_hostport.sv
+top_wrapper_stubs.sv
+top_wrapper_props.sv

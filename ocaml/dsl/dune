@@ -1,0 +1,5 @@
+(library
+ (name wirelingo_dsl)
+ (libraries wirelingo_asm zarith)
+ (flags
+  (:standard -w -9-32-69)))

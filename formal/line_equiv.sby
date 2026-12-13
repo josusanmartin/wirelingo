@@ -1,0 +1,24 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 2
+cover: mode cover
+cover: depth 24
+vcd off
+
+[engines]
+prove: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+plugin -i slang
+read_slang --top line_equiv_props -D FORMAL pe_line.sv line_equiv_ref.sv line_equiv_props.sv
+prep -top line_equiv_props
+
+[files]
+../src/pe_line.sv
+line_equiv_ref.sv
+line_equiv_props.sv

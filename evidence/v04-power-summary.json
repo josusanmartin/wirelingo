@@ -1,0 +1,30 @@
+{
+  "source": "LibreLane 3.1.0rc1 stage 63-openroad-stapostpnr power.rpt (vectorless nominal activity)",
+  "note": "metrics.json power__total reflects nominal typ corner; raw per-corner power.rpt values are authoritative. Functional VCD bridge comparison is digital simulation only, not silicon measurement.",
+  "corners_watts": {
+    "nom_slow_1p08V_125C": {
+      "internal_w": 0.009399329,
+      "switching_w": 0.004576711,
+      "leakage_w": 4.884535e-05,
+      "total_w": 0.01402488
+    },
+    "nom_typ_1p20V_25C": {
+      "internal_w": 0.01166353,
+      "switching_w": 0.005770365,
+      "leakage_w": 3.401027e-05,
+      "total_w": 0.01746791
+    },
+    "nom_fast_1p32V_m40C": {
+      "internal_w": 0.01492633,
+      "switching_w": 0.007162427,
+      "leakage_w": 0.0001122722,
+      "total_w": 0.02220103
+    }
+  },
+  "functional_50mhz_bridge_vcd_mw": {
+    "scope": "9,000 cycles, 127 pin edges, 27,000 enabled SRAM reads, zero-delay functional VCD on extracted netlists (no hazard power or hardware claim)",
+    "v04_candidate_locked": 11.59,
+    "rel1_rebuilt_rc1": 12.08,
+    "rel1_archive": 12.91
+  }
+}

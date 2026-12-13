@@ -1,0 +1,28 @@
+import Wirelingo.RtlPulseTeachFull
+
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullRunCycles_zero
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullRunCycles_succ
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullRunCycles_add
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullCore_cfg_preserved
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullObservedPad_eq_pinOut
+#print axioms Wirelingo.RtlPulseTeachFull.rtlFullChip_replyPin_update
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_nontick_hold
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_step_bisim
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_tickWindow_bisim
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_runCycles_bisim
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_runCycles_bisim_div1
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_cert_closed_and_supported
+#print axioms Wirelingo.RtlPulseTeachFull.rtlPulseFull_cert_runCycles_bisim
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_prefix_silent
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_entry_to_idle
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_idle_glitch_rejects
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_idle_qualify_accept
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_interval_accept
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_interval_reject_short
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_interval_reject_long
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_interval_reject_timeout
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_turnaround_accept
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_turnaround_glitch_rejects
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_reply_waveform
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_accept_and_reply
+#print axioms Wirelingo.RtlPulseTeachFull.rtl_pulse_full_accept_and_reply_div1

@@ -1,0 +1,5 @@
+(env
+ (jsoo
+  (js_of_ocaml
+   (compilation_mode whole_program)
+   (flags (--opt=3)))))

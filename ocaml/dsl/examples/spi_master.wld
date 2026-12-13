@@ -1,0 +1,30 @@
+// Mode 0 SPI master (CPOL=0, CPHA=0, MSB-first, 8-bit full duplex).
+// SCK = side-set pin (uio2), MOSI = OUT pin (uio3), MISO = IN pin (uio4).
+// Exact 50/50 SCK symmetry: 2 ticks low + 2 ticks high = 4 ticks/bit (6.25 MHz at 50 MHz, clkdiv = 2).
+// Note: `sck_low` uses `autopull 8` (stalls low when TX FIFO empty) and `sck_high` uses
+// `autopush 8` (stalls high when RX FIFO full), so each stall-free half-cycle is bounded
+// from its instruction's `.done` completion to the opposite instruction's `.enter` attempt.
+protocol spi_master {
+    clk 50 MHz;
+    clkdiv 2;
+    bit 4 cycles;
+    side_set 1;
+    shift_out left autopull 8;
+    shift_in left autopush 8;
+    pin sck  = uio2;
+    pin mosi = uio3;
+    pin miso = uio4;
+    out_pins mosi 1;
+    side_pins sck;
+    in_pins miso;
+}
+
+loop {
+    @point sck_low;
+    shift_out 1 side 0 for 80 ns;     // 2 ticks: drive MOSI while SCK is low (stalls low when TX empty)
+    @point sck_high;
+    shift_in  1 side 1 for 80 ns;     // 2 ticks: sample MISO on SCK rising edge while SCK is high
+}
+
+@budget sck_lo: sck_low.done -> sck_high.enter == 80 ns;
+@budget sck_hi: sck_high.done -> sck_low.enter == 80 ns;

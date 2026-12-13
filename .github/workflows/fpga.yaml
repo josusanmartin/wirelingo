@@ -1,0 +1,32 @@
+name: fpga
+
+on:
+  push:
+    # Comment out (or remove) the following line to run the FPGA workflow on every push:
+    branches: none
+  workflow_dispatch:
+
+jobs:
+  fpga:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Stage FPGA memory and clock-enable profile
+        run: |
+          python3 flow/fpga_profile.py --output build/fpga-profile --cores 1 --fifo-log2 2
+          cp build/fpga-profile/src/project.v src/project.v
+          cp build/fpga-profile/src/pe_core.sv src/pe_core.sv
+          cp build/fpga-profile/src/pe_chip.sv src/pe_chip.sv
+          cp build/fpga-profile/src/pe_fifo.sv src/pe_fifo.sv
+          cp build/fpga-profile/src/pe_imem.sv src/pe_imem.sv
+
+      - name: FPGA bitstream for TT ASIC Sim (ICE40UP5K, one core)
+        uses: TinyTapeout/tt-gds-action/fpga/ice40up5k@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        with:
+          tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+        env:
+          TT_FPGA_FREQ: "48"

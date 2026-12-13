@@ -1,0 +1,22 @@
+import Wirelingo.Pareto
+
+#print axioms Wirelingo.paretoDominates_irrefl
+#print axioms Wirelingo.paretoDominates_trans
+#print axioms Wirelingo.ttihp27a_feasible
+#print axioms Wirelingo.ttihp27a_measured_receipts_consistent
+#print axioms Wirelingo.geom_macro_packing_bounds
+#print axioms Wirelingo.four_sram_macros_routable_infeasible
+#print axioms Wirelingo.sram_packing_le_three
+#print axioms Wirelingo.cores_le_three
+#print axioms Wirelingo.cores_le_three_from_area_alone
+#print axioms Wirelingo.single_cycle_freq_le_50
+#print axioms Wirelingo.sram_512x32_breaks_usb48
+#print axioms Wirelingo.prior_builds_feasible
+#print axioms Wirelingo.ttihp27a_strictly_dominates_prior_builds
+#print axioms Wirelingo.ttihp27a_pareto_undominated
+#print axioms Wirelingo.ttihp27a_pareto_undominated_uncapped
+#print axioms Wirelingo.pipelined_120mhz_tradeoff_not_dominating
+#print axioms Wirelingo.clock_covers_usb48_and_eth50
+#print axioms Wirelingo.pipelined_pad_cap_feasible
+#print axioms Wirelingo.pareto_frontier_characterization
+#print axioms Wirelingo.pareto_frontier_externally_stable

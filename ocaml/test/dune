@@ -1,0 +1,14 @@
+(executable
+ (name line_cyclesim)
+ (modules line_cyclesim)
+ (libraries hardcaml wirelingo_rtl wirelingo_sim))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./line_cyclesim.exe 200000 1)))
+
+(test
+ (name modelhost_boundaries)
+ (modules modelhost_boundaries)
+ (libraries wirelingo_asm wirelingo_sim))

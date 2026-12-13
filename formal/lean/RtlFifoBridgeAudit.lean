@@ -1,0 +1,16 @@
+import Wirelingo.RtlFifoBridge
+
+#print axioms Wirelingo.RtlFifoBridge.rtlCg_exact
+#print axioms Wirelingo.RtlFifoBridge.rtlLatch32_exact
+#print axioms Wirelingo.RtlFifoBridge.rtlFifo_comb_exact
+#print axioms Wirelingo.RtlFifoBridge.rtlFifos_comb_exact
+#print axioms Wirelingo.RtlFifoBridge.rtlFifoReset_ok
+#print axioms Wirelingo.RtlFifoBridge.rtlFifoView_exact
+#print axioms Wirelingo.RtlFifoBridge.rtlFifo_step_refines_list
+#print axioms Wirelingo.RtlFifoBridge.rtlFifos_normal_refines_lists
+#print axioms Wirelingo.RtlFifoBridge.rtlFifos_joined_refines_16word_queue
+#print axioms Wirelingo.RtlFifoBridge.rtlFullChip_step_bisim
+#print axioms Wirelingo.RtlFifoBridge.rtlFullChip_runCycles_bisim
+#print axioms Wirelingo.RtlFifoBridge.rtlFullChip_phase_cert_sound
+#print axioms Wirelingo.RtlFifoBridge.rtlFullChip_pulse_reply_cert_sound
+#print axioms Wirelingo.RtlFifoBridge.rtlFullChip_uart_tx_waveform_all_256_bytes

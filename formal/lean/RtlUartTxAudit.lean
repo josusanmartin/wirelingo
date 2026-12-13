@@ -1,0 +1,8 @@
+import Wirelingo.RtlUartTx
+
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_program_clean
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_valid_cfg
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_waveform_all_256_bytes_any_depth
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_waveform_all_256_bytes_silicon
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_start_reachable_direct
+#print axioms Wirelingo.RtlBridge.rtl_uart_tx_start_reachable_after_idle_stall
