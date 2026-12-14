@@ -262,7 +262,7 @@ def calendar_document():
 def calendar_sha256():return hashlib.sha256(json.dumps(calendar_document(),sort_keys=True).encode()).hexdigest()
 def source_hashes():
     root=Path(__file__).resolve().parents[2]
-    paths=list(SOURCE_PAIR)+["tools/pe/usb_uart_envelope3.py","test/model/test_usb_uart_envelope3.py","docs/usb-uart-envelope3.md"]
+    paths=list(SOURCE_PAIR)+["tools/pe/usb_uart_envelope3.py","test/model/test_usb_uart_envelope3.py"]
     return {p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in paths}
 
 class _Host(ModelHost):

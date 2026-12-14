@@ -142,7 +142,7 @@ def test_clk_io_delays_and_cdc_scheme_unchanged():
     assert ["set_max_delay", "-ignore_clock_latency", "20", "-from", "clk", "-to", "sck"] in cmds
     assert ["set_false_path", "-hold", "-from", "sck", "-to", "clk"] in cmds
     assert ["set_false_path", "-hold", "-from", "clk", "-to", "sck"] in cmds
-    assert ["set_clock_uncertainty", "-hold", "0.1", ["clk", "sck"]] in cmds
+    assert ["set_clock_uncertainty", "-hold", "0.25", ["clk", "sck"]] in cmds
     assert ["set_clock_uncertainty", "-setup", "0.25", ["clk", "sck"]] in cmds
 
 

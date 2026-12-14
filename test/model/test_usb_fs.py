@@ -53,7 +53,13 @@ def stage_words(pid, payload):
 
 
 def records(mh):
-    recs, rest = usbdev.parse_records(mh.pop_all(0))
+    words = []
+    for _ in range(16):
+        chunk = mh.pop_all(0)
+        if not chunk:
+            break
+        words.extend(chunk)
+    recs, rest = usbdev.parse_records(words)
     assert not rest
     return recs
 

@@ -99,7 +99,7 @@ jobs:
         uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          version: '2026-12-04'
+          version: '2026-09-30'
 
       - name: Install elan and pinned Lean 4 toolchain
         run: |

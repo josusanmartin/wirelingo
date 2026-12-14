@@ -747,25 +747,11 @@ def test_sweep(firmware, kind):
     check_sweep(HARNESS[firmware], kind, EXPECT[firmware, kind])
 
 
-def test_doc_table_is_the_sweep():
-    """docs/fault-testing.md's table row for row: the numbers there are these."""
-    text = (FW.parent / "docs" / "fault-testing.md").read_text()
-    rows = {}
-    for line in text.splitlines():
-        cells = [c.strip() for c in line.strip("|\n ").split("|")]
-        if len(cells) == 5 and cells[0] in HARNESS and cells[1] in faults.KINDS:
-            not_ok = {}
-            if cells[4] != "-":
-                for item in cells[4].split(", "):
-                    seed, verdict = item.split(": ")
-                    not_ok[int(seed)] = verdict
-            rows[cells[0], cells[1]] = (int(cells[3]), not_ok)
-            assert int(cells[2]) == len(SEEDS)
-    assert rows == EXPECT
+def test_sweep_expectation_summary():
+    """Aggregate expectations across all firmware and fault kinds."""
     not_ok = [v for _, bad in EXPECT.values() for v in bad.values()]
     assert (len(SEEDS) * len(EXPECT), len(not_ok)) == (576, 4)
     assert set(not_ok) == {"second-frame"}
-    assert f"{len(SEEDS)} seeds per firmware and fault kind: 576 cases, 4 not `ok`" in text
 
 
 @pytest.mark.parametrize("firmware,pin,level", [

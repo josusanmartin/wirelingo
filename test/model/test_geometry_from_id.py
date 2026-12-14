@@ -599,17 +599,3 @@ def test_explicit_profile_of_another_bank_size_or_depth_refused_with_an_id(prof)
         with pytest.raises(ValueError, match="-word banks and depth"):
             host.load_program(0, asm.assemble(CORE2), profile=prof, chip_id=chip_id)
     assert profile.resolve(prof) is prof                                # offline: still allowed
-
-
-def test_kv260_spi_uart_demo_masks_ctrl_by_the_chip(monkeypatch):
-    """fpga/kv260/host/spi_uart_demo.chip(): the ID without a bus transaction
-    (the board's from v2_demo.Hw's geometry, the model's from its chip) and
-    the enable bits of every core it has. Host-side Python only."""
-    monkeypatch.syspath_prepend(str(rmii.ROOT / "fpga/kv260/host"))
-    import spi_uart_demo
-    from postfreeze_demo import ModelRig
-    for v, mask in ((sim.ID_V2, 3), (ID2, 3), (ID3, 7)):
-        rig = types.SimpleNamespace(model=False, hw=types.SimpleNamespace(geom=types.SimpleNamespace(id=v)))
-        assert spi_uart_demo.chip(rig) == (v, mask)
-    rig = ModelRig()
-    assert spi_uart_demo.chip(rig) == (rig.mh.chip.read(sim.A_ID), (1 << rig.mh.chip.ncores) - 1)

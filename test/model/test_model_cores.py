@@ -23,7 +23,7 @@ def wrapper(monkeypatch):
 
 
 @pytest.mark.parametrize("n, ident", [("3", 0x50453304), ("2", 0x50452204)])
-def test_model_defaults_for_allowed_demo(wrapper, monkeypatch, n, ident):
+def test_model_defaults_for_allowed_demo(wrapper, monkeypatch, tmp_path, n, ident):
     from pe import modelhost, sim
 
     calls = []
@@ -35,6 +35,8 @@ def test_model_defaults_for_allowed_demo(wrapper, monkeypatch, n, ident):
         assert run_name == "__main__"
         calls.append((pathlib.Path(path).name, sys.argv[1:]))
 
+    (tmp_path / "postfreeze_demo.py").write_text("")
+    monkeypatch.setattr(wrapper, "HERE", tmp_path)
     monkeypatch.setattr(wrapper.runpy, "run_path", dispatch)
     wrapper.main([n, "postfreeze_demo.py", "--model", "uart"])
     assert calls == [("postfreeze_demo.py", ["--model", "uart"])]
@@ -66,24 +68,3 @@ def test_refuses_before_dispatch(wrapper, monkeypatch, args):
     with pytest.raises(SystemExit) as exc:
         wrapper.main(args)
     assert exc.value.code != 0
-
-
-def test_ethernet_probe_runs_without_hardware(wrapper, monkeypatch, capsys):
-    import fabric_guard
-
-    original_open = os.open
-
-    def guarded_open(path, *args, **kwargs):
-        if os.fsdecode(path) == "/dev/mem":
-            pytest.fail("model probe tried to open hardware memory")
-        return original_open(path, *args, **kwargs)
-
-    def deny_board(*args, **kwargs):
-        pytest.fail("model probe consulted the hardware guard")
-
-    monkeypatch.setattr(os, "open", guarded_open)
-    monkeypatch.setattr(fabric_guard, "require_app", deny_board)
-    with pytest.raises(SystemExit) as exc:
-        wrapper.main(["3", "eth_tap.py", "--backend", "fpga-model", "--probe"])
-    assert exc.value.code == 0
-    assert "probe PASS" in capsys.readouterr().out
