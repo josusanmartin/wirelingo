@@ -1,5 +1,5 @@
 {
-  "source_revision": "93de7b2dbdf0876ae813c95f152e3d21fa60d347",
+  "source_revision": "7fd4f1734b76a83510f01e33229bd01264408c1a",
   "snapshot_files": [
     "evidence/v04-expected.json",
     "firmware/asi_master.pasm",
@@ -203,7 +203,6 @@
     "test/model/test_micropython_usb_uart.py",
     "test/model/test_midi.py",
     "test/model/test_modbus.py",
-    "test/model/test_model_cores.py",
     "test/model/test_modelhost_boundaries.py",
     "test/model/test_nec.py",
     "test/model/test_onewire.py",
@@ -580,7 +579,6 @@
     "test/model/test_micropython_usb_uart.py": "ebcad657695b11c67e17fea7f9fe9baff335b47049147360cd01bbda2630a4e7",
     "test/model/test_midi.py": "29294edd6bf09cea34ed9c5efafb2f2acbda7b1e2240cd6ac8bdb40a04aea764",
     "test/model/test_modbus.py": "cc0de2f5ae5bc34234e4e8a1db67f60b9c64c03829439b82db0ff53393cdbdc4",
-    "test/model/test_model_cores.py": "d379c0677bcfce42b3c55b4a0697478c258c21a66a3ec3cae91fc6b4d9652447",
     "test/model/test_modelhost_boundaries.py": "774ec30e653537ebd9584fc816e28f6dbce1be6bd9bb94633a99aeb05e26c2ff",
     "test/model/test_nec.py": "3033e4cbb747efc83731aa47c9974d2fb9fdb7a6c1f491c8a848394870cb4605",
     "test/model/test_onewire.py": "9b6c7bcd8b96ba320ebcb09b7e77a09000f0443dbf35caa44206762e68e1ca76",
@@ -640,7 +638,7 @@
     "test/model/test_usb_uart_reports.py": "3e545fe17c7a86bbc7073c4c8d2bb33364ceed5bff865aa804d062cd9992d45f",
     "test/model/test_v03_isa.py": "94ecb49b9eb69c9e5acb2eb696b67135d0699d1d795585c410cb66148cb13368",
     "test/model/test_v04_contract.py": "b9e1fdd8f76825cc816847056311df6c12c82a002579fb649ef041c351940709",
-    "test/model/test_v04_workflows.py": "b074437125769f9c2ffa02c2e80d4506b2d36baf145b48d4a4493009bc209e5c",
+    "test/model/test_v04_workflows.py": "23147825b4165c8a1a68c42e656f0f6bfef4541c3bfae906624a345da1398f1e",
     "test/model/test_wait_diff.py": "26b8ee0039b112670711419cb8666e4bc586e0e55982e855bfe5aacb67092ba0",
     "test/model/test_wiegand.py": "ae380678b76b8033319609551194984bff4da9be9b661b5ff626c0779deca344",
     "test/model/test_ws2812.py": "1fe958764e372814fd12b04da661049926b5a6617d48041331c6e66d24e8ba6a",
