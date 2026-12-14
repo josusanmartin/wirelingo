@@ -57,13 +57,41 @@ jobs:
 
           print(f"OK: source-manifest.json verified ({len(expected_paths)} files at {rev[:12]})")
           EOF
-          mkdir -p /tmp/ci-zip-tree /tmp/ci-nogit-bin
-          git archive HEAD | tar -x -C /tmp/ci-zip-tree
-          for tool in python3 make iverilog vvp sh bash tar rm mkdir cp mv sed awk grep find sort cat env; do
-            p=$(command -v "$tool" || true)
-            [ -n "$p" ] && ln -sf "$p" "/tmp/ci-nogit-bin/$tool"
-          done
-          PATH="/tmp/ci-nogit-bin" python3 /tmp/ci-zip-tree/docs/judge/replay.py --source /tmp/ci-zip-tree --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-zip-pulse
+          python3 - <<'EOF'
+          import os, shutil, subprocess, sys, tempfile
+          from pathlib import Path
+
+          with tempfile.TemporaryDirectory(prefix="ci-zip-") as td:
+              tdp = Path(td)
+              zip_tree = tdp / "src"
+              out_dir = tdp / "pulse-out"
+              zip_tree.mkdir()
+              tar_data = subprocess.check_output(["git", "archive", "HEAD"])
+              subprocess.run(["tar", "-x", "-C", str(zip_tree)], input=tar_data, check=True)
+              filtered_dirs = []
+              for idx, d in enumerate(os.environ.get("PATH", "").split(":")):
+                  if not d or not os.path.isdir(d):
+                      continue
+                  if (Path(d) / "git").exists():
+                      mirror = tdp / f"nogit-{idx}"
+                      mirror.mkdir()
+                      for entry in os.listdir(d):
+                          if entry != "git":
+                              os.symlink(os.path.join(d, entry), mirror / entry)
+                      filtered_dirs.append(str(mirror))
+                  else:
+                      filtered_dirs.append(d)
+              filtered_path = ":".join(filtered_dirs)
+              assert shutil.which("git", path=filtered_path) is None, "git still on PATH"
+              env = dict(os.environ, PATH=filtered_path)
+              subprocess.run(
+                  [sys.executable, str(zip_tree / "docs/judge/replay.py"),
+                   "--source", str(zip_tree), "--demo", "pulse-teach",
+                   "--seed", "879826646236892377", "--rtl", "--out", str(out_dir)],
+                  env=env, check=True,
+              )
+          print("OK: bare-ZIP replay passed with no git binary on PATH")
+          EOF
           python3 docs/figures/live_reload.py --check
 
       - name: Judge RTL replays (pulse-teach default + holdout, live-reload, i2c-autonomous)
