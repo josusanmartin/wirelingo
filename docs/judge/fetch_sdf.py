@@ -1,10 +1,14 @@
-"""Fetch a hash-checked OpenSTA timing file from a public Tiny Tapeout build.
+"""Fetch a hash-checked OpenSTA timing file for the locked Wirelingo v0.4 layout.
 
-Requires either a public GitHub Actions GDS_logs artifact recorded in sdf-public.json
-(via signed-in GitHub CLI) or a local GDS_logs ZIP passed with --archive."""
+Uses either the public HTTPS Release archive recorded in sdf-public.json (no
+GitHub CLI auth required), a local SDF/GDS_logs ZIP passed with --archive
+(supporting both runs/wokwi/ and runs/local/ layouts), or a public GitHub
+Actions GDS_logs artifact passed with --run."""
 
 import argparse
+import hashlib
 from http.client import HTTPException
+import io
 import json
 from pathlib import Path
 import re
@@ -20,6 +24,7 @@ from sdf_identity import verify_sdf
 MANIFEST = Path(__file__).with_name("sdf-public.json")
 ARTIFACTS = "https://api.github.com/repos/josusanmartin/wirelingo/actions/artifacts"
 CORNER_DIRS = {"slow": "nom_slow_1p08V_125C", "typ": "nom_typ_1p20V_25C", "fast": "nom_fast_1p32V_m40C"}
+ARCHIVE_ROOTS = ("runs/wokwi", "runs/local")
 MAX_WIRE_BYTES = 16 * 1024**2
 MAX_SDF_BYTES = 64 * 1024**2
 ZIP_TAIL_BYTES = 256 * 1024
@@ -31,6 +36,45 @@ MAX_LOCAL_HEADER = 30 + 2 * 65_535
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+class HttpsOnlyRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https":
+            raise ValueError("refusing non-HTTPS redirect during SDF download")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_release_archive(spec):
+    url = spec["url"]
+    expected_sha = spec["sha256"]
+    if urlsplit(url).scheme != "https":
+        raise ValueError("release SDF archive URL must use HTTPS")
+    opener = build_opener(HttpsOnlyRedirect())
+    request = Request(url, headers={"Accept-Encoding": "identity"})
+    try:
+        with opener.open(request, timeout=30) as response:
+            if urlsplit(response.geturl()).scheme != "https":
+                raise ValueError("release SDF download resolved to non-HTTPS URL")
+            chunks, total = [], 0
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_WIRE_BYTES:
+                    raise ValueError("release SDF archive exceeded size limit")
+                chunks.append(chunk)
+    except HTTPError as response:
+        with response:
+            raise ValueError(f"release SDF download returned HTTP {response.code}") from None
+    except (OSError, HTTPException, URLError):
+        raise ValueError("release SDF download failed") from None
+    blob = b"".join(chunks)
+    actual_sha = hashlib.sha256(blob).hexdigest()
+    if actual_sha != expected_sha:
+        raise ValueError(f"release SDF archive SHA-256 mismatch: expected {expected_sha}, got {actual_sha}")
+    return io.BytesIO(blob), len(blob), actual_sha
 
 
 def download_url(opener, artifact):
@@ -137,9 +181,18 @@ class RemoteZip:
 
 def read_sdf(archive, corner, expected):
     directory = CORNER_DIRS[corner]
-    member = f"runs/wokwi/final/sdf/{directory}/tt_um_josusanmartin_protoemu__{directory}.sdf"
+    suffix = f"final/sdf/{directory}/tt_um_josusanmartin_protoemu__{directory}.sdf"
+    candidates = [f"{root}/{suffix}" for root in ARCHIVE_ROOTS]
     with ZipFile(archive) as zipped:
-        entry = zipped.getinfo(member)
+        entry = None
+        for member in candidates:
+            try:
+                entry = zipped.getinfo(member)
+                break
+            except KeyError:
+                continue
+        if entry is None:
+            raise KeyError(f"missing {candidates[0]} (or {candidates[1]}) in archive")
         if entry.file_size > MAX_SDF_BYTES:
             raise ValueError("SDF ZIP member exceeds the size limit")
         if isinstance(archive, RemoteZip):
@@ -153,25 +206,36 @@ def read_sdf(archive, corner, expected):
 
 def main():
     manifest = json.loads(MANIFEST.read_text())
-    artifacts = dict(zip(manifest["public_gds_runs"], manifest["gds_logs_artifacts"], strict=True))
+    artifacts = dict(zip(manifest.get("public_gds_runs", []), manifest.get("gds_logs_artifacts", []), strict=True))
+    release_spec = manifest.get("release_sdf_archive")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="new SDF file")
     parser.add_argument("--corner", choices=CORNER_DIRS, default="slow", help="delay corner (default slow)")
     origin = parser.add_mutually_exclusive_group()
-    origin.add_argument("--run", type=int, choices=artifacts, help="public GDS build (default the public rebuild)")
-    origin.add_argument("--archive", type=Path, help="verify and extract from an already downloaded GDS_logs ZIP")
+    origin.add_argument("--run", type=int, choices=artifacts or None, help="public GitHub Actions GDS run ID")
+    origin.add_argument("--archive", type=Path, help="verify and extract from a local SDF or GDS_logs ZIP")
     args = parser.parse_args()
 
+    release_info = None
     try:
         if args.out.exists():
             raise ValueError(f"output already exists: {args.out}")
         archive = args.archive
         if archive is None:
-            if not artifacts:
-                raise ValueError("no public GitHub Actions GDS run recorded in sdf-public.json yet; pass --archive <GDS_logs.zip>")
-            run = args.run if args.run is not None else next(iter(artifacts))
-            opener = build_opener(NoRedirect())
-            archive = RemoteZip(opener, download_url(opener, artifacts[run]))
+            if args.run is not None:
+                if args.run not in artifacts:
+                    raise ValueError(f"unknown public GDS run {args.run}; pass --archive <ZIP>")
+                opener = build_opener(NoRedirect())
+                archive = RemoteZip(opener, download_url(opener, artifacts[args.run]))
+            elif release_spec:
+                archive, nbytes, zip_sha = fetch_release_archive(release_spec)
+                release_info = (nbytes, zip_sha)
+            elif artifacts:
+                run = next(iter(artifacts))
+                opener = build_opener(NoRedirect())
+                archive = RemoteZip(opener, download_url(opener, artifacts[run]))
+            else:
+                raise ValueError("no public SDF archive recorded in sdf-public.json; pass --archive <ZIP>")
         raw, digest = read_sdf(archive, args.corner, manifest["sdf_sha256_without_date"])
         with args.out.open("xb") as output:
             try:
@@ -184,7 +248,9 @@ def main():
         parser.exit(1, f"SDF retrieval failed: {error}\n")
 
     if isinstance(archive, RemoteZip):
-        print(f"Read {archive.transferred:,} of {archive.size:,} ZIP bytes from public run {run}.")
+        print(f"Read {archive.transferred:,} of {archive.size:,} ZIP bytes from public run {args.run or next(iter(artifacts))}.")
+    elif release_info is not None:
+        print(f"Downloaded {release_info[0]:,} release ZIP bytes (SHA-256 {release_info[1][:12]}...).")
     print(f"Hash-checked {args.corner}-corner SDF, SHA-256 with DATE cleared {digest}")
 
 

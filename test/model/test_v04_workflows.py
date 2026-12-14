@@ -162,3 +162,115 @@ def test_isa_doc_matches_v04_normative_contract():
     assert "rst_n && rstn" in isa
     assert "RX_ABORT" in isa and "RX_WAIT" in isa
     assert "## 9. v0.4 against v0.3" in isa
+
+
+def test_sdf_digests_match_across_judge_evidence_and_studio():
+    judge_sdf = json.loads((ROOT / "docs/judge/sdf-public.json").read_text())
+    summary = json.loads((ROOT / "evidence/v04-signoff-summary.json").read_text())
+    studio_ev = (ROOT / "web/studio/ttihp27a_evidence.js").read_text()
+
+    digests = judge_sdf["sdf_sha256_without_date"]
+    assert set(digests) == {"slow", "typ", "fast"}
+    for corner, digest in digests.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", digest), corner
+    assert summary["artifacts"]["sdf_sha256_without_date"] == digests
+    assert f'slowSdfSha256: "{digests["slow"]}"' in studio_ev
+    assert f'typSdfSha256: "{digests["typ"]}"' in studio_ev
+    assert f'fastSdfSha256: "{digests["fast"]}"' in studio_ev
+    assert f'slow SDF {digests["slow"][:8]}…' in studio_ev
+    assert "bb38305b" not in studio_ev
+
+    rel = judge_sdf["release_sdf_archive"]
+    assert rel["url"].startswith("https://github.com/josusanmartin/wirelingo/releases/download/")
+    assert re.fullmatch(r"[0-9a-f]{64}", rel["sha256"])
+    assert isinstance(rel["bytes"], int) and rel["bytes"] > 0
+
+
+def test_sdf_identity_and_fetch_archive_roots_and_negatives(tmp_path):
+    import hashlib
+    import sys
+    from zipfile import ZipFile
+
+    judge_dir = str(ROOT / "docs/judge")
+    if judge_dir not in sys.path:
+        sys.path.insert(0, judge_dir)
+    import fetch_sdf
+    from sdf_identity import verify_sdf
+
+    sample = {
+        c: f'(DELAYFILE\n (SDFVERSION "3.0")\n (DATE "Mon Dec 14 11:44:00 2026")\n (CELL "{c}")\n)\n'.encode()
+        for c in ("slow", "typ", "fast")
+    }
+    expected = {
+        c: hashlib.sha256(
+            re.sub(rb'(?m)^ \(DATE "[^"\r\n]*"\)$', b' (DATE "")', raw)
+        ).hexdigest()
+        for c, raw in sample.items()
+    }
+
+    for root in ("runs/wokwi", "runs/local"):
+        arc = tmp_path / f"{root.replace('/', '_')}.zip"
+        with ZipFile(arc, "w") as zf:
+            for c, raw in sample.items():
+                d = fetch_sdf.CORNER_DIRS[c]
+                zf.writestr(f"{root}/final/sdf/{d}/tt_um_josusanmartin_protoemu__{d}.sdf", raw)
+        for c in ("slow", "typ", "fast"):
+            got, digest = fetch_sdf.read_sdf(arc, c, expected)
+            assert got == sample[c] and digest == expected[c]
+
+    # Negative controls: wrong corner, mutated payload, missing/duplicate DATE
+    wrong_arc = tmp_path / "wrong_corner.zip"
+    with ZipFile(wrong_arc, "w") as zf:
+        d = fetch_sdf.CORNER_DIRS["slow"]
+        zf.writestr(f"runs/wokwi/final/sdf/{d}/tt_um_josusanmartin_protoemu__{d}.sdf", sample["fast"])
+    with pytest.raises(ValueError, match="expected the slow SDF, found the fast SDF"):
+        fetch_sdf.read_sdf(wrong_arc, "slow", expected)
+
+    mutated = sample["slow"].replace(b'"slow"', b'"slog"')
+    with pytest.raises(ValueError, match="does not match"):
+        verify_sdf(mutated, expected)
+
+    no_date = re.sub(rb'(?m)^ \(DATE "[^"\r\n]*"\)\n', b"", sample["slow"])
+    with pytest.raises(ValueError, match="expected one OpenSTA DATE"):
+        verify_sdf(no_date, expected)
+
+
+def test_studio_manual_link_and_v04_receipts_heading():
+    html = (ROOT / "web/studio/index.html").read_text()
+    app = (ROOT / "web/studio/app.js").read_text()
+    assert (
+        'id="manual-link" href="https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md"'
+        in html
+    )
+    assert 'if (window.location.protocol === "file:") byId("manual-link").href = "../../docs/isa.md";' in app
+    assert "ttihp27a-rel1" not in html
+
+
+def test_gds_viewer_manual_copy_handles_absent_empty_and_populated(tmp_path):
+    import subprocess
+
+    text = (WF_DIR / "gds.yaml").read_text()
+    marker = "- name: Stage Browser Studio and print PDFs for GitHub Pages\n"
+    block = text.split(marker, 1)[1].split("      - uses: TinyTapeout/tt-gds-action/viewer@", 1)[0]
+    run_body = block.split("        run: |\n", 1)[1]
+    script = "\n".join(line[10:] for line in run_body.splitlines()) + "\n"
+    assert "shopt -s nullglob" in script
+
+    for case in ("absent", "empty", "populated"):
+        work = tmp_path / case
+        studio_src = work / "site-src/web/studio"
+        studio_src.mkdir(parents=True)
+        (studio_src / "index.html").write_text("<html></html>\n")
+        if case in ("empty", "populated"):
+            (work / "site-src/manual").mkdir(parents=True)
+        if case == "populated":
+            (work / "site-src/manual/guide.pdf").write_text("%PDF-1.4\n")
+        res = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=work, capture_output=True, text=True)
+        assert res.returncode == 0, (case, res.stderr)
+        assert (work / "gh-pages/studio/index.html").is_file()
+        assert (work / "gh-pages/.nojekyll").is_file()
+        assert not (work / "site-src").exists()
+        if case == "populated":
+            assert (work / "gh-pages/manual/guide.pdf").is_file()
+        else:
+            assert not (work / "gh-pages/manual").exists()

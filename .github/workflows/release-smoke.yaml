@@ -68,14 +68,61 @@ jobs:
           python3 docs/judge/replay.py --source . --demo live-reload --rtl --out /tmp/ci-live-reload
           python3 docs/judge/replay.py --source . --demo i2c-autonomous --rtl --out /tmp/ci-i2c
 
-      - name: Studio OCaml/JS parity and Node test suites
+      - name: Studio OCaml/JS parity, full 95-firmware check, and Node test suites
         run: |
           node --version
           python3 ocaml/test/gate0_parity.py --bundle web/studio/wirelingo_core.js
+          python3 ocaml/test/studio_firmware_check.py
           for f in ocaml/test/studio_*.js; do
             case "$f" in *browser*) continue;; esac
             node "$f"
           done
+
+      - name: Verify all 3 raw SDF corners from v0.4-silicon Release + negative controls
+        run: |
+          for corner in slow typ fast; do
+            python3 docs/judge/fetch_sdf.py --corner "$corner" --out "/tmp/ci-v04-${corner}.sdf"
+          done
+          python3 - <<'EOF'
+          import json, sys, tempfile
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("docs/judge").resolve()))
+          import replay
+          from sdf_identity import verify_sdf
+
+          expected = json.loads(Path("docs/judge/sdf-public.json").read_text())["sdf_sha256_without_date"]
+          netlist = Path("gds/tt_um_josusanmartin_protoemu.v")
+          source = Path(".").resolve()
+          corners = ("slow", "typ", "fast")
+          for i, corner in enumerate(corners):
+              sdf = Path(f"/tmp/ci-v04-{corner}.sdf")
+              with tempfile.TemporaryDirectory() as td:
+                  scratch = Path(td) / "scratch"
+                  out = Path(td) / "out"
+                  scratch.mkdir(); out.mkdir()
+                  annotated, delays = replay.stage_delays(sdf, netlist, source, scratch, out, expected_corner=corner)
+                  assert annotated.is_file() and annotated.stat().st_size > 1_000_000, corner
+                  assert delays.is_file() and delays.stat().st_size > 1_000_000, corner
+                  # Negative control 1: wrong expected corner must be rejected
+                  wrong = corners[(i + 1) % 3]
+                  try:
+                      replay.stage_delays(sdf, netlist, source, scratch, out, expected_corner=wrong)
+                  except ValueError as err:
+                      assert "corner mismatch" in str(err), err
+                  else:
+                      raise AssertionError(f"accepted {corner} SDF as {wrong}")
+              # Negative control 2: mutated SDF payload must be rejected
+              raw = bytearray(sdf.read_bytes())
+              raw[-10] ^= 0x01
+              try:
+                  verify_sdf(bytes(raw), expected)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError(f"accepted mutated {corner} SDF")
+          print("OK: all 3 live v0.4-silicon SDF corners verified + staged; 6/6 negative controls rejected")
+          EOF
 
       - name: TT bring-up kit, v0.4 contract, workflow guard, and path-hygiene checks
         run: |

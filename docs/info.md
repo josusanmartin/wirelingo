@@ -108,7 +108,7 @@ bringup.three_cores(pe)         # no wiring, 3-core chip: UART core 0 -> core 1,
 
 `three_cores` and `usb_enum(pe, speed, ep1=True)` (the autonomous USB device
 with an interrupt IN endpoint 1) need a second file on the board,
-`protoemu_fw3.py`, which holds the images for the 3-core v0.3 chip.
+`protoemu_fw3.py`, which holds the images for the 3-core v0.4 (and v0.3) chip.
 
 In the mode `setup()` selects, the RP2350 drives all eight `ui` pins, so a
 device wired to `ui[4:0]` fights an output. Call

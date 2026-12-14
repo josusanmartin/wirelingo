@@ -18,9 +18,9 @@
     "lef_sha256": "8d579a7a1438bfd01d6c4dbc38104c268ccc91cc436c1a0c9f7163b5b07933d5",
     "netlist_sha256": "f774452c498b90a61dd67ebaf09a1db813f0903bccd7c8feb2f1f0884c34f175",
     "sdf_sha256_without_date": {
-      "slow": "bb38305b2c0f19e6180afa56352d1b67b80482e2964537697624e2328c695e5f",
-      "typ": "909c02df870dd9d99c78f6ba9ce0b9beeb471fa18c20b8a33350a42951fe811c",
-      "fast": "6751258fd5fa83dd67cf748c0072ca739ae2bdec7c23b9c58bb55e8a01dbdf54"
+      "slow": "44cf8d37e7a3586f7a1dcbee2dfc0b4c39c65bd391439ddedcc085f6290767df",
+      "typ": "b84b8e785c0e5081ce704a1d9aa4ad9c93b8d12e7c75217d503b524b63961882",
+      "fast": "c0221b5d29ce00ca58b5193e87b7024dc76be0a1be1c9dde1bce7844dda9a923"
     },
     "reproducibility": "4 clean 80-stage builds matched all path slacks (+861.6/+243.8 ps); locked build vs portable /pdk build: 107/118 stage views byte-identical, 11 timestamp-only"
   },

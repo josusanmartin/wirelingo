@@ -9,7 +9,7 @@ Run on frozen 3-core RTL:
         make -C test PE_CLK_NS=20 PE_NCORES=3 PE_NBANKS=3 PE_FIFO_LOG2=3 \\
         COCOTB_TEST_MODULES=test_dsl_cocotb
 
-Run on authenticated ttihp27a-rel1 slow-corner SDF via flow/sdf_prep.py +
+Run on authenticated v0.4 (ttihp27a) slow-corner SDF via flow/sdf_prep.py +
 GATES=yes SDF=... GATE_LEVEL_NETLIST=... SDF_MTM=typ TB_EXT_DELAY=4 FST=-none.
 """
 

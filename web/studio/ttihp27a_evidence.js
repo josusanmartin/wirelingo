@@ -21,9 +21,9 @@ window.WIRELINGO_TTIHP27A_EVIDENCE = Object.freeze({
     netlistSha256: "f774452c498b90a61dd67ebaf09a1db813f0903bccd7c8feb2f1f0884c34f175",
     gdsNormSha256: "572c9d3f03693606776cc08e211c2acb9e7bd25b98079dd4f713bebe9ca5a5ab",
     lefSha256: "8d579a7a1438bfd01d6c4dbc38104c268ccc91cc436c1a0c9f7163b5b07933d5",
-    slowSdfSha256: "bb38305b2c0f19e6180afa56352d1b67b80482e2964537697624e2328c695e5f",
-    typSdfSha256: "909c02df870dd9d99c78f6ba9ce0b9beeb471fa18c20b8a33350a42951fe811c",
-    fastSdfSha256: "6751258fd5fa83dd67cf748c0072ca739ae2bdec7c23b9c58bb55e8a01dbdf54",
+    slowSdfSha256: "44cf8d37e7a3586f7a1dcbee2dfc0b4c39c65bd391439ddedcc085f6290767df",
+    typSdfSha256: "b84b8e785c0e5081ce704a1d9aa4ad9c93b8d12e7c75217d503b524b63961882",
+    fastSdfSha256: "c0221b5d29ce00ca58b5193e87b7024dc76be0a1be1c9dde1bce7844dda9a923",
     reproducibility: "4-run bit-exact clean hardens across neutral /pdk mounts",
     physical: {
       stdcells: "42,981 stdcells (55.67% stdcell / 61.12% incl. 3 SRAM macros) · 101,424 DEF instances",
@@ -73,7 +73,7 @@ window.WIRELINGO_TTIHP27A_EVIDENCE = Object.freeze({
       title: "Pulse-Teach Autonomous Learn & Replace (Seed 20261126)",
       badge: "8/8 Valid · 18/18 Silent · 100 ps",
       corner: "v0.4 (0x50453304) · RTL, GL, and 3-PVT SDF @ 48 MHz",
-      sourceRef: "docs/pulse-teach/record.js (netlist f774452c… / slow SDF bb38305b…)",
+      sourceRef: "docs/pulse-teach/record.js (netlist f774452c… / slow SDF 44cf8d37…)",
       summary:
         "Core 0 captures two unknown pulse-encoded sensors via la_capture.pasm; the compiler synthesizes standalone Core 1 recognizers (47w Sensor A, 45w Sensor B); host SPI goes silent while Core 1 accepts valid timing and rejects all 18 adversarial inputs.",
       metrics: [
@@ -90,7 +90,7 @@ window.WIRELINGO_TTIHP27A_EVIDENCE = Object.freeze({
       title: "Live Core-2 Hot-Swap (SENT ↔ UART) Under Load",
       badge: "100 ps UART · 0 ps SCL",
       corner: "v0.4 (0x50453304) · RTL, GL, and 3-PVT SDF @ 48 MHz",
-      sourceRef: "docs/sent-fast/live-reload-slow.json (netlist f774452c… / slow SDF bb38305b…)",
+      sourceRef: "docs/sent-fast/live-reload-slow.json (netlist f774452c… / slow SDF 44cf8d37…)",
       summary:
         "Private 256-word SRAM banks let the host halt and reprogram Core 2 live over SPI (77w SAE J2716 SENT, then back to 14w UART) across 35 host frames with zero stalls on Core 0 (8N1 UART TX) or Core 1 (I²C EEPROM reads).",
       metrics: [
@@ -107,7 +107,7 @@ window.WIRELINGO_TTIHP27A_EVIDENCE = Object.freeze({
       title: "Autonomous 400 kHz I²C EEPROM Synthesis & 28/28 Recovery",
       badge: "13/13 Transfers · 28/28 Recovery",
       corner: "v0.4 (0x50453304) · RTL, GL, and 3-PVT SDF @ 48 MHz",
-      sourceRef: "docs/i2c-autonomous/slow.json (netlist f774452c… / slow SDF bb38305b…)",
+      sourceRef: "docs/i2c-autonomous/slow.json (netlist f774452c… / slow SDF 44cf8d37…)",
       summary:
         "Core 0 passively sniffs a 400 kHz I²C bus (387 FIFO words byte-identical across RTL, functional GL, and all 3 SDF corners). Synthesis packs a 67-word responder + 64-word lookup table into Core 1's bank; host SPI drops silent for all 13 replay transfers and 28/28 interrupted-byte recoveries.",
       metrics: [

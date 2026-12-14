@@ -228,6 +228,7 @@ jobs:
         with:
           path: site-src
       - name: Stage Browser Studio and print PDFs for GitHub Pages
+        shell: bash
         run: |
           mkdir -p gh-pages/studio
           cp -a site-src/web/studio/. gh-pages/studio/
@@ -236,8 +237,12 @@ jobs:
             cp -a site-src/web/pulse-teach/. gh-pages/pulse-teach/
           fi
           if [ -d site-src/manual ]; then
-            mkdir -p gh-pages/manual
-            cp -a site-src/manual/*.pdf gh-pages/manual/
+            shopt -s nullglob
+            pdfs=(site-src/manual/*.pdf)
+            if [ "${#pdfs[@]}" -gt 0 ]; then
+              mkdir -p gh-pages/manual
+              cp -a "${pdfs[@]}" gh-pages/manual/
+            fi
           fi
           touch gh-pages/.nojekyll
           rm -rf site-src

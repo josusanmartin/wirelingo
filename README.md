@@ -12,9 +12,9 @@ Wirelingo puts three deterministic 32-bit bit-banging cores onto an 8×4 tile (`
 
 ## What the chip does (three runnable demonstrations)
 
-1. **Teach, change, refuse (`docs/pulse-teach/`)** — Core 0 captures an unknown pulse sensor with a logic-analyzer image (`la_capture.pasm`), synthesizes a standalone Core 1 responder (47 words for Sensor A, 45 for Sensor B) that accepts valid timings and stays silent on out-of-spec/truncated/extra pulses, and replays cleanly with the host SPI idle.
+1. **Teach, change, refuse (`docs/pulse-teach/`)** — Core 0 captures an unknown pulse sensor with a logic-analyzer image (`la_capture.pasm`), the host synthesizes a standalone Core 1 responder (47 words for Sensor A, 45 for Sensor B) and loads Core 1's SRAM bank over SPI, and Core 1 then replays autonomously with the host SPI idle (accepting valid timings and staying silent on out-of-spec/truncated/extra pulses).
 2. **Live core hot-swap under traffic (`docs/sent-fast/`)** — Because each core owns a private 256-word SRAM bank, the host halts and reloads Core 2 (77-word SAE J2716 SENT, then back to 14-word UART) over SPI while Core 0 transmits continuous 8N1 UART (`≤ 100 ps` slow-SDF error vs `10,416 ps` budget) and Core 1 reads an I²C EEPROM (`0 ps` SCL cadence error).
-3. **Autonomous I²C capture and replay (`docs/i2c-autonomous/`)** — Core 0 passively captures an I²C bus (`387` records), assembles a 67-word + 64-word-table standalone target into Core 1's SRAM bank, and replays all 13 bus transactions plus 28 interrupted-frame recovery cases with zero host intervention.
+3. **Autonomous I²C capture and replay (`docs/i2c-autonomous/`)** — Core 0 passively captures an I²C bus (`387` records), the host assembles a 67-word + 64-word-table standalone target and loads it into Core 1's SRAM bank, and Core 1 then replays all 13 bus transactions plus 28 interrupted-frame recovery cases with zero host intervention after setup.
 
 An offline browser IDE with the independent OCaml (`js_of_ocaml`) assembler, cycle simulator, `wlcc` timing-typed DSL compiler, Pulse-Teach synthesizer, and recorded `v0.4` receipts lives at [`web/studio/index.html`](web/studio/index.html) (works directly via `file://`, zero external requests).
 
