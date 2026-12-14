@@ -25,7 +25,7 @@ from sdf_identity import verify_sdf
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE_REVISION = "7fd4f1734b76a83510f01e33229bd01264408c1a"
+SOURCE_REVISION = "7f6ed157ef54bed0418dc87c70ba9603e5d380c5"
 SOURCE_MANIFEST = HERE / "source-manifest.json"
 RELEASE_MANIFEST = "evidence/v04-expected.json"
 SNAPSHOT_ROOTS = (

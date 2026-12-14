@@ -1,5 +1,5 @@
 {
-  "source_revision": "7fd4f1734b76a83510f01e33229bd01264408c1a",
+  "source_revision": "7f6ed157ef54bed0418dc87c70ba9603e5d380c5",
   "snapshot_files": [
     "evidence/v04-expected.json",
     "firmware/asi_master.pasm",
@@ -638,7 +638,7 @@
     "test/model/test_usb_uart_reports.py": "3e545fe17c7a86bbc7073c4c8d2bb33364ceed5bff865aa804d062cd9992d45f",
     "test/model/test_v03_isa.py": "94ecb49b9eb69c9e5acb2eb696b67135d0699d1d795585c410cb66148cb13368",
     "test/model/test_v04_contract.py": "b9e1fdd8f76825cc816847056311df6c12c82a002579fb649ef041c351940709",
-    "test/model/test_v04_workflows.py": "23147825b4165c8a1a68c42e656f0f6bfef4541c3bfae906624a345da1398f1e",
+    "test/model/test_v04_workflows.py": "b6dec4eab49132b25be7de535a2032336ac7fee171d98798b449f426133377a9",
     "test/model/test_wait_diff.py": "26b8ee0039b112670711419cb8666e4bc586e0e55982e855bfe5aacb67092ba0",
     "test/model/test_wiegand.py": "ae380678b76b8033319609551194984bff4da9be9b661b5ff626c0779deca344",
     "test/model/test_ws2812.py": "1fe958764e372814fd12b04da661049926b5a6617d48041331c6e66d24e8ba6a",
