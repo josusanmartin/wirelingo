@@ -72,11 +72,12 @@ let create ~(cfg : Config.t) ~chip_module scope (i : _ I.t) =
   bus_rdata <== chip.bus_rdata;
   quad_en <== chip.quad_en;
   let io_out = host.io_out in
+  let pad_unclamped = repeat_bit (i.rst_n &: rstn) 8 in
   { O.uo_out =
       bit io_out 3
       @: mux2 host.io_oe io_out.:[2, 0] chip.uo_out.:[6, 4]
       @: chip.uo_out.:[3, 0]
   ; uio_out = chip.uio_out
-  ; uio_oe = chip.uio_oe
+  ; uio_oe = chip.uio_oe &: pad_unclamped
   }
 ;;

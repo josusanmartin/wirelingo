@@ -18,6 +18,7 @@ let () =
   let chance p = Random.State.float rng 1.0 < p in
   let rand32 () = (r (1 lsl 16) lsl 16) lor r (1 lsl 16) in
   let sim = Sim.create (Pe_line.create (Scope.create ~flatten_design:true ())) in
+  Cyclesim.reset sim;
   let i = Cyclesim.inputs sim in
   let o = Cyclesim.outputs ~clock_edge:Side.Before sim in
   let set p ~width v = p := Bits.of_int ~width v in
@@ -52,6 +53,8 @@ let () =
       let x = if chance 0.5 then t else live.(r 9) in
       wdata := t lor (x lsl 8) lor (r 8 lsl 5) lor (r 8 lsl 13))
     else wdata := rand32 ();
+    let bypass_change = if r 2000 = 0 then (1 lsl live.(r 9)) else 0 in
+    let short_history = chance 0.5 in
     (* pins: what the unit drives loops back on internal pins, random elsewhere *)
     let prev = !pins in
     for b = 0 to 31 do
@@ -73,13 +76,14 @@ let () =
     let push_data = rand32 () land ((1 lsl push_n) - 1) in
     let push_msb = chance 0.5 in
     let in_n = 1 + r 32 in
-    let in_shr = chance 0.5 in
     let peeked = Line.peek model in_n in
     let take = peeked <> None && chance 0.5 in
     set i.cfg_we ~width:1 !cfg_we;
     set i.div_we ~width:1 !div_we;
     set i.pins_we ~width:1 !pins_we;
     set i.wdata ~width:32 !wdata;
+    set i.bypass_change ~width:32 bypass_change;
+    set i.short_history ~width:1 (Bool.to_int short_history);
     set i.pins_in ~width:32 pins_in;
     set i.rx_mid ~width:1 rx_mid;
     set i.push ~width:1 (Bool.to_int push);
@@ -87,7 +91,6 @@ let () =
     set i.push_n ~width:6 push_n;
     set i.push_msb ~width:1 (Bool.to_int push_msb);
     set i.in_n ~width:6 in_n;
-    set i.in_shr ~width:1 (Bool.to_int in_shr);
     set i.take ~width:1 (Bool.to_int take);
     Cyclesim.cycle sim;
     let v (s : Bits.t ref) = Bits.to_int !s in
@@ -118,10 +121,9 @@ let () =
        check "in_k" (v o.in_k) k;
        check "in_t" (v o.in_t) t;
        let value = ref 0 in
-       List.iteri
-         (fun n b -> value := !value lor (b lsl if in_shr then n else k - 1 - n))
-         bs;
-       check "in_val" (v o.in_val) !value;
+       List.iteri (fun n b -> value := !value lor (b lsl n)) bs;
+       let mask_k = if k >= 32 then 0xFFFFFFFF else (1 lsl k) - 1 in
+       check "in_val" (v o.in_val land mask_k) !value;
        if t = 1 then count "frame_ends_seen";
        if take then count "takes";
        if take then Line.consume model k t);
@@ -132,7 +134,16 @@ let () =
         model
         (List.init push_n (fun n ->
            (push_data lsr if push_msb then push_n - 1 - n else n) land 1)));
-    Line.step model pins_in rx_mid;
+    let line_write =
+      if !cfg_we = 1
+      then Some (0, !wdata)
+      else if !div_we = 1
+      then Some (1, !wdata)
+      else if !pins_we = 1
+      then Some (2, !wdata)
+      else None
+    in
+    Line.step ~line_write ~bypass_change ~short_history model pins_in rx_mid;
     Line.commit model;
     if !cfg_we = 1 then Line.write model 0 !wdata;
     if !div_we = 1 then Line.write model 1 !wdata;

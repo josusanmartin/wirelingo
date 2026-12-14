@@ -19,6 +19,8 @@ module I = struct
     ; div_we : 'a
     ; pins_we : 'a
     ; wdata : 'a [@bits 32]
+    ; bypass_change : 'a [@bits 32]
+    ; short_history : 'a
     ; pins_in : 'a [@bits 32]
     ; rx_mid : 'a
     ; push : 'a
@@ -26,7 +28,6 @@ module I = struct
     ; push_n : 'a [@bits 6]
     ; push_msb : 'a
     ; in_n : 'a [@bits 6]
-    ; in_shr : 'a
     ; take : 'a
     }
   [@@deriving hardcaml]
@@ -38,6 +39,8 @@ module O = struct
     ; rx_pin : 'a [@bits 5]
     ; drv_mask : 'a [@bits 32]
     ; drv_val : 'a [@bits 32]
+    ; pad_mask_d : 'a [@bits 8]
+    ; pad_val_d : 'a [@bits 8]
     ; room : 'a
     ; in_ok : 'a
     ; in_k : 'a [@bits 6]
@@ -133,7 +136,9 @@ let create _scope (i : _ I.t) =
   let rcount = reg "rcount" 6 in
   let rx_on = reg "rx_on" 1 in
   let rlast = reg "rlast" 1 in
-  let rprev = reg "rprev" 1 in
+  let rprev = state dom "rprev" 1 in
+  let guard = state dom ~reset_to:(of_int_trunc ~width:2 3) "guard" 2 in
+  let rx_abort = state dom "rx_abort" 1 in
   let end_pend = reg "end_pend" 1 in
   let ovf = reg "ovf" 1 in
   let rcnt = reg "rcnt" 16 in
@@ -151,12 +156,7 @@ let create _scope (i : _ I.t) =
     mux2 en (mux2 have i.in_n (mux2 end_pend.value rcount.value (zero 6))) (zero 6)
   in
   let in_t = en &: ~:have &: end_pend.value in
-  let in_val =
-    mux2
-      i.in_shr
-      (rq.value &: lowmask in_k)
-      (shift_right (reverse rq.value) (of_int_trunc ~width:6 32 -: in_k))
-  in
+  let in_val = rq.value in
   (* ---- pins *)
   let txn_pin = txp +:. 1 in
   let driving = en &: tx_on.value in
@@ -180,6 +180,13 @@ let create _scope (i : _ I.t) =
   let rx = mux rxp (bits_lsb i.pins_in) in
   let rxn = mux (rxp +:. 1) (bits_lsb i.pins_in) in
   let trans = rx <>: rprev.value in
+  let rxn_pin = rxp +:. 1 in
+  let remap =
+    (i.pins_we &: (wdata.:[12, 8] <>: rxp))
+    |: mux rxp (bits_lsb i.bypass_change)
+    |: (diff &: ~:manch &: mux rxn_pin (bits_lsb i.bypass_change))
+  in
+  let rx_wait = reduce_or guard.value in
   (* Manchester timing, 1/64 half-cycle units *)
   let p12 = p.:[11, 0] in
   let m_bit = zero 2 @: p12 @: zero 7 in
@@ -393,7 +400,7 @@ let create _scope (i : _ I.t) =
   Always.(
     compile
       [ when_
-          (en &: rx_en)
+          (en &: rx_en &: ~:rx_wait)
           [ if_
               ~:(rx_on.value)
               [ when_
@@ -442,6 +449,18 @@ let create _scope (i : _ I.t) =
                  ]
           ]
       ]);
+  (* ---- next-edge physical pad commands *)
+  let pos_d = mux2 i.pins_we wdata.:[4, 0] txp in
+  let neg_d = pos_d +:. 1 in
+  let pair_d = mux2 i.cfg_we (bit wdata 7) diff in
+  let driving_d = mux2 i.cfg_we (bit wdata 0) en &: n_tx_on.value in
+  let one8 = of_int_trunc ~width:8 1 in
+  let plus_d = mux2 driving_d (shift_left one8 pos_d) (zero 8) in
+  let minus_d = mux2 (driving_d &: pair_d) (shift_left one8 neg_d) (zero 8) in
+  let pad_mask_d = plus_d |: minus_d in
+  let pad_val_d =
+    (plus_d &: repeat_bit n_level.value 8) |: (minus_d &: repeat_bit n_txn.value 8)
+  in
   (* ---- registers *)
   let take_ok = i.take &: in_ok in
   let taken = mux2 take_ok in_k (zero 6) in
@@ -449,6 +468,17 @@ let create _scope (i : _ I.t) =
   let rcount1 = rcount.value -: taken in
   let head_done = pop.value &: (e_pos.value +:. 1 ==: e_n0.value) in
   let e_cnt1 = e_cnt.value -: uresize head_done ~width:2 in
+  let waiting_end = rx_wait &: end_pend.value &: ~:(i.take &: in_ok &: in_t) in
+  let cut = remap &: n_rx_on.value in
+  Always.(
+    compile
+      [ rprev <-- rx
+      ; if_ remap [ guard <-- of_int_trunc ~width:2 2 ]
+        @@ elif (reduce_and guard.value) [ guard <-- of_int_trunc ~width:2 2 ]
+             [ guard <-- (gnd @: ((bit guard.value 1 &: ~:(i.short_history)) |: waiting_end)) ]
+      ; if_ (i.cfg_we &: ~:(bit wdata 0)) [ rx_abort <-- gnd ]
+        @@ elif cut [ rx_abort <-- vdd ] []
+      ]);
   Always.(
     compile
       [ when_
@@ -490,7 +520,7 @@ let create _scope (i : _ I.t) =
               ]
           ; e_cnt <-- e_cnt1 +: uresize i.push ~width:2
           ; (* receiver *)
-            rx_on <-- n_rx_on.value
+            rx_on <-- (n_rx_on.value &: ~:remap)
           ; rlast <-- n_rlast.value
           ; rcnt <-- n_rcnt.value
           ; q <-- n_q.value
@@ -499,7 +529,6 @@ let create _scope (i : _ I.t) =
           ; rrun <-- n_rrun.value
           ; rrunbit <-- n_rrunbit.value
           ; rrunv <-- n_rrunv.value
-          ; rprev <-- rx
           ; if_
               (new_v.value &: (rcount.value <:. 32))
               [ rq
@@ -509,13 +538,15 @@ let create _scope (i : _ I.t) =
               [ rq <-- rq_shift; rcount <-- rcount1 ]
           ; when_ (new_v.value &: (rcount.value >=:. 32)) [ ovf <-- vdd ]
           ; if_
-              new_end.value
+              (new_end.value |: cut)
               [ end_pend <-- vdd ]
               [ when_ (i.take &: in_ok &: in_t) [ end_pend <-- gnd ] ]
           ]
       ]);
   let r_stat =
-    zero 12
+    zero 10
+    @: (en &: rx_wait)
+    @: rx_abort.value
     @: ovf.value
     @: end_pend.value
     @: rx_on.value
@@ -525,7 +556,18 @@ let create _scope (i : _ I.t) =
     @: zero 6
     @: e_cnt.value
   in
-  { O.r_stat; rx_pin = rxp; drv_mask; drv_val; room; in_ok; in_k; in_t; in_val }
+  { O.r_stat
+  ; rx_pin = rxp
+  ; drv_mask
+  ; drv_val
+  ; pad_mask_d
+  ; pad_val_d
+  ; room
+  ; in_ok
+  ; in_k
+  ; in_t
+  ; in_val
+  }
 ;;
 
 let hierarchical ~instance scope i =

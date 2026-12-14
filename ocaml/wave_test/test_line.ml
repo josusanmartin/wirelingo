@@ -24,6 +24,7 @@ let cfg ?(en = 1) ?(code = 0) ?(k = 0) ?(ones = 0) ?(endm = 0) ?(endb = 0) ?(idl
 
 let create () =
   let sim = Sim.create (Pe_line.create (Scope.create ~flatten_design:true ())) in
+  Cyclesim.reset sim;
   let waves, sim = Waveform.create sim in
   let i = Cyclesim.inputs sim in
   let o = Cyclesim.outputs ~clock_edge:Side.Before sim in
@@ -139,7 +140,6 @@ let%expect_test "line RX: Manchester, 8 clocks per bit, frame end by silence" =
   write sim i i.pins_we (rx lsl 8);
   write sim i i.cfg_we (cfg ~code:2 ~rx_en:1 ());
   set i.in_n ~width:6 1;
-  set i.in_shr ~width:1 1;
   let sent = [ 1; 0; 1; 1; 0; 0 ] in
   let levels =
     List.init 5 ~f:(fun _ -> 0)
@@ -221,9 +221,9 @@ let%expect_test "line RX: Manchester, where the edge fell in the clock moves the
     ┌Signals───────────┐┌Waves─────────────────────────────────────────────────────┐
     │rx_mid            ││          ┌─────────────────────────────────────────      │
     │                  ││──────────┘                                               │
-    │                  ││────────────┬─────────────────────────┬─────────────      │
-    │r_stat            ││ 00000000   │00020100                 │00040100           │
-    │                  ││────────────┴─────────────────────────┴─────────────      │
+    │                  ││──────┬─┬───┬─────────────────────────┬─────────────      │
+    │r_stat            ││ 0000.│.│00.│00020100                 │00040100           │
+    │                  ││──────┴─┴───┴─────────────────────────┴─────────────      │
     └──────────────────┘└──────────────────────────────────────────────────────────┘
     |}]
 ;;

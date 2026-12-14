@@ -76,7 +76,7 @@
 <text x="88" y="435" class="mono" font-size="10.4" fill="#1E3A8A">11 Proofs · 35 Tasks</text>
 <line x1="306" y1="402" x2="306" y2="440" stroke="#CBD5E1" stroke-width="1"/>
 <text x="320" y="417" class="sm" font-size="11.5" fill="#141923">Full-ISA core_isa, 3-core chip_isolation, top_wrapper clamp, line_equiv, chip_mmio, fifos, hostport_ref</text>
-<text x="320" y="435" class="sm" font-size="11.2" fill="#475569">35/35 proofs &amp; covers PASS on v0.4 · 34/34 assertion-specific formal mutants caught</text>
+<text x="320" y="435" class="sm" font-size="11.2" fill="#475569">35/35 SBY tasks (24 prove + 11 cover) PASS on v0.4 · 47 formal mutant checks (20+27)</text>
 <rect x="24" y="453" width="1072" height="54" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0"/>
 <rect x="24" y="453" width="52" height="54" rx="5" fill="#F7FEE7" stroke="#4D7C0F" stroke-width="1.3"/>
 <text x="50" y="485" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#365314">L2</text>

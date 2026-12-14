@@ -74,10 +74,13 @@ def _filtered_paths(paths: list[str]) -> list[str]:
 
 
 def _git_has_revision(repository: Path, rev: str) -> bool:
-    proc = subprocess.run(
-        ["git", "-C", str(repository), "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repository), "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        return False
     return proc.returncode == 0
 
 

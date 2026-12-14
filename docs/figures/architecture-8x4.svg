@@ -169,5 +169,5 @@
 <text x="884" y="533" class="tiny" fill="#64748B">Tiny Tapeout 8×4 top spine</text>
 <text x="980" y="566" text-anchor="middle" class="tiny" fill="#64748B">V0–V7 = P24–P31 (on-chip)</text>
 <text x="980" y="581" text-anchor="middle" class="tiny" fill="#64748B">clk (50/48 MHz) · Async rst_n</text>
-<text x="24" y="614" class="tiny" fill="#64748B">Target: Tiny Tapeout ttihp27a · IHP SG13CMOS5L 130 nm · 1724.16 × 710.64 µm (1.225 mm²) · 43,427 stdcells + 3 SRAMs · 0 DRC / 0 LVS</text>
+<text x="24" y="614" class="tiny" fill="#64748B">Target: Tiny Tapeout ttihp27a · IHP SG13CMOS5L 130 nm · 1724.16 × 710.64 µm (1.225 mm²) · 42,981 stdcells + 3 SRAMs · 0 DRC / 0 LVS</text>
 </svg>

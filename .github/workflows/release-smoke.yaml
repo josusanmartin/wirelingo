@@ -57,9 +57,14 @@ jobs:
 
           print(f"OK: source-manifest.json verified ({len(expected_paths)} files at {rev[:12]})")
           EOF
-          mkdir -p /tmp/ci-zip-tree
+          mkdir -p /tmp/ci-zip-tree /tmp/ci-nogit-bin
           git archive HEAD | tar -x -C /tmp/ci-zip-tree
-          python3 /tmp/ci-zip-tree/docs/judge/replay.py --source /tmp/ci-zip-tree --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-zip-pulse
+          for tool in python3 make iverilog vvp sh bash tar rm mkdir cp mv sed awk grep find sort cat env; do
+            p=$(command -v "$tool" || true)
+            [ -n "$p" ] && ln -sf "$p" "/tmp/ci-nogit-bin/$tool"
+          done
+          PATH="/tmp/ci-nogit-bin" python3 /tmp/ci-zip-tree/docs/judge/replay.py --source /tmp/ci-zip-tree --demo pulse-teach --seed 879826646236892377 --rtl --out /tmp/ci-zip-pulse
+          python3 docs/figures/live_reload.py --check
 
       - name: Judge RTL replays (pulse-teach default + holdout, live-reload, i2c-autonomous)
         run: |
@@ -157,3 +162,38 @@ jobs:
         env:
           REQUIRE_RTL_BRIDGE_SMT: '1'
         run: formal/lean/verify.sh
+
+  delayed-sdf-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install Tiny Tapeout Icarus Verilog 13.0-1 (-ginterconnect for SDF)
+        run: |
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -y
+          sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+          iverilog -V | head -n 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt
+
+      - name: Anonymous slow-corner SDF Pulse-Teach replay against shipping v0.4 netlist
+        run: |
+          python3 docs/judge/fetch_pdk_models.py --out /tmp/ci-pdk
+          python3 docs/judge/fetch_sdf.py --corner slow --out /tmp/ci-slow.sdf
+          python3 docs/judge/replay.py --source . --demo pulse-teach \
+            --release-artifact gds/ --pdk-root /tmp/ci-pdk \
+            --sdf /tmp/ci-slow.sdf --corner slow --out /tmp/ci-pulse-slow
+          cmp -s /tmp/ci-pulse-slow/pulse-a.hex docs/pulse-teach/pulse-a.hex
+          cmp -s /tmp/ci-pulse-slow/pulse-b.hex docs/pulse-teach/pulse-b.hex
+          echo "OK: hosted TT13 slow-corner SDF Pulse-Teach matched published pulse-a/b.hex byte-for-byte"

@@ -32,10 +32,9 @@ module O = struct
   [@@deriving hardcaml]
 end
 
-(* ID (docs/isa.md section 6.2): "PE", NBANKS, NCORES, ISA version 3 (v0.2 read
-   0x50450002) *)
+(* ID (docs/isa.md section 6.2): "PE", NBANKS, NCORES, ISA version 4 *)
 let id_value (cfg : Config.t) =
-  0x5045_0003 lor ((cfg.nbanks land 15) lsl 12) lor ((cfg.ncores land 15) lsl 8)
+  0x5045_0004 lor ((cfg.nbanks land 15) lsl 12) lor ((cfg.ncores land 15) lsl 8)
 ;;
 
 let create ~(cfg : Config.t) scope (i : _ I.t) =
@@ -56,7 +55,7 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
   let hostcfg = st "hostcfg" 1 in
   let flags = st "flags" 8 in
   let pin_out = st "pin_out" 32 in
-  let pin_oe = st "pin_oe" 32 in
+  let pin_oe = st "pin_oe" 8 in
   let sync1 = st "sync1" 13 in
   let sync2 = st "sync2" 13 in
   let ctrl_pend = st "ctrl_pend" 1 in
@@ -76,7 +75,6 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
   (* pins as driven: the registers, with the line unit's transmit pins over them *)
   let line = Pe_line.O.Of_signal.wires () in
   let eff_out = (pin_out.value &: ~:(line.drv_mask)) |: (line.drv_val &: line.drv_mask) in
-  let eff_oe = pin_oe.value |: line.drv_mask in
   let pins_in =
     eff_out.:[31, 24] @: zero 3 @: pad_in.:[12, 8] @: gnd @: eff_out.:[14, 8] @: pad_in.:[7, 0]
   in
@@ -171,8 +169,18 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
   let rx_byp =
     mux2 (bit rxp 4) (mux rxp.:[2, 0] (bits_lsb byp_ui)) (mux rxp.:[2, 0] (bits_lsb sync_byp.:[7, 0]))
   in
+  let short_history = ~:rx_is_pad |: rx_byp in
   let line_rx_mid =
     mux2 rx_is_pad (mux2 rx_byp rx_hq rx_h2) (mux rxp (bits_lsb pins_in))
+  in
+  let changed_pad =
+    mux2
+      (glob_we 4)
+      (zero 11
+       @: (sync_byp.:[12, 8] ^: w.:[20, 16])
+       @: zero 8
+       @: (sync_byp.:[7, 0] ^: w.:[7, 0]))
+      (zero 32)
   in
   (* ---- line unit (core 0) *)
   let line_o =
@@ -185,6 +193,8 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
       ; div_we = glob_we 0xD
       ; pins_we = glob_we 0xE
       ; wdata = i.bus_wdata
+      ; bypass_change = changed_pad
+      ; short_history
       ; pins_in
       ; rx_mid = line_rx_mid
       ; push = core0.line_push
@@ -192,7 +202,6 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
       ; push_n = core0.line_push_n
       ; push_msb = core0.line_push_msb
       ; in_n = core0.line_in_n
-      ; in_shr = core0.line_in_shr
       ; take = core0.line_take
       }
   in
@@ -210,11 +219,18 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
   in
   let pin_oe_n =
     concat_lsb
-      (List.init 32 ~f:(fun p -> per_pin p ~en:w_oe_en ~value:w_oe_val ~cur:pin_oe.value))
+      (List.init 8 ~f:(fun p -> per_pin p ~en:w_oe_en ~value:w_oe_val ~cur:pin_oe.value))
   in
+  let out_d = mux2 (glob_we 9) w pin_out_n in
+  let oe_d = mux2 (glob_we 0xA) w.:[7, 0] pin_oe_n in
+  let od_d = mux2 (glob_we 7) w.:[7, 0] od_mask in
+  let value_d = (out_d.:[7, 0] &: ~:(line.pad_mask_d)) |: line.pad_val_d in
+  let drive_d = oe_d |: line.pad_mask_d in
+  let pad_oe = dff dom ((drive_d &: ~:od_d) |: (~:value_d &: od_d)) -- "pad_oe" in
+  let pad_out = dff dom (value_d &: ~:od_d) -- "pad_out" in
   let uo_out = eff_out.:[14, 8] in
-  let uio_out = eff_out.:[7, 0] &: ~:od_mask in
-  let uio_oe = (eff_oe.:[7, 0] &: ~:od_mask) |: (~:(eff_out.:[7, 0]) &: od_mask) in
+  let uio_out = pad_out in
+  let uio_oe = pad_oe in
   (* ---- flags *)
   let host_fset = mux2 (glob_we 2) w.:[7, 0] (zero 8) in
   let host_fclr = mux2 (glob_we 3) w.:[7, 0] (zero 8) in
@@ -235,7 +251,7 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
       ; z32
       ; pins_in
       ; pin_out.value
-      ; pin_oe.value
+      ; zero 24 @: pin_oe.value
       ; z32
       ; z32
       ; z32
@@ -249,8 +265,8 @@ let create ~(cfg : Config.t) scope (i : _ I.t) =
     compile
       [ sync1 <-- (i.ui_in @: i.uio_in)
       ; sync2 <-- sync1.value
-      ; pin_out <-- mux2 (glob_we 9) w pin_out_n
-      ; pin_oe <-- mux2 (glob_we 0xA) w pin_oe_n
+      ; pin_out <-- out_d
+      ; pin_oe <-- oe_d
       ; when_ (glob_we 0xB) [ hostcfg <-- bit w 0 ]
       ; flags <-- ((flags.value &: ~:all_clr) |: all_set)
       ; ctrl_pend <-- ctrl_w

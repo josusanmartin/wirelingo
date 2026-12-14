@@ -327,7 +327,7 @@ loop {
     let data = if tick mod 15 < 7 then 1 else 0 in
     let enable = if tick mod 15 < 12 then 1 else 0 in
     assert (((mh.chip.pin_out lsr pin_num) land 1) = data);
-    assert (((mh.chip.pin_oe lsr pin_num) land 1) = enable);
+    assert (((mh.chip.pin_oe lsr pin_num) land 1) = if pin_num < 8 then enable else 0);
     if pin_num = 0
     then (
       let _, pad_data, pad_enable = Chip.outputs mh.chip in

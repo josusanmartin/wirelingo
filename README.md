@@ -22,8 +22,8 @@ An offline browser IDE with the independent OCaml (`js_of_ocaml`) assembler, cyc
 
 | Layer | Result | Scope & explicit boundary |
 |---|---|---|
-| **RTL & cycle model** | `33/33` top-level SPI tests (RTL & GL), random 3-core lockstep, `95/95` OCaml↔Python assembler parity | Digital simulation (Icarus Verilog + cocotb) and independent OCaml stack (`ocaml/`) |
-| **Formal (SymbiYosys + Lean 4)** | `35/35` SBY tasks (`11` proofs, `34/34` formal mutants); Lean 4 `0 sorry` + `32/32` UNSAT dual-solver SV→Lean SMT (`bitwuzla`+`boolector`) + `13/13` Yosys/Slang frontend equiv | Proves architectural, isolation, reset-clamp, FIFO, line-unit, and `wlcc`/Pulse-Teach timing properties on `src/` RTL; does not model analog pads or metastability |
+| **RTL & cycle model** | `33/33` top-level SPI tests (RTL & GL), random 3-core lockstep, `95/95` OCaml↔Python assembler parity (`95,703` relocated words), `v0.4` Hardcaml RTL port formally equivalent to `src/` | Digital simulation (Icarus Verilog + cocotb) and independent OCaml/Hardcaml stack (`ocaml/`) |
+| **Formal (SymbiYosys + Lean 4)** | `35/35` SBY tasks (`24` prove + `11` cover across `11` suites; `47` formal mutants across `formal_highroi_mutants.py` & `formal_tier2_mutants.py`); Lean 4 `288` audited theorems (`0 sorry`) + `32/32` UNSAT dual-solver SV→Lean SMT (`bitwuzla`+`boolector`) + `13/13` Yosys/Slang frontend equiv | Proves architectural, isolation, reset-clamp, FIFO, line-unit, and `wlcc`/Pulse-Teach timing properties on `src/` RTL; does not model analog pads or metastability |
 | **Extracted OpenSTA (`50 MHz`)** | Slow setup **`+861.6 ps`** (`52.3 MHz`, `bank 1 A_DOUT[29] → PIN_OUT[14]`), fast hold **`+243.8 ps`**, SCK `+2,754 / +320 ps`, `0` violations all 3 PVT | Propagated `clk` & `sck` (`20 ns`), `600 ps` slew, `250 ps` setup & hold uncertainty, 5% derate; stock CTS (`0` manual clock skew); rated to `≤ 2.0 ns` input slew (`+843 ps`) |
 | **Physical signoff & layout** | `0` route DRC, `0` antenna, `0` KLayout DRC (`328` rules), Netgen LVS unique, `10/10` local TT precheck, `42,419/42,419` drawn-GDS nets verified | `42,981` stdcells (`55.7%` util), `2.588 m` wire; Magic extraction notes `142` overlaps = `50` SRAM `VPWR` macro crossings (no raw Magic-clean claim); tile-only static DC IR sensitivity |
 | **3-Corner digital SDF** | `33/33` TT13 GL CI rehearsal, `99/99` (`33×3 PVT`) vector + `99/99` per-bit SRAM SDF (+ 100 MHz overspeed negatives), `771/771` OD reset (`0` HIGH), `1,158/1,158` host reset, `792/792` quad-SPI, `25/25` flagship demos, `18/18` 50 MHz SWD/bridge/DSL | Delayed digital functional exercise only; extracted STA is authoritative for setup/hold (Icarus 14 merges multi-bit SRAM `A_DOUT` delays, cross-checked with per-bit SRAM SDF); **unfabricated silicon** |
@@ -38,13 +38,21 @@ python3 ocaml/test/gate0_parity.py --bundle web/studio/wirelingo_core.js
 make -C test COCOTB_RESULTS_FILE=top.xml && python3 test/check_results.py test/top.xml 33
 ```
 
-**2. Replay any flagship demo on pinned RTL (or on the hash-checked `v0.4` gate netlist + SDF):**
+**2. Replay any flagship demo on pinned RTL (works from a full clone, shallow clone, or release ZIP even without `git`):**
 ```bash
 python3 docs/judge/replay.py --source . --demo pulse-teach --rtl --out /tmp/wl-pulse-rtl
 python3 docs/judge/replay.py --source . --demo live-reload --rtl --out /tmp/wl-reload-rtl
 python3 docs/judge/replay.py --source . --demo i2c-autonomous --rtl --out /tmp/wl-i2c-rtl
 ```
-Pass `--release-artifact gds/ --pdk-root <ihp-pdk-e73adb40>` (and optionally `--sdf <corner.sdf> --corner slow`) to verify the hash-checked `v0.4` gate-level netlist.
+
+**3. Anonymous delayed SDF replay on the hash-checked `v0.4` gate netlist (requires Icarus Verilog ≥ 13, e.g. Tiny Tapeout `iverilog 13.0-1` or `14`, for `-ginterconnect`; no `gh auth` needed):**
+```bash
+python3 docs/judge/fetch_pdk_models.py --out /tmp/wl-pdk
+python3 docs/judge/fetch_sdf.py --corner slow --out /tmp/wl-slow.sdf   # also typ, fast
+python3 docs/judge/replay.py --source . --demo pulse-teach \
+  --release-artifact gds/ --pdk-root /tmp/wl-pdk \
+  --sdf /tmp/wl-slow.sdf --corner slow --out /tmp/wl-pulse-slow
+```
 
 ## Documentation map
 

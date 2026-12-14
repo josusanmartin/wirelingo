@@ -48,7 +48,6 @@ module O = struct
     ; line_push_n : 'a [@bits 6]
     ; line_push_msb : 'a
     ; line_in_n : 'a [@bits 6]
-    ; line_in_shr : 'a
     ; line_take : 'a
     }
   [@@deriving hardcaml]
@@ -293,7 +292,7 @@ let create ~idx ~fifo_log2 ~fifo_no_cg scope (i : _ I.t) =
   let side_mask = rotl32 (zero 28 @: sc_mask4) side_base in
   let side_val = rotl32 (zero 28 @: side_v) side_base in
   (* sources *)
-  let src_code = mux2 (op ==:. op_mov) x.:[12, 9] x.:[18, 15] in
+  let src_code = mux2 (bit op 2) x.:[12, 9] x.:[18, 15] in
   let src_val =
     let reg_src n = zero 16 @: n in
     mux
@@ -324,21 +323,33 @@ let create ~idx ~fifo_log2 ~fifo_no_cg scope (i : _ I.t) =
   let n_in = mux2 in_line i.line_k n in
   (* shared 64-bit funnel shifter for IN and OUT *)
   let nmask = lowmask n in
-  let in_bits = mux2 in_line i.line_val (src_val &: nmask) in
+  let in_bits = mux2 in_line i.line_val src_val in
   let out_refill = autopull &: (osr_cnt.value >=: pull_th) in
   let osr0 = mux2 out_refill pq_head osr.value in
   let shr = mux2 is_in in_shr out_shr in
   let fs_hi =
-    mux2 is_in (mux2 in_shr in_bits isr.value) (mux2 out_shr (zero 32) osr0)
+    mux2
+      is_in
+      (mux2 (in_shr |: in_line) in_bits isr.value)
+      (mux2 out_shr (zero 32) osr0)
   in
   let fs_lo =
-    mux2 is_in (mux2 in_shr isr.value (zero 32)) (mux2 out_shr osr0 (zero 32))
+    mux2
+      is_in
+      (mux2 in_shr isr.value (mux2 in_line (reverse isr.value) (zero 32)))
+      (mux2 out_shr osr0 (zero 32))
   in
-  let n_sh = mux2 is_in n_in n in
-  let fs_amt = mux2 shr n_sh (k6 32 -: n_sh) in
+  let fs_amt =
+    mux2 in_line i.line_k (mux2 shr n (gnd @: (zero 5 -: x.:[4, 0])))
+  in
   let fs = shift_right (fs_hi @: fs_lo) fs_amt in
   (* IN *)
-  let in_isr = mux2 in_shr fs.:[31, 0] (fs.:[31, 0] |: in_bits) in
+  let in_isr =
+    mux2
+      in_shr
+      fs.:[31, 0]
+      (mux2 in_line (reverse fs.:[31, 0]) (fs.:[31, 0] |: (src_val &: nmask)))
+  in
   let sat_cnt a b =
     let sum = (gnd @: a) +: (gnd @: b) in
     mux2 (sum >:. 32) (k6 32) sum.:[5, 0]
@@ -821,7 +832,6 @@ let create ~idx ~fifo_log2 ~fifo_no_cg scope (i : _ I.t) =
   ; line_push_n = n
   ; line_push_msb = ~:out_shr
   ; line_in_n = n
-  ; line_in_shr = in_shr
   ; line_take = exec &: line_take_d.value
   }
 ;;

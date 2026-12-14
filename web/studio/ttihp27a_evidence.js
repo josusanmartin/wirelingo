@@ -24,7 +24,7 @@ window.WIRELINGO_TTIHP27A_EVIDENCE = Object.freeze({
     slowSdfSha256: "44cf8d37e7a3586f7a1dcbee2dfc0b4c39c65bd391439ddedcc085f6290767df",
     typSdfSha256: "b84b8e785c0e5081ce704a1d9aa4ad9c93b8d12e7c75217d503b524b63961882",
     fastSdfSha256: "c0221b5d29ce00ca58b5193e87b7024dc76be0a1be1c9dde1bce7844dda9a923",
-    reproducibility: "4-run bit-exact clean hardens across neutral /pdk mounts",
+    reproducibility: "4 clean 80-stage builds matched normalized GDS & all path slacks (+861.6/+243.8 ps)",
     physical: {
       stdcells: "42,981 stdcells (55.67% stdcell / 61.12% incl. 3 SRAM macros) · 101,424 DEF instances",
       seqCells: "3,959 clock sinks · 79 ICGs · 10 NDR trunks · 0 manual LATE_CLOCK buffers",

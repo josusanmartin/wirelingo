@@ -26,14 +26,15 @@ let line_wires =
   [ "tx_on", 1; "level", 1; "txn", 1; "half", 1; "ending", 4; "eop_idle", 1; "tcnt", 16
   ; "tfacc", 8; "trun", 3; "e_cnt", 2; "rx_on", 1; "rq", 32; "rcount", 6; "rcnt", 16
   ; "q", 21; "mn", 6; "quiet", 4; "rrun", 3; "end_pend", 1; "ovf", 1; "rprev", 1
+  ; "guard", 2; "rx_abort", 1
   ; "trunbit", 1; "trunv", 1; "rrunbit", 1; "rrunv", 1; "cfg", 15; "div", 32; "txp", 5
   ; "rxp", 5
   ]
 ;;
 
 let chip_wires =
-  [ "pin_out", 32; "pin_oe", 32; "flags", 8; "pin_owner_lo", 32; "pin_owner_hi", 32
-  ; "od_mask", 8; "sync_byp", 13; "hostcfg", 1
+  [ "pin_out", 32; "pin_oe", 8; "pad_out", 8; "pad_oe", 8; "flags", 8; "pin_owner_lo", 32
+  ; "pin_owner_hi", 32; "od_mask", 8; "sync_byp", 13; "hostcfg", 1
   ]
 ;;
 

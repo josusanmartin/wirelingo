@@ -274,3 +274,46 @@ def test_gds_viewer_manual_copy_handles_absent_empty_and_populated(tmp_path):
             assert (work / "gh-pages/manual/guide.pdf").is_file()
         else:
             assert not (work / "gh-pages/manual").exists()
+
+
+def test_figures_previews_and_release_smoke_delayed_job():
+    import subprocess
+    import sys
+
+    res = subprocess.run([sys.executable, str(ROOT / "docs/figures/live_reload.py"), "--check"],
+                         capture_output=True, text=True)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    pt_svg = (ROOT / "docs/figures/pulse-teach-story.svg").read_text()
+    assert "100 ps" in pt_svg and "280 ps" not in pt_svg
+    assert "web/studio/index.html#pulse" in pt_svg and "web/pulse-teach" not in pt_svg
+    assert "rel1" not in pt_svg
+
+    arch_svg = (ROOT / "docs/figures/architecture-8x4.svg").read_text()
+    assert "42,981 stdcells" in arch_svg and "43,427" not in arch_svg
+
+    assert list((ROOT / "web/studio").glob("preview-*.png")) == []
+
+    bundle = (ROOT / "web/studio/wirelingo_core.js").read_text()
+    assert "1346699267" not in bundle, "stale v0.3 ID constant in wirelingo_core.js"
+
+    rs = (WF_DIR / "release-smoke.yaml").read_text()
+    assert "delayed-sdf-replay:" in rs
+    assert "iverilog_13.0-1_amd64.deb" in rs
+    assert "studio_firmware_check.py" in rs
+    assert "live_reload.py --check" in rs
+
+
+def test_replay_git_probe_handles_missing_git_binary(monkeypatch, tmp_path):
+    import sys
+
+    judge_dir = str(ROOT / "docs/judge")
+    if judge_dir not in sys.path:
+        sys.path.insert(0, judge_dir)
+    import replay
+
+    def raise_enoent(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(replay.subprocess, "run", raise_enoent)
+    assert replay._git_has_revision(tmp_path, replay.SOURCE_REVISION) is False

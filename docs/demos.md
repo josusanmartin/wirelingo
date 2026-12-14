@@ -10,10 +10,13 @@ python3 docs/judge/replay.py --source . --demo pulse-teach --rtl --out /tmp/wl-p
 python3 docs/judge/replay.py --source . --demo live-reload --rtl --out /tmp/wl-reload-rtl
 python3 docs/judge/replay.py --source . --demo i2c-autonomous --rtl --out /tmp/wl-i2c-rtl
 
-# Hash-checked v0.4 gate-level netlist (+ optional SDF)
+# Hash-checked v0.4 gate-level netlist + raw OpenSTA SDF (anonymous HTTPS fetch;
+# requires Icarus Verilog >= 13 such as Tiny Tapeout iverilog 13.0-1 or 14 for -ginterconnect)
+python3 docs/judge/fetch_pdk_models.py --out /tmp/wl-pdk
+python3 docs/judge/fetch_sdf.py --corner slow --out /tmp/wl-slow.sdf   # slow | typ | fast
 python3 docs/judge/replay.py --source . --demo pulse-teach \
-  --release-artifact gds/ --pdk-root <ihp-pdk-e73adb40> \
-  --sdf <tt_um_josusanmartin_protoemu__nom_slow_1p08V_125C.sdf> --corner slow \
+  --release-artifact gds/ --pdk-root /tmp/wl-pdk \
+  --sdf /tmp/wl-slow.sdf --corner slow \
   --out /tmp/wl-pulse-slow
 ```
 

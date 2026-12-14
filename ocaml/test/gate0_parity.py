@@ -208,6 +208,56 @@ def python_check_vectors(v):
     assert v["rot31_pout_hex"] == "80000000"
     assert v["rot31_rxf_hex"] == ["00000001"]
 
+    # 8. v0.4 architectural contract: ID 0x50453304, 8-bit PIN_OE, 32-bit PIN_OUT,
+    #    and LINE RX remap guard/abort flags (LINESTAT[21:20]) cross-checked vs Python.
+    mh_v4 = modelhost.ModelHost(bank_words=256, fifo_depth=8, ncores=3, nbanks=3)
+    py_id = mh_v4.chip.read(sim.A_ID)
+    mh_v4.write(sim.A_POUT, 0x80000081)
+    mh_v4.write(sim.A_POE, 0x80000081)
+    py_pout = mh_v4.chip.read(sim.A_POUT)
+    py_poe = mh_v4.chip.read(sim.A_POE)
+    mh_v4.write(sim.A_LINEDIV, 8 << 16)
+    mh_v4.write(sim.A_LINEPINS, 2 << 8)
+    mh_v4.write(sim.A_LINECFG, 0x4001)
+    mh_v4.step(4)
+    mh_v4.write(sim.A_LINEPINS, 3 << 8)
+    py_idle_wait = []
+    for _ in range(4):
+        st = mh_v4.chip.read(sim.A_LINESTAT)
+        py_idle_wait.append((st >> 21) & 1)
+        mh_v4.step()
+    mh_v4.ext_oe = 1 << 3
+    mh_v4.uio = 1 << 3
+    mh_v4.step(4)
+    st_before = mh_v4.chip.read(sim.A_LINESTAT)
+    mh_v4.write(sim.A_LINEPINS, 4 << 8)
+    py_active_wait = []
+    for _ in range(4):
+        st = mh_v4.chip.read(sim.A_LINESTAT)
+        py_active_wait.append((st >> 21) & 1)
+        mh_v4.step()
+    st_after = mh_v4.chip.read(sim.A_LINESTAT)
+    mh_v4.write(sim.A_LINECFG, 0)
+    st_dis = mh_v4.chip.read(sim.A_LINESTAT)
+    py_v04 = {
+        "id_hex": f"{py_id:08x}",
+        "pout_hex": f"{py_pout:08x}",
+        "poe_hex": f"{py_poe:08x}",
+        "idle_wait_seq": py_idle_wait,
+        "rx_on_before_remap": (st_before >> 17) & 1,
+        "active_wait_seq": py_active_wait,
+        "rx_abort_after_remap": (st_after >> 20) & 1,
+        "end_pend_after_remap": (st_after >> 18) & 1,
+        "rx_abort_after_disable": (st_dis >> 20) & 1,
+    }
+    assert py_v04["id_hex"] == "50453304", py_v04
+    assert py_v04["pout_hex"] == "80000081" and py_v04["poe_hex"] == "00000081", py_v04
+    assert py_v04["idle_wait_seq"] == [1, 1, 0, 0], py_v04
+    assert py_v04["rx_on_before_remap"] == 1 and py_v04["rx_abort_after_remap"] == 1, py_v04
+    assert py_v04["active_wait_seq"] == [1, 1, 1, 1], py_v04
+    assert py_v04["end_pend_after_remap"] == 1 and py_v04["rx_abort_after_disable"] == 0, py_v04
+    assert v["v04_contract"] == py_v04, (v["v04_contract"], py_v04)
+
 
 def python_check_pulse_seed(seed_str, js_res):
     """Compare JS pulse-teach seed suite against Python random + pulse_teach + sim."""

@@ -373,6 +373,57 @@ bit_loop:
   Modelhost.step ~n:20 mh_rot;
   let rot_rxf = List.map j_u32_hex mh_rot.chip.cores.(0).rxf in
   let rot_pout = j_u32_hex mh_rot.chip.pin_out in
+  (* 8. v0.4 architectural contract: ID 0x50453304, 8-bit PIN_OE, 32-bit PIN_OUT,
+        and LINE RX remap guard / abort flags LINESTAT[21:20]. *)
+  let mh_v4 = Modelhost.create ~bank_words:256 ~fifo_depth:8 ~ncores:3 ~nbanks:3 () in
+  let v4_id = Chip.read mh_v4.chip Chip.a_id in
+  let mask81 = Isa.u32_of_z (Z.of_string "0x80000081") in
+  Modelhost.write mh_v4 Chip.a_pout mask81;
+  Modelhost.write mh_v4 Chip.a_poe mask81;
+  let v4_pout = Chip.read mh_v4.chip Chip.a_pout in
+  let v4_poe = Chip.read mh_v4.chip Chip.a_poe in
+  (* Idle remap (pad 2 -> pad 3): RX_WAIT stays high for 2 cycles [1; 1; 0; 0]. *)
+  Modelhost.write mh_v4 0x80D (8 lsl 16);
+  Modelhost.write mh_v4 Chip.a_linepins (2 lsl 8);
+  Modelhost.write mh_v4 Chip.a_linecfg 0x4001;
+  Modelhost.step ~n:4 mh_v4;
+  Modelhost.write mh_v4 Chip.a_linepins (3 lsl 8);
+  let idle_wait_seq = ref [] in
+  for _ = 1 to 4 do
+    let st = Chip.read mh_v4.chip Chip.a_linestat in
+    idle_wait_seq := ((st lsr 21) land 1) :: !idle_wait_seq;
+    Modelhost.step_chip mh_v4
+  done;
+  (* Active-frame remap (edge on pad 3 starts RX, remap pad 3 -> pad 4 truncates):
+     RX_ABORT (bit 20) and END_PEND (bit 18) set; RX_WAIT stays high until end consumed;
+     disabling EN=0 clears RX_ABORT. *)
+  mh_v4.ext_oe <- 1 lsl 3;
+  mh_v4.uio <- 1 lsl 3;
+  Modelhost.step ~n:4 mh_v4;
+  let stat_before_remap = Chip.read mh_v4.chip Chip.a_linestat in
+  Modelhost.write mh_v4 Chip.a_linepins (4 lsl 8);
+  let active_wait_seq = ref [] in
+  for _ = 1 to 4 do
+    let st = Chip.read mh_v4.chip Chip.a_linestat in
+    active_wait_seq := ((st lsr 21) land 1) :: !active_wait_seq;
+    Modelhost.step_chip mh_v4
+  done;
+  let stat_after_remap = Chip.read mh_v4.chip Chip.a_linestat in
+  Modelhost.write mh_v4 Chip.a_linecfg 0;
+  let stat_after_disable = Chip.read mh_v4.chip Chip.a_linestat in
+  let v04_contract =
+    j_obj
+      [ "id_hex", j_u32_hex v4_id
+      ; "pout_hex", j_u32_hex v4_pout
+      ; "poe_hex", j_u32_hex v4_poe
+      ; "idle_wait_seq", j_int_list (List.rev !idle_wait_seq)
+      ; "rx_on_before_remap", j_int ((stat_before_remap lsr 17) land 1)
+      ; "active_wait_seq", j_int_list (List.rev !active_wait_seq)
+      ; "rx_abort_after_remap", j_int ((stat_after_remap lsr 20) land 1)
+      ; "end_pend_after_remap", j_int ((stat_after_remap lsr 18) land 1)
+      ; "rx_abort_after_disable", j_int ((stat_after_disable lsr 20) land 1)
+      ]
+  in
   j_obj
     [ "asm_cases", j_obj asm_cases
     ; "host_data_load", host_data_load
@@ -389,6 +440,7 @@ bit_loop:
     ; "ticks_wrap", j_int_list wrap_ticks
     ; "rot31_rxf_hex", j_arr rot_rxf
     ; "rot31_pout_hex", rot_pout
+    ; "v04_contract", v04_contract
     ]
 ;;
 
