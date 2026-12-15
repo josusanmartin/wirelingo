@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://josusanmartin.com/wirelingo/">
-    <img src="docs/figures/hero-banner.webp" alt="Wirelingo v0.4: three programmable protocol cores on one 130 nm die — 50 MHz closed on stock CTS (+861.6 ps slow, +243.8 ps hold), live Core-2 hot-swap (0 ps I2C / <=100 ps UART), 16/16 teach & 42/42 refuse, 288 Lean 4 + 35 SBY proofs, 0/771 OD reset glitches" width="100%"/>
+    <img src="docs/figures/hero-banner.webp" alt="Wirelingo v0.4: three programmable protocol cores on one 130 nm die — 50 MHz closed on stock CTS (+861.6 ps slow, +243.8 ps hold), 96 protocol programs (USB, 10BASE-T, I2C, SWD, UART, SPI, CAN, SENT, DShot, WS2812), live Core-2 hot-swap (0 ps I2C / <=100 ps UART), 16/16 teach & 42/42 refuse, 288 Lean 4 + 35 SBY proofs" width="100%"/>
   </a>
 </p>
 
@@ -119,27 +119,27 @@ The [firmware library](firmware/) ships 96 protocol programs covering USB low-sp
 
 ---
 
-## Architecture & Why v0.4 Matters
+## Architecture & Physical Signoff
 
 <p align="center">
   <img src="docs/figures/architecture-8x4.svg" alt="Wirelingo 8x4 three-core microarchitecture showing three cores, three private SRAM banks, latch FIFOs, line unit, and host SPI bridge" width="100%"/>
 </p>
 
-Each core pairs a 16.8 fractional clock divider, four 16-bit registers, a 16-bit ALU, single-cycle table reads, joinable 8/16-word latch FIFOs, and a 1-to-32-bit retimed hardware CRC tap with qualified, timeout-bounded WAIT primitives (level, edge, or differential pair with an optional second-pin qualifier and 16-bit timeout). Eight virtual pins and eight cross-core flags connect all three cores without waking the host, while Core 0 adds a selectable NRZ, NRZI, and Manchester line unit with clock-data recovery.
+Each core pairs a 16.8 fractional clock divider, four 16-bit registers, a 16-bit ALU, single-cycle table reads, joinable 8/16-word latch FIFOs, and a 1-to-32-bit retimed hardware CRC tap with qualified, timeout-bounded WAIT primitives (level, edge, or differential pair with an optional second-pin qualifier and 16-bit timeout). Eight virtual pins and eight cross-core flags connect all three cores without waking the host, while Core 0 adds a selectable NRZ, NRZI, and Manchester line unit with clock-data recovery and guarded runtime pin remapping.
+
+The 8 bidirectional pads use same-cycle registered output and output-enable flops backed by a raw-plus-synchronized reset clamp, giving 69 / 109 / 160 ps simultaneous edge spread across fast, typical, and slow corners (21 / 31 / 41 ps on UIO5/6) and zero open-drain high pulses across 771 asynchronous reset-phase tests.
 
 Compared with RP2040 PIO, Wirelingo is neither faster in clock rate (50 MHz vs. 133 MHz) nor denser in code bytes (32-bit vs. 16-bit words). What changes is how much of a real protocol — framing, CRCs, address filtering, bus turnarounds, and mid-frame fault recovery — runs autonomously inside private 256-word banks without CPU intervention.
 
-### Four Targeted RTL Changes in v0.4
+### 50 MHz Post-Route Signoff (IHP SG13CMOS5L, Stock Clock Tree)
 
-Keeping instruction encodings completely compatible with v0.3, v0.4 changed four SystemVerilog files to solve real physical and electrical limits: trimming 24 unused output-enable flops to physical 8-bit PIN_OE, registering final open-drain and line outputs on the same clock edge with a raw-plus-synchronized reset clamp, simplifying the Core 0 line-unit RX funnel with clean guarded pin remaps, and retiring all 64 manual clock-skew buffers in favor of stock OpenROAD clock synthesis.
+Hardened on the pinned Tiny Tapeout LibreLane 3.1.0rc1 and IHP PDK e73adb40 toolchain (1.225 mm², 42,981 standard cells, 2.588 m wirelength, 333,795 vias, 17.5 mW typical vectorless power), closing 50 MHz across all three PVT corners under a 600 ps input slew, 250 ps setup and hold uncertainty, and 5% derate audit ([full signoff & electrical limits](docs/physical-limits.md)):
 
-Running the previous v0.3 RTL through the exact same LibreLane 3.1.0rc1 and IHP PDK e73adb40 recipe proves the improvement comes directly from the RTL rather than the flow upgrade ([full ablation and electrical limits](docs/physical-limits.md)):
-
-| Build (same 3.1.0rc1 flow, 600 ps slew, 250 ps setup & hold unc.) | Clock Tree | Slow Setup (50 MHz) | Failing Endpoints | Fast Hold | Slow OD Reset Glitch |
-|---|---|---:|---:|---:|---:|
-| Prior v0.3 RTL on v0.4 recipe (retuned 120 µm CTS) | 120 µm | −2,117.3 ps | 222 | +253.5 ps | Up to 806 ps |
-| v0.4 RTL matched 120 µm control *(identical config)* | 120 µm | 52.39 MHz Fmax | 0 | +228.5 ps | 0 ps |
-| **Shipping v0.4 RTL (stock 240 µm CTS, 0 manual skew)** | **240 µm** | **+861.6 ps (52.26 MHz)** | **0** | **+243.8 ps** | **0 of 771 cases** |
+| Corner (20.0 ns / 50 MHz) | Core Setup (Fmax) | Core Hold | Host SCK Setup / Hold | DRC / LVS / Antenna |
+|---|---:|---:|---:|---|
+| Slow (1.08 V, 125 °C) | +861.6 ps (52.26 MHz) | +911.0 ps | +2,754 ps / +1,152 ps | 0 / Unique / 0 |
+| Typical (1.20 V, 25 °C) | +5,857.6 ps (83.60 MHz) | +491.0 ps | +3,438 ps / +623 ps | 0 / Unique / 0 |
+| Fast (1.32 V, −40 °C) | +5,865.1 ps (127.75 MHz) | +243.8 ps | +3,866 ps / +320 ps | 0 / Unique / 0 |
 
 <details>
 <summary>Inspect the 32-bit ISA bitfields, 24-pad pinout, and qualified WAIT timing waveforms</summary>
@@ -191,7 +191,7 @@ Every layer of the design — from cycle models and an independent Hardcaml RTL 
 - **Unfabricated silicon:** No pad capacitance, comparator, crystal, or physical board measurement exists yet; extracted OpenSTA is authoritative for setup/hold while Icarus SDF serves as delayed functional verification.
 - **Clock & host SPI limits:** External clock slew is rated up to 2.0 ns (+843 ps slow setup). Under Tiny Tapeout's illustrative 10 ns external pad round-trip estimate, 48 MHz SPI misses setup while 37 MHz clears; keep 6 MHz as the conservative board default until silicon pads are measured, and hold chip-select high for at least 7 clock cycles after reset releases.
 - **Line TX pins & external hardware:** Prefer registered UIO pairs (such as UIO5/6, 61 ps slow PRBS9 skew) for glitch-free line transmission; avoid combinational UO pins for high-speed line TX. USB and 10BASE-T TX require external passives or magnetics, and 10BASE-T RX requires an external comparator ([external hardware notes](docs/info.md#external-hardware)).
-- **Magic & FPGA notes:** KLayout is the signoff DRC checker; raw Magic extraction emits 142 overlap fragments matching the 50 SRAM power-rail macro crossings (no raw Magic-clean claim). Kria KV260 FPGA scripts are updated for v0.4; earlier v0.2/v0.3 FPGA runs are never claimed as v0.4 board measurements.
+- **Magic & FPGA notes:** KLayout is the signoff DRC checker; raw Magic extraction emits 142 overlap fragments matching the 50 SRAM power-rail macro crossings (no raw Magic-clean claim). Kria KV260 FPGA build scripts and host tools are included for bench bring-up; physical board measurements on the current RTL are not yet reported here.
 
 ---
 
@@ -228,10 +228,10 @@ For post-fabrication board bring-up, [tools/micropython/tt_bringup_kit.py](tools
 ## Documentation
 
 - [Tiny Tapeout Datasheet](docs/info.md) — Pinout, host SPI timing, and external hardware circuits
-- [Architecture](docs/architecture.md) — Three-core system design, private SRAM banks, and v0.4 RTL changes
+- [Architecture](docs/architecture.md) — Three-core system design, private SRAM banks, and microarchitecture details
 - [ISA v0.4 Specification](docs/isa.md) — Normative instruction set, register map, reset, and host-port contracts
 - [Assembler](docs/asm.md) & [Timing-Typed DSL](docs/dsl.md) — Assembly syntax and the OCaml wlcc compiler
 - [Reproducible Demonstrations](docs/demos.md) — Step-by-step guide for all three demos and line-coder modes
-- [Physical Signoff & Electrical Limits](docs/physical-limits.md) — OpenSTA tables, v0.4 vs. v0.3 ablation, slew/SPI/skew limits, power, and IR sensitivity
+- [Physical Signoff & Electrical Limits](docs/physical-limits.md) — OpenSTA tables, slew/SPI/skew limits, power, and IR sensitivity
 - [Verification Stack](docs/verification.md), [SymbiYosys Matrix](formal/README.md) & [Lean 4 Bridge](formal/lean/README.md) — Proofs, mutation suites, and trusted computing base
 - [AI Disclosure & Licensing](docs/ai-and-attribution.md) — Authorship, AI-assisted workflow disclosure, and Apache-2.0 license
