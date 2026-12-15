@@ -1,7 +1,7 @@
 # Formal Verification Property Matrix (`v0.4`)
 
 This directory contains two independent formal verification stacks over the exact hardened `v0.4` RTL in [`src/`](../src/):
-1. **SymbiYosys (`11` `.sby` suites, `35` tasks + `34` assertion-specific formal mutants)** — bounded model checking, k-induction, and reachability covers via `yosys` + `slang` + `yices`/`bitwuzla`/`z3`.
+1. **SymbiYosys (`11` `.sby` suites, `35` tasks + `47` assertion-specific formal mutation checks / `45` distinct edits: `20` in `formal_highroi_mutants.py` + `27` in `formal_tier2_mutants.py`)** — bounded model checking, k-induction, and reachability covers via `yosys` + `slang` + `yices`/`bitwuzla`/`z3`.
 2. **Lean 4 (`formal/lean/`)** — machine-checked `bv_decide` LRAT proofs, axiom audits, dual-solver (`bitwuzla` + `boolector`) SV→Lean SMT equivalence across all 9 `v0.4` RTL modules, and Yosys-vs-Slang frontend equivalence (`13/13` modules).
 
 ---

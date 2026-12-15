@@ -23,12 +23,14 @@ An offline browser IDE with the independent OCaml (`js_of_ocaml`) assembler, cyc
 | Layer | Result | Scope & explicit boundary |
 |---|---|---|
 | **RTL & cycle model** | `33/33` top-level SPI tests (RTL & GL), random 3-core lockstep, `95/95` OCaml↔Python assembler parity (`95,703` relocated words), `v0.4` Hardcaml RTL port formally equivalent to `src/` | Digital simulation (Icarus Verilog + cocotb) and independent OCaml/Hardcaml stack (`ocaml/`) |
-| **Formal (SymbiYosys + Lean 4)** | `35/35` SBY tasks (`24` prove + `11` cover across `11` suites; `47` formal mutants across `formal_highroi_mutants.py` & `formal_tier2_mutants.py`); Lean 4 `288` audited theorems (`0 sorry`) + `32/32` UNSAT dual-solver SV→Lean SMT (`bitwuzla`+`boolector`) + `13/13` Yosys/Slang frontend equiv | Proves architectural, isolation, reset-clamp, FIFO, line-unit, and `wlcc`/Pulse-Teach timing properties on `src/` RTL; does not model analog pads or metastability |
+| **Formal (SymbiYosys + Lean 4)** | `35/35` SBY tasks (`24` prove + `11` cover across `11` suites; `47` formal mutation checks / `45` distinct edits across `formal_highroi_mutants.py` & `formal_tier2_mutants.py`); Lean 4 `288` audited theorems (`0 sorry`) + `32/32` UNSAT dual-solver SV→Lean SMT (`bitwuzla`+`boolector`) + `13/13` Yosys/Slang frontend equiv | Proves architectural, isolation, reset-clamp, FIFO, line-unit, and `wlcc`/Pulse-Teach timing properties on `src/` RTL; does not model analog pads or metastability |
 | **Extracted OpenSTA (`50 MHz`)** | Slow setup **`+861.6 ps`** (`52.3 MHz`, `bank 1 A_DOUT[29] → PIN_OUT[14]`), fast hold **`+243.8 ps`**, SCK `+2,754 / +320 ps`, `0` violations all 3 PVT | Propagated `clk` & `sck` (`20 ns`), `600 ps` slew, `250 ps` setup & hold uncertainty, 5% derate; stock CTS (`0` manual clock skew); rated to `≤ 2.0 ns` input slew (`+843 ps`) |
 | **Physical signoff & layout** | `0` route DRC, `0` antenna, `0` KLayout DRC (`328` rules), Netgen LVS unique, `10/10` local TT precheck, `42,419/42,419` drawn-GDS nets verified | `42,981` stdcells (`55.7%` util), `2.588 m` wire; Magic extraction notes `142` overlaps = `50` SRAM `VPWR` macro crossings (no raw Magic-clean claim); tile-only static DC IR sensitivity |
 | **3-Corner digital SDF** | `33/33` TT13 GL CI rehearsal, `99/99` (`33×3 PVT`) vector + `99/99` per-bit SRAM SDF (+ 100 MHz overspeed negatives), `771/771` OD reset (`0` HIGH), `1,158/1,158` host reset, `792/792` quad-SPI, `25/25` flagship demos, `18/18` 50 MHz SWD/bridge/DSL | Delayed digital functional exercise only; extracted STA is authoritative for setup/hold (Icarus 14 merges multi-bit SRAM `A_DOUT` delays, cross-checked with per-bit SRAM SDF); **unfabricated silicon** |
 
-## Quick start (two offline commands)
+## Quick start
+
+**Prerequisites:** `Python 3.11+`, `make`, `iverilog` (Icarus Verilog ≥ 13, e.g. Tiny Tapeout `13.0-1` or `14`, for Step 3 delayed SDF `-ginterconnect`), `cocotb` + `pytest` (`pip install -r test/requirements.txt pytest`), and `node` (for `gate0_parity.py`). `git` is needed only for the `test_home_paths.py` repository hygiene check in Step 1 (`67/67` with `git`; `66/67` without it) — the judge replay CLI in Steps 2–3 runs directly from a release Source ZIP without `git`.
 
 **1. Fast offline sanity (layout integrity, v0.4 contract, workflows, Studio parity, RTL suite):**
 ```bash
