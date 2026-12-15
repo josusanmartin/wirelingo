@@ -1,7 +1,7 @@
-<h1 align="center">Wirelingo</h1>
-
 <p align="center">
-  A three-core programmable protocol emulator ASIC in 130 nm CMOS — with private SRAM per core, a timing-typed OCaml compiler, machine-checked Lean 4 proofs, and an offline browser studio.
+  <a href="https://josusanmartin.com/wirelingo/">
+    <img src="docs/figures/hero-banner.webp" alt="Wirelingo v0.4: three programmable protocol cores on one 130 nm die — 50 MHz closed on stock CTS (+861.6 ps slow, +243.8 ps hold), live Core-2 hot-swap (0 ps I2C / <=100 ps UART), 16/16 teach & 42/42 refuse, 288 Lean 4 + 35 SBY proofs, 0/771 OD reset glitches" width="100%"/>
+  </a>
 </p>
 
 <p align="center">
@@ -14,16 +14,6 @@
   <a href="docs/info.md">Datasheet</a>
   &nbsp;·&nbsp;
   <a href="docs/isa.md">ISA Manual</a>
-</p>
-
-<p align="center">
-  <a href="https://josusanmartin.com/wirelingo/">
-    <img src="docs/figures/v04-die-render.png" alt="Wirelingo v0.4 routed 8x4 silicon die layout on IHP SG13CMOS5L showing three 256x32 SRAM macros along the bottom" width="100%"/>
-  </a>
-</p>
-
-<p align="center">
-  <em>Routed 8×4 die (1.225 mm², IHP SG13CMOS5L) for Tiny Tapeout ttihp27a: 42,981 standard cells above three private 256×32 SRAM macros, closing 50 MHz (+861.6 ps slow setup, +243.8 ps fast hold) with stock clock synthesis and zero DRC or LVS errors.</em>
 </p>
 
 ---
