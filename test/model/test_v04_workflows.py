@@ -247,6 +247,7 @@ def test_studio_manual_link_and_v04_receipts_heading():
 
 
 def test_gds_viewer_manual_copy_handles_absent_empty_and_populated(tmp_path):
+    import shutil
     import subprocess
 
     text = (WF_DIR / "gds.yaml").read_text()
@@ -259,15 +260,17 @@ def test_gds_viewer_manual_copy_handles_absent_empty_and_populated(tmp_path):
     for case in ("absent", "empty", "populated"):
         work = tmp_path / case
         studio_src = work / "site-src/web/studio"
-        studio_src.mkdir(parents=True)
-        (studio_src / "index.html").write_text("<html></html>\n")
+        shutil.copytree(ROOT / "web/studio", studio_src)
         if case in ("empty", "populated"):
             (work / "site-src/manual").mkdir(parents=True)
         if case == "populated":
             (work / "site-src/manual/guide.pdf").write_text("%PDF-1.4\n")
         res = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=work, capture_output=True, text=True)
         assert res.returncode == 0, (case, res.stderr)
-        assert (work / "gh-pages/studio/index.html").is_file()
+        page = (work / "gh-pages/studio/index.html").read_text()
+        assert '<script defer src=' not in page and '<link rel="stylesheet"' not in page
+        for name in ("wirelingo_core.js", "presets.js", "app.js", "style.css", "suite.css"):
+            assert (ROOT / "web/studio" / name).read_text() in page
         assert (work / "gh-pages/.nojekyll").is_file()
         assert not (work / "site-src").exists()
         if case == "populated":

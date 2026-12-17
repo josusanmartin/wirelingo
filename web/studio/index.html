@@ -73,6 +73,10 @@
       </div>
     </noscript>
 
+    <div id="startup" role="status">
+      <span id="startup-text">Opening the UART loopback…</span>
+      <a href="?reload=studio">Reload Studio</a>
+    </div>
     <!-- ================================================================ TAB 1: IDE & 3-CORE LOGIC ANALYZER -->
     <section id="panel-ide" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ide">
       <!-- Compact Toolbar: Language Mode + Preset Strip + Layout Switch -->
@@ -83,7 +87,12 @@
               <button id="ide-mode-pasm" class="seg-btn" type="button" aria-pressed="true">.pasm</button>
               <button id="ide-mode-wld" class="seg-btn" type="button" aria-pressed="false">.wld (wlcc)</button>
             </div>
-            <label id="preset-kicker" class="toolbar-label" for="pasm-preset">Preset</label>
+            <div class="seg-group" id="quick-start" role="group" aria-label="Quick presets">
+              <button class="seg-btn" type="button" data-quick="uart_loopback">UART</button>
+              <button class="seg-btn" type="button" data-quick="spi_mode0">SPI</button>
+              <button class="seg-btn" type="button" data-quick="i2c_2core">I²C</button>
+            </div>
+            <label id="preset-kicker" class="toolbar-label" for="pasm-preset">All presets</label>
             <select id="pasm-preset" class="program-picker" aria-label="PASM preset"></select>
             <select id="wld-preset" class="program-picker hidden" aria-label="WLD preset"></select>
             <button class="btn-sm" id="preset-reset" type="button" title="Reload the selected example and discard edits">Reset</button>

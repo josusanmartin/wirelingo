@@ -15,10 +15,17 @@ To run Studio directly from a checkout use
 xdg-open web/studio/index.html   # or: python3 -m http.server -d web/studio 8080
 ```
 
-Select a PASM or WLD preset from the dropdown. **Reset** reloads that
+Studio opens with a running UART loopback. Core 1 receives `WL!3` in an
+820-cycle simulation. Use the UART, SPI and I²C shortcuts or select any
+PASM or WLD preset from the dropdown. **Reset** reloads that
 preset and discards edits. **Assemble & Run** simulates the enabled cores
 and shows a run number, elapsed time and cycle count beside the controls.
 It does not send commands to a board.
+
+For hosting, run `python3 web/studio/standalone.py out/studio.html` with
+an existing output directory. The generated page embeds the styles,
+simulator, programs and application script together so browsers cannot
+combine an older script with a newer page.
 
 ## Tabs & Epistemic Boundaries
 

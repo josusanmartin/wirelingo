@@ -234,6 +234,7 @@ jobs:
         run: |
           mkdir -p gh-pages/studio
           cp -a site-src/web/studio/. gh-pages/studio/
+          python3 site-src/web/studio/standalone.py gh-pages/studio/index.html
           if [ -d site-src/web/pulse-teach ]; then
             mkdir -p gh-pages/pulse-teach
             cp -a site-src/web/pulse-teach/. gh-pages/pulse-teach/

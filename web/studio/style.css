@@ -2062,3 +2062,17 @@ select.program-picker {
   .code-highlight-layer { display: none; }
   .code-editor { color: CanvasText; -webkit-text-fill-color: CanvasText; }
 }
+
+#startup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+@media (max-width: 670px) {
+  #quick-start { order: 2; }
+  #preset-reset { margin-left: auto; }
+}

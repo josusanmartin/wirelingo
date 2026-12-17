@@ -459,6 +459,9 @@
       }
       select.addEventListener("change", () => load(select.value));
     }
+    for (const btn of document.querySelectorAll("[data-quick]")) {
+      btn.addEventListener("click", () => loadPreset(btn.dataset.quick));
+    }
     byId("preset-reset").addEventListener("click", () => {
       if (state.ideMode === "wld") loadWldPreset(state.wldPresetId);
       else loadPreset(state.presetId);
@@ -475,10 +478,14 @@
     const selected = wld ? state.wldPresetId : state.presetId;
     byId(id).value = selected || "";
     byId("preset-reset").disabled = !selected;
+    byId("quick-start").classList.toggle("hidden", wld);
+    for (const btn of document.querySelectorAll("[data-quick]")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.quick === selected));
+    }
   }
 
   function loadPreset(presetId) {
-    const preset = window.WIRELINGO_STUDIO_PRESETS.find(p => p.id === presetId);
+    const preset = (window.WIRELINGO_STUDIO_PRESETS || []).find(p => p.id === presetId);
     if (!preset) return;
     state.presetId = preset.id;
     state.project = deepClone(preset);
@@ -4121,7 +4128,17 @@
   }
 
   function init() {
+    // Old cached markup may still request the current, unbundled app.js.
+    if (!byId("quick-start")) {
+      const url = new URL(window.location.href);
+      if (url.protocol.startsWith("http") && !url.searchParams.has("reload")) {
+        url.searchParams.set("reload", "studio");
+        window.location.replace(url.href);
+      }
+      return;
+    }
     if (!window.WirelingoCore || !window.WirelingoCore.studio) {
+      byId("startup-text").textContent = "Studio could not load the simulator.";
       byId("asm-diag").className = "asm-diag diag-err";
       byId("asm-diag").textContent = "Error: WirelingoCore.studio failed to initialize.";
       return;
@@ -4132,10 +4149,18 @@
     };
     bindEvents();
     initPresetPicker();
+    const programs = window.WIRELINGO_STUDIO_PRESETS || [];
+    const first = programs.find(p => p.id === "uart_loopback") || programs[0];
+    if (first) {
+      loadPreset(first.id);
+      if (state.simResult) byId("startup").classList.add("hidden");
+      else byId("startup-text").textContent = "The first simulation failed. Check the editor diagnostics.";
+    } else {
+      byId("startup-text").textContent = "Studio could not load the example programs.";
+    }
     syncDrawInputsFromState();
     renderReceiptsTab();
     initRecordedSdfViewer();
-    loadPreset("uart_loopback");
     applyLocationHash();
     window.addEventListener("hashchange", applyLocationHash);
   }

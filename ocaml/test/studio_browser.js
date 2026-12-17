@@ -35,6 +35,33 @@ const { chromium } = require("playwright");
       assert.ok(await page.locator(to).evaluate(el => document.activeElement === el));
     }
 
+    // The published page must boot even when the browser cannot load any
+    // sibling resources. Assert the actual editor and RX result before input.
+    async function checkInitialProgram() {
+      assert.ok(await page.locator("#startup").isHidden());
+      assert.equal(await page.inputValue("#pasm-preset"), "uart_loopback");
+      assert.match(await page.inputValue("#code-editor"), /\.program uart_tx/);
+      assert.match(await page.innerText("#scope-meta"), /820 cycles/);
+      assert.match(await page.innerText("#panel-ide"), /0x00000057/);
+    }
+    const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "studio-start-"));
+    try {
+      const html = path.join(dir, "index.html");
+      require("node:child_process").execFileSync("python3", [
+        path.resolve(__dirname, "../../web/studio/standalone.py"), html,
+      ]);
+      await page.goto(pathToFileURL(html).href);
+      await checkInitialProgram();
+      for (const id of ["spi_mode0", "i2c_2core", "uart_loopback"]) {
+        await page.click('[data-quick="' + id + '"]');
+        assert.equal(await page.inputValue("#pasm-preset"), id);
+        assert.ok(await page.locator("#pasm-run-status").evaluate(el => el.classList.contains("ok")));
+      }
+    } finally {
+      fs.rmSync(dir, {recursive:true, force:true});
+    }
+    await open("");
+    await checkInitialProgram();
     await open("#receipts");
     const manual = await page.locator("#manual-link").evaluate(el => el.href);
     assert.ok(fs.existsSync(new URL(manual)), "manual link works over file URLs");
