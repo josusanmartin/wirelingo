@@ -157,7 +157,7 @@ with sync_playwright() as pw:
         requests
     )
     requests.clear()
-    click("nav a")
+    click('[data-page="workbench"]')
     p.wait_for_selector("#shorten")
     assert "received A5" in p.inner_text("#result")
     click("#shorten")
@@ -174,6 +174,16 @@ with sync_playwright() as pw:
     assert "Example index" in down.value.path().read_text()
     assert not errors, errors
     assert len([r for r in requests if not r.startswith(("data:", "blob:"))]) == 1, len(
+        requests
+    )
+    requests.clear()
+    click('[data-page="guide"]')
+    p.wait_for_selector(".booknav")
+    assert p.locator("article table tr").count() == 11
+    click('a[href="#3-load-and-run-a-minimal-model"]')
+    assert p.locator("article pre").count() == 3
+    assert not errors, errors
+    assert len([r for r in requests if not r.startswith(("data:", "blob:"))]) == 1, (
         requests
     )
     print(

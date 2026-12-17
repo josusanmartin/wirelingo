@@ -29,10 +29,10 @@ small{font-size:12px;color:var(--dim)}
 #introtext{margin:0 0 16px}#status.error{color:#ffae97}
 @media(max-width:880px){.edit-grid{display:flex;flex-direction:column}.bar{height:auto;min-height:57px;padding:10px 0}#brief{margin-top:12px}.card{padding:14px}.codecard{padding:0}.codecard .row{gap:4px}#recipes button{padding:6px}.brand{height:auto}}
 </style>
-<header><div class="bar wide"><a href="index.html" class="brand">Wirelingo <span>Signal Lab</span></a>
-<div class="row"><a href="index.html">← Experiments</a><a href="https://josusanmartin.com/wirelingo/studio/">Studio ↗</a></div></div></header>
-<main class="wide"><div class="intro"><div><div class="kicker">Firmware workbench &nbsp; / &nbsp; v0.4.0</div><h1>Build a protocol</h1></div>
-<div id="brief"><a href="#guide" id="showguide">Read the guide</a><button class="quiet" id="agent">Download agent brief ↓</button></div></div>
+<body>
+<!--SUITE-->
+<main class="wide"><div class="intro"><div><div class="kicker">Workbench &nbsp; / &nbsp; Firmware · v0.4.0</div><h1>Build a protocol</h1></div>
+<div id="brief"><a href="guide.html">Guide →</a><button class="quiet" id="agent">Download agent brief ↓</button></div></div>
 <p id="introtext">Start from a working program. Edit it here, assemble locally, then run its model test from your checkout. Edits stay in this tab until you download them.</p>
 <div id="recipes" aria-label="Firmware examples"></div>
 <section class="edit-grid">
@@ -57,7 +57,7 @@ small{font-size:12px;color:var(--dim)}
 <small>From the repo root with Python 3.11+ and pytest. Put the saved file at the path shown. Only the temporary copy uses your edit.</small>
 <div class="row sp"><a id="testlink">Read the test ↗</a><a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md">ISA manual ↗</a></div>
 </div></section>
-<details class="card guide" id="guide"><summary>Protocol authoring guide for people and coding agents</summary><pre id="guidecopy"></pre></details>
+
 </main>
 <script>/*CORE*/</script>
 <script>
@@ -158,9 +158,9 @@ get('restore').onclick=()=>{edits[selected]=recipes[selected].src;choose(selecte
 get('compile').onclick=compile
 get('hex').onclick=()=>{if(assembled)saveFile(recipes[selected].name+'.hex',assembled.join('\n')+'\n')}
 get('download').onclick=()=>saveFile(recipes[selected].name+'.pasm',get('source').value)
-get('showguide').onclick=()=>get('guide').open=true
-get('guidecopy').textContent=guide
+
+
 get('agent').onclick=()=>saveFile('Wirelingo-protocol-guide.md',guide+'\n\n## Example index\n\n'+recipes.map(r=>'### '+r.label+'\n\nReference file `firmware/'+r.name+'.pasm` with defines `'+JSON.stringify(r.defs)+'`.\n\n'+r.pins+' '+r.budget+'\n\n'+r.behavior+'\n\n'+r.experiment+'\n\n`python3 web/lab/check.py '+r.name+' ./'+r.name+'.pasm`').join('\n\n'))
-if(location.hash==='#guide')get('guide').open=true
+
 choose(Math.max(0,recipes.findIndex(r=>r.name===location.hash.slice(1))))
 </script></html>

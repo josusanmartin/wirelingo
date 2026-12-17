@@ -1,4 +1,4 @@
-"""Build two self-contained offline pages using the standard library and pe.asm."""
+"""Build three self-contained offline pages using the standard library and pe.asm."""
 
 import base64
 import hashlib
@@ -9,6 +9,7 @@ import zipfile
 import zlib
 
 from examples import EXAMPLES
+from guide import guide_html
 
 LAB = Path(__file__).resolve().parent
 ROOT = LAB.parents[1]
@@ -24,6 +25,30 @@ def read_data(name):
 
 def script_value(obj):
     return json.dumps(obj, separators=(",", ":")).replace("<", "\\u003c")
+
+
+def template(name, current):
+    studio = ROOT / "web/studio"
+    page = (SRC / name).read_text()
+    css = (SRC / "style.css").read_text() + (studio / "suite.css").read_text()
+    nav = (
+        (studio / "index.html")
+        .read_text()
+        .split("<!--SUITE BEGIN-->")[1]
+        .split("<!--SUITE END-->")[0]
+    )
+    nav = nav.replace(' aria-current="page"', "").replace(
+        f'data-page="{current}"', f'data-page="{current}" aria-current="page"'
+    )
+    nav = nav.replace(
+        'href="https://josusanmartin.com/wirelingo/lab/"', 'href="index.html"'
+    ).replace('href="https://josusanmartin.com/wirelingo/lab/', 'href="')
+    policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'"><link rel="icon" href="data:,">"""
+    return (
+        page.replace("<!--SUITE-->", nav)
+        .replace("/*STYLE*/", css)
+        .replace("<title>", policy + "<title>")
+    )
 
 
 def site(out):
@@ -42,8 +67,7 @@ def site(out):
     compressed = base64.b64encode(
         zlib.compress(json.dumps(data, separators=(",", ":")).encode(), 9)
     )
-    css = (SRC / "style.css").read_text()
-    page = (SRC / "index.html").read_text().replace("/*STYLE*/", css)
+    page = template("index.html", "lab")
     page = page.replace("__DATA__", compressed.decode())
     for layer in (10, 30, 50):
         image = base64.b64encode((ASSETS / f"{layer}.png").read_bytes()).decode()
@@ -75,7 +99,13 @@ def site(out):
             )
         )
     guide = (ROOT / "docs/protocol-guide.md").read_text()
-    manual = (SRC / "build.html").read_text().replace("/*STYLE*/", css)
+    toc, article = guide_html(guide)
+    (out / "guide.html").write_text(
+        template("guide.html", "guide")
+        .replace("__TOC__", toc)
+        .replace("__ARTICLE__", article)
+    )
+    manual = template("build.html", "workbench")
     manual = manual.replace("__RECIPES__", script_value(recipes)).replace(
         "__GUIDE__", script_value(guide)
     )
@@ -90,7 +120,7 @@ def site(out):
 
     contents = {
         name: (out / name).read_bytes()
-        for name in ["index.html", "build.html", "protocol-guide.md"]
+        for name in ["index.html", "build.html", "guide.html", "protocol-guide.md"]
     }
     contents["LICENSE"] = (ROOT / "LICENSE").read_bytes()
     contents["README.md"] = (LAB / "README.md").read_bytes()

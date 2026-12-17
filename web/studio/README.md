@@ -16,7 +16,7 @@ xdg-open web/studio/index.html   # or: python3 -m http.server -d web/studio 8080
 
 ## Files
 
-- `index.html`, `style.css`, `app.js` — self-contained browser UI (no bundler or external dependencies).
+- `index.html`, `suite.css`, `style.css`, `app.js` — self-contained browser UI (no bundler or external dependencies).
 - `wirelingo_core.js` — compiled OCaml assembler (`wl_asm`), DSL compiler (`wlcc`), and 3-core cycle simulator.
 - `presets.js` — curated `.pasm` and `.wld` protocol presets.
 - `ttihp27a_evidence.js` — recorded `v0.4` (`0x50453304`) OpenSTA, precheck, and post-layout SDF verification summary.

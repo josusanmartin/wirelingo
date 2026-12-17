@@ -382,6 +382,7 @@ window.addEventListener('keydown', (e) => {
   }
 })
 async function launch() {
+  if (location.protocol === 'file:') document.querySelector('.kit').hidden = true
   let compressed = Uint8Array.from(atob($('data').textContent.trim()), (c) => c.charCodeAt(0))
   data = await new Response(
     new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate')),

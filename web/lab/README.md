@@ -2,8 +2,7 @@
 
 Open [Signal Lab](https://josusanmartin.com/wirelingo/lab/) or use the
 [workbench](https://josusanmartin.com/wirelingo/lab/build.html). The offline
-ZIP includes index.html, build.html, ten program sources and the authoring
-guide. Keep both pages together. No install is needed for the browser.
+ZIP includes index.html, build.html, [guide.html](https://josusanmartin.com/wirelingo/lab/guide.html), ten program sources and a Markdown copy of the guide. Keep the three pages together. No install is needed for the browser.
 The model checks and capture generator require a repository checkout.
 
 ## A short tour

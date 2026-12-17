@@ -330,24 +330,24 @@
     );
   }
 
-  // Map preset channel trace colors onto high-contrast ink-on-white datasheet strokes
-  const PAPER_TRACE_MAP = {
-    "#2dd4bf": "#1d4ed8",
-    "#38bdf8": "#0369a1",
-    "#60a5fa": "#0369a1",
-    "#34d399": "#0f766e",
-    "#fbbf24": "#b45309",
-    "#f59e0b": "#b45309",
-    "#f472b6": "#be123c",
-    "#fb7185": "#be123c",
-    "#818cf8": "#6d28d9",
-    "#a78bfa": "#6d28d9",
-    "#c084fc": "#7e22ce",
-    "#f87171": "#b91c1c",
+  // Use the Signal Lab palette for preset channels and timing diagrams
+  const SCOPE_TRACE_MAP = {
+    "#2dd4bf": "#65ebce",
+    "#38bdf8": "#7dc7ff",
+    "#60a5fa": "#7dc7ff",
+    "#34d399": "#65ebce",
+    "#fbbf24": "#ffb06c",
+    "#f59e0b": "#ffb06c",
+    "#f472b6": "#ff939c",
+    "#fb7185": "#ff939c",
+    "#818cf8": "#b4a5ff",
+    "#a78bfa": "#b4a5ff",
+    "#c084fc": "#c5a5ff",
+    "#f87171": "#ff939c",
   };
-  function paperTraceColor(hex) {
+  function scopeTraceColor(hex) {
     const key = String(hex || "").toLowerCase();
-    return PAPER_TRACE_MAP[key] || hex || "#1d4ed8";
+    return SCOPE_TRACE_MAP[key] || hex || "#7dc7ff";
   }
 
   function decodeAscii(hexWords) {
@@ -1155,13 +1155,13 @@
       " (" + formatTimeUs(s.cycle[win.end] - s.cycle[win.start], clockMhz) + ")";
 
     // Background (crisp white timing diagram matching print datasheet)
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#0c151e";
     ctx.fillRect(0, 0, cssW, cssH);
 
     // Label column backdrop
-    ctx.fillStyle = "#f5f5f2";
+    ctx.fillStyle = "#101923";
     ctx.fillRect(0, 0, labelW, cssH);
-    ctx.strokeStyle = "#d4d4ce";
+    ctx.strokeStyle = "#263342";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(labelW + 0.5, 0);
@@ -1169,15 +1169,15 @@
     ctx.stroke();
 
     // Header ruler
-    ctx.fillStyle = "#f2f2ef";
+    ctx.fillStyle = "#101923";
     ctx.fillRect(labelW, 0, cssW - labelW, headerH);
-    ctx.strokeStyle = "#d4d4ce";
+    ctx.strokeStyle = "#263342";
     ctx.beginPath();
     ctx.moveTo(0, headerH + 0.5);
     ctx.lineTo(cssW, headerH + 0.5);
     ctx.stroke();
 
-    ctx.fillStyle = "#666660";
+    ctx.fillStyle = "#90a7b9";
     ctx.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
     ctx.fillText("SIGNAL / CORE", 10, 22);
 
@@ -1189,14 +1189,14 @@
     for (let t = 0; t <= tickCount; t++) {
       const idx = Math.round(win.start + (t / tickCount) * (win.count - 1));
       const x = Math.round(xOfIdx(idx)) + 0.5;
-      ctx.strokeStyle = "#eaeae4";
+      ctx.strokeStyle = "#263342";
       ctx.beginPath();
       ctx.moveTo(x, headerH);
       ctx.lineTo(x, cssH);
       ctx.stroke();
 
       const cyc = s.cycle[idx];
-      ctx.fillStyle = "#52524e";
+      ctx.fillStyle = "#a9bac8";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       const lbl = cyc + " (" + formatTimeUs(cyc, clockMhz) + ")";
       const lw = ctx.measureText(lbl).width;
@@ -1213,14 +1213,14 @@
       const yMid = yTop + rowH / 2;
       const yHi = yTop + 8;
       const yLo = yTop + rowH - 8;
-      const inkColor = paperTraceColor(ch.color);
+      const inkColor = scopeTraceColor(ch.color);
 
       // Subtle alternating row stripe
       if (rowIdx % 2 === 1) {
-        ctx.fillStyle = "#fafaf8";
+        ctx.fillStyle = "#101923";
         ctx.fillRect(labelW, yTop, cssW - labelW, rowH);
       }
-      ctx.strokeStyle = "#e8e8e2";
+      ctx.strokeStyle = "#263342";
       ctx.beginPath();
       ctx.moveTo(0, yTop + rowH + 0.5);
       ctx.lineTo(cssW, yTop + rowH + 0.5);
@@ -1229,7 +1229,7 @@
       // Channel color tick + label
       ctx.fillStyle = inkColor;
       ctx.fillRect(0, yTop + 5, 3, rowH - 10);
-      ctx.fillStyle = "#141413";
+      ctx.fillStyle = "#f3f6f7";
       ctx.font = "500 10.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText(ch.label, 10, yMid + 3.5);
 
@@ -1260,7 +1260,7 @@
     // Cursor hairline
     if (state.cursorIdx >= win.start && state.cursorIdx <= win.end) {
       const cx = Math.round(xOfIdx(state.cursorIdx)) + 0.5;
-      ctx.strokeStyle = "#b45309";
+      ctx.strokeStyle = "#ffb06c";
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(cx, 0);
@@ -1272,9 +1272,9 @@
       ctx.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
       const bw = ctx.measureText(badge).width + 8;
       const bx = Math.max(labelW + 2, Math.min(cssW - bw - 2, cx - bw / 2));
-      ctx.fillStyle = "#b45309";
+      ctx.fillStyle = "#ffb06c";
       ctx.fillRect(bx, 1, bw, 13);
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = "#0c151e";
       ctx.fillText(badge, bx + 4, 11);
     }
 
@@ -1338,7 +1338,7 @@
         ctx.lineWidth = 1.75;
         ctx.setLineDash([]);
       } else {
-        ctx.strokeStyle = "#b45309";
+        ctx.strokeStyle = "#ffb06c";
         ctx.lineWidth = 1.4;
         ctx.setLineDash([4, 3]);
       }
@@ -1349,7 +1349,7 @@
       ctx.restore();
 
       if (!prevOe && x1 - x0 >= 22) {
-        ctx.fillStyle = "#92400e";
+        ctx.fillStyle = "#ffb06c";
         ctx.font = "600 9px ui-monospace, Menlo, Consolas, monospace";
         ctx.fillText("Z", (x0 + x1) / 2 - 3, y + (prevIn ? 11 : -4));
       }
@@ -1362,7 +1362,7 @@
         flushRun(i);
         if (curIn !== prevIn) {
           const x = xOfIdx(i);
-          ctx.strokeStyle = curOe || prevOe ? color : "#b45309";
+          ctx.strokeStyle = curOe || prevOe ? color : "#ffb06c";
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(x, prevIn ? yHi : yLo);
@@ -1387,8 +1387,8 @@
       const x1 = xOfIdx(segEnd);
       const w = x1 - x0;
       const active = segVal !== 0;
-      ctx.fillStyle = active ? hexToRgba(color, 0.1) : "#f5f5f2";
-      ctx.strokeStyle = active ? color : "#c4c4be";
+      ctx.fillStyle = active ? hexToRgba(color, 0.1) : "#101923";
+      ctx.strokeStyle = active ? color : "#506778";
       ctx.lineWidth = 1.15;
       const slant = Math.min(4, w / 3);
       ctx.beginPath();
@@ -1404,7 +1404,7 @@
 
       if (w >= 26) {
         const label = fmtFn(segVal);
-        ctx.fillStyle = active ? "#141413" : "#73736c";
+        ctx.fillStyle = active ? "#f3f6f7" : "#90a7b9";
         ctx.font = "600 9.5px ui-monospace, Menlo, Consolas, monospace";
         const tw = ctx.measureText(label).width;
         if (tw + 8 <= w) {
@@ -2506,18 +2506,18 @@
     const xOf = t => padL + t * pxPerTick;
 
     // Background & grid (datasheet paper style)
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#0c151e";
     ctx.fillRect(0, 0, cssW, cssH);
-    ctx.fillStyle = "#f5f5f2";
+    ctx.fillStyle = "#101923";
     ctx.fillRect(0, 0, padL - 6, cssH);
-    ctx.strokeStyle = "#d4d4ce";
+    ctx.strokeStyle = "#263342";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL - 5.5, 0);
     ctx.lineTo(padL - 5.5, cssH);
     ctx.stroke();
 
-    ctx.strokeStyle = "#eaeae4";
+    ctx.strokeStyle = "#263342";
     ctx.lineWidth = 1;
     for (let t = 0; t <= totalTicks; t += 50) {
       const x = Math.round(xOf(t)) + 0.5;
@@ -2525,7 +2525,7 @@
       ctx.moveTo(x, 22);
       ctx.lineTo(x, cssH - 12);
       ctx.stroke();
-      ctx.fillStyle = "#666660";
+      ctx.fillStyle = "#90a7b9";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText(t + "t", x + 3, 14);
     }
@@ -2534,17 +2534,17 @@
     const repHi = 128, repLo = 180;
 
     // Track labels
-    ctx.fillStyle = "#1d4ed8";
+    ctx.fillStyle = "#7dc7ff";
     ctx.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
     ctx.fillText("ui[0] REQ", 10, 66);
-    ctx.fillStyle = "#0f766e";
+    ctx.fillStyle = "#65ebce";
     ctx.fillText("uo[0] REP", 10, 158);
 
     const handles = [];
 
     // Draw Request Waveform + ±tol acceptance bands
     let t = leadIn;
-    ctx.strokeStyle = "#1d4ed8";
+    ctx.strokeStyle = "#7dc7ff";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(xOf(0), reqLo);
@@ -2559,13 +2559,13 @@
       // Tolerance band at right edge
       const tolPx = Math.max(2, d.tolerance * pxPerTick);
       ctx.save();
-      ctx.fillStyle = "rgba(29, 78, 216, 0.14)";
+      ctx.fillStyle = "rgba(125, 199, 255, 0.14)";
       ctx.fillRect(xEnd - tolPx, reqHi - 4, tolPx * 2, reqLo - reqHi + 8);
       ctx.restore();
 
       if (isHi) {
         ctx.save();
-        ctx.fillStyle = "rgba(29, 78, 216, 0.08)";
+        ctx.fillStyle = "rgba(125, 199, 255, 0.08)";
         ctx.fillRect(xStart, reqHi, xEnd - xStart, reqLo - reqHi);
         ctx.restore();
       }
@@ -2575,7 +2575,7 @@
 
       // Segment width label
       ctx.save();
-      ctx.fillStyle = isHi ? "#1e3a8a" : "#92400e";
+      ctx.fillStyle = isHi ? "#7dc7ff" : "#ffb06c";
       ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
       const lbl = w + "t";
       const tw = ctx.measureText(lbl).width;
@@ -2594,14 +2594,14 @@
 
     // Turnaround span line
     ctx.save();
-    ctx.strokeStyle = "#92400e";
+    ctx.strokeStyle = "#ffb06c";
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(xOf(reqEnd), 108);
     ctx.lineTo(xOf(repStart), 108);
     ctx.stroke();
-    ctx.fillStyle = "#92400e";
+    ctx.fillStyle = "#ffb06c";
     ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
     const taLbl = "TA " + d.turnaround + "t";
     ctx.fillText(taLbl, (xOf(reqEnd) + xOf(repStart) - ctx.measureText(taLbl).width) / 2, 104);
@@ -2610,7 +2610,7 @@
 
     // Draw Reply Waveform
     t = repStart;
-    ctx.strokeStyle = "#0f766e";
+    ctx.strokeStyle = "#65ebce";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(xOf(0), repLo);
@@ -2623,7 +2623,7 @@
       const xEnd = xOf(t + w);
       if (isHi) {
         ctx.save();
-        ctx.fillStyle = "rgba(15, 118, 110, 0.09)";
+        ctx.fillStyle = "rgba(101, 235, 206, 0.09)";
         ctx.fillRect(xStart, repHi, xEnd - xStart, repLo - repHi);
         ctx.restore();
       }
@@ -2631,7 +2631,7 @@
       ctx.lineTo(xEnd, y);
 
       ctx.save();
-      ctx.fillStyle = isHi ? "#134e4a" : "#92400e";
+      ctx.fillStyle = isHi ? "#65ebce" : "#ffb06c";
       ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
       const lbl = w + "t";
       const tw = ctx.measureText(lbl).width;
@@ -2648,9 +2648,9 @@
     // Draw flat square edge drag handles
     for (const h of handles) {
       const ym = (h.yTop + h.yBot) / 2;
-      ctx.fillStyle = h.kind === "ta" ? "#b45309" : h.kind === "req" ? "#1d4ed8" : "#0f766e";
+      ctx.fillStyle = h.kind === "ta" ? "#ffb06c" : h.kind === "req" ? "#7dc7ff" : "#65ebce";
       ctx.fillRect(h.x - 4, ym - 4, 8, 8);
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = "#0c151e";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(h.x - 4, ym - 4, 8, 8);
     }
@@ -3035,7 +3035,7 @@
     const cssH = 150;
     const ctx = setupHiDpiCanvas(canvas, cssW, cssH);
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#0c151e";
     ctx.fillRect(0, 0, cssW, cssH);
 
     const padL = 88;
@@ -3044,9 +3044,9 @@
     const totalT = Math.max(100, tr.observed_until_ticks || 400);
     const xOf = t => padL + (t / totalT) * plotW;
 
-    ctx.fillStyle = "#f5f5f2";
+    ctx.fillStyle = "#101923";
     ctx.fillRect(0, 0, padL - 6, cssH);
-    ctx.strokeStyle = "#d4d4ce";
+    ctx.strokeStyle = "#263342";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL - 5.5, 0);
@@ -3054,7 +3054,7 @@
     ctx.stroke();
 
     // Grid
-    ctx.strokeStyle = "#eaeae4";
+    ctx.strokeStyle = "#263342";
     ctx.lineWidth = 1;
     for (let k = 0; k <= 5; k++) {
       const tk = Math.round((k / 5) * totalT);
@@ -3063,7 +3063,7 @@
       ctx.moveTo(x, 18);
       ctx.lineTo(x, cssH - 10);
       ctx.stroke();
-      ctx.fillStyle = "#666660";
+      ctx.fillStyle = "#90a7b9";
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       const lbl = tk + "t";
       const tx = k === 5 ? x - ctx.measureText(lbl).width - 3 : x + 3;
@@ -3090,12 +3090,12 @@
       ctx.stroke();
     };
 
-    drawEdges(tr.input_edges_ticks, 30, 68, "#1d4ed8", "ui[0] IN");
-    const repColor = tr.expect_reply ? "#0f766e" : tr.reply_edges_ticks.length === 0 ? "#666660" : "#b91c1c";
+    drawEdges(tr.input_edges_ticks, 30, 68, "#7dc7ff", "ui[0] IN");
+    const repColor = tr.expect_reply ? "#65ebce" : tr.reply_edges_ticks.length === 0 ? "#90a7b9" : "#ff939c";
     drawEdges(tr.reply_edges_ticks, 92, 130, repColor, "uo[0] OUT");
 
     if (!tr.expect_reply && tr.reply_edges_ticks.length === 0) {
-      ctx.fillStyle = "#666660";
+      ctx.fillStyle = "#90a7b9";
       ctx.font = "500 10.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.fillText("Strictly silent (0 edges — rejected)", padL + 14, 114);
     }
@@ -3636,7 +3636,7 @@
       .map(
         c =>
           "<tr><td>" + escapeHtml(c.corner) + "</td><td>" + escapeHtml(c.clock) +
-          "</td><td style='color:#166534;font-weight:600'>" + escapeHtml(c.setupSlack) + "</td><td>" + escapeHtml(c.hold10) +
+          "</td><td style='color:#65ebce;font-weight:600'>" + escapeHtml(c.setupSlack) + "</td><td>" + escapeHtml(c.hold10) +
           "</td><td>" + escapeHtml(c.hold25) + "</td><td>" + escapeHtml(c.vio) +
           "</td><td>" + escapeHtml(c.drcLvsAnt) + "</td></tr>"
       )
@@ -3645,8 +3645,8 @@
     byId("rec-speed-tbody").innerHTML = ev.speedLeaderboard
       .map(
         row =>
-          "<tr><td>" + row.rank + "</td><td style='color:#1d4ed8;font-weight:500'>" + escapeHtml(row.entry) +
-          "</td><td style='color:#141413;font-weight:700'>" + escapeHtml(row.active) +
+          "<tr><td>" + row.rank + "</td><td style='color:#7dc7ff;font-weight:500'>" + escapeHtml(row.entry) +
+          "</td><td style='color:#f3f6f7;font-weight:700'>" + escapeHtml(row.active) +
           "</td><td>" + escapeHtml(row.framed) + "</td><td>" + escapeHtml(row.qspi) +
           "</td><td>" + escapeHtml(row.width) + "</td><td>" + row.cores + "C / " + escapeHtml(row.words) +
           "</td><td>" + escapeHtml(row.check) + "</td></tr>"

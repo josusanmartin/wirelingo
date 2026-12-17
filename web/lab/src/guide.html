@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wirelingo · Protocol guide</title>
+<style>/*STYLE*/
+.reader{display:grid;grid-template-columns:minmax(180px,246px) minmax(0,810px);gap:6%;max-width:1180px;margin:42px auto 80px}
+.booknav{position:sticky;top:28px;align-self:start}
+.booknav a{display:block;padding:10px 12px;border-left:2px solid var(--line);color:var(--sub);text-decoration:none;font-size:14px}
+.booknav .micro{margin:0 0 12px 12px}
+.booknav a:hover,.booknav a.active{background:var(--s);color:var(--a);border-color:var(--a)}
+.booknav a.action{color:var(--a);border:1px solid var(--line);margin-top:18px;border-radius:7px}
+.reader h1{font-size:clamp(28px,3vw,40px);margin:8px 0 20px}
+.reader h2,.reader h3{margin:36px 0 12px;scroll-margin-top:24px;letter-spacing:-.55px}
+.reader h2{font-size:24px;border-top:1px solid var(--line);padding-top:26px}
+.reader h3{font-size:20px}
+.reader p,.reader li,.reader blockquote{color:var(--sub);font-size:16px;line-height:1.68;margin:10px 0 15px}
+.reader article a{color:var(--a);text-decoration:none;overflow-wrap:anywhere}
+.reader article a:hover{text-decoration:underline}
+.reader code,.reader pre{font:14px/1.65 var(--mono);background:var(--s);border-radius:5px}
+.reader code{color:var(--a);padding:2px 4px;overflow-wrap:anywhere}
+.reader pre{color:#d0e9f7;overflow:auto;margin:0;padding:16px}
+.reader figure{border-radius:12px;border:1px solid var(--line);margin:17px 0;background:var(--s);overflow:hidden}
+.reader figcaption{padding:7px 13px;border-bottom:1px solid var(--line)}
+.reader blockquote{border-left:3px solid var(--a);padding:16px 21px;background:var(--s);border-radius:0 12px 12px 0}
+.reader .scroll{overflow:auto;border:1px solid var(--line);border-radius:10px}
+.reader table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;line-height:1.45}
+.reader th,.reader td{padding:10px 12px;border-bottom:1px solid var(--line)}
+.reader th{font-size:12px;font-weight:550;letter-spacing:.4px;text-transform:uppercase;background:var(--s)}
+.reader td:first-child{color:var(--sub)}
+.reader td:nth-child(n+2){font:13px var(--mono)}
+.reader tr:last-child td{border-bottom:none}
+.reader button{padding:5px 10px}
+@media(max-width:1230px){.reader{width:94%;gap:4%}}
+@media(max-width:775px){.reader{display:block;margin-top:14px}.booknav{position:static;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:19px}.booknav a{font-size:12px;padding:6px 8px;background:var(--s);border:0;border-radius:5px}.booknav .micro,.booknav a.sub{display:none}.booknav a.action{margin:0}.reader p,.reader li,.reader blockquote{font-size:15px}.reader pre{font-size:12px}}
+</style>
+<body>
+<!--SUITE-->
+<main class="reader">
+<div class="booknav" aria-label="Contents"><div class="micro">Protocol guide</div>__TOC__
+<a class="action" href="build.html#uart_tx">Run the UART example →</a>
+<a class="action" href="protocol-guide.md" download>Agent guide ↓</a>
+</div>
+<article><div class="kicker">Field guide &nbsp; / &nbsp; Wirelingo v0.4.0</div>__ARTICLE__</article></main>
+<script>
+const links=Array.from(document.querySelectorAll('.booknav a[href^="#"]'))
+function locate(){
+ let active=links.filter(a=>document.getElementById(a.hash.slice(1)).getBoundingClientRect().top<=80).pop()
+ for(const a of links)a.classList.toggle('active',a===active)
+}
+window.addEventListener('scroll',locate,{passive:true});locate()
+for(const btn of document.querySelectorAll('figure button'))btn.onclick=async()=>{
+ const code=btn.closest('figure').querySelector('pre')
+ try{await navigator.clipboard.writeText(code.textContent);btn.textContent='Copied'}
+ catch(e){const r=document.createRange();r.selectNodeContents(code);const s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='Selected'}
+ setTimeout(()=>btn.textContent='Copy',1800)
+}
+</script>
+</body></html>

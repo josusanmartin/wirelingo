@@ -12,7 +12,7 @@
   <a href="https://github.com/josusanmartin/wirelingo/releases/tag/v0.4.0">Release v0.4.0</a>
 </p>
 
-**[Try the 100 Mb/s Ethernet experiment](https://josusanmartin.com/wirelingo/lab/#fcs)** · [USB retry, clock by clock](https://josusanmartin.com/wirelingo/lab/#usb) · [Ten editable examples](https://josusanmartin.com/wirelingo/lab/build.html) · [Guide for coding agents](docs/protocol-guide.md) · [Offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip)
+**[Try 100 Mb/s Ethernet](https://josusanmartin.com/wirelingo/lab/#fcs)** · [USB retry, clock by clock](https://josusanmartin.com/wirelingo/lab/#usb) · [Ten editable examples](https://josusanmartin.com/wirelingo/lab/build.html) · [Protocol guide](https://josusanmartin.com/wirelingo/lab/guide.html) · [Agent brief](docs/protocol-guide.md) · [Offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip)
 
 Wirelingo is a three-core programmable protocol emulator ASIC in 130 nm CMOS, built for the [Jane Street Protocol Emulator ASIC Competition](https://blog.janestreet.com/protocol-emulator-asic-competition/) on Tiny Tapeout ttihp27a. Instead of hard-coding UART, SPI, or I²C blocks in Verilog, three deterministic 32-bit timing cores share one die — each with its own private 256×32 SRAM bank — so a host can capture an unseen signal, compile a verified state machine for it, hot-swap one core while the other two stay on the wire, and disconnect.
 
@@ -40,7 +40,7 @@ The lab replays digital RTL captures. Its editable UART runs the Studio cycle mo
 
 ## Studio
 
-The OCaml compiler, assembler, three-core cycle simulator, and Pulse-Teach synthesizer compile to a single 361 KB offline page ([launch live](https://josusanmartin.com/wirelingo/studio/) or open [web/studio/index.html](web/studio/index.html) from disk with zero network requests), matching the Python reference across 95 firmware files and 95,703 relocated instruction words with zero mismatches.
+The OCaml compiler, assembler, three-core cycle simulator, and Pulse-Teach synthesizer run locally in the browser using a 361 KB JavaScript bundle ([launch live](https://josusanmartin.com/wirelingo/studio/) or open [web/studio/index.html](web/studio/index.html) from disk with zero network requests), matching the Python reference across 95 firmware files and 95,703 relocated instruction words with zero mismatches.
 
 <p align="center">
   <a href="https://josusanmartin.com/wirelingo/studio/">

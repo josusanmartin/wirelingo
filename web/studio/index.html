@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="icon" href="data:,">
   <title>Wirelingo Studio — .pasm / .wld IDE &amp; 3-Core Logic Analyzer</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="suite.css">
   <script defer src="wirelingo_core.js"></script>
   <script defer src="presets.js"></script>
   <script defer src="ttihp27a_evidence.js"></script>
@@ -13,11 +15,28 @@
   <script defer src="app.js"></script>
 </head>
 <body>
+<!--SUITE BEGIN-->
+<div class="wl-head">
+  <div class="wl-inner">
+    <a class="wl-brand" href="https://josusanmartin.com/wirelingo/lab/" aria-label="Wirelingo Signal Lab"><svg width="36" height="30" viewBox="0 0 36 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M1 5h5l6 20 8-20h4l6 20h4"/><path d="M11 5h3l7 20h2L31 5h4" opacity=".6"/></svg>Wirelingo</a>
+    <nav class="wl-nav" aria-label="Wirelingo">
+      <a data-page="lab" href="https://josusanmartin.com/wirelingo/lab/">Signal Lab</a>
+      <a data-page="workbench" href="https://josusanmartin.com/wirelingo/lab/build.html">Workbench</a>
+      <a data-page="studio" aria-current="page" href="https://josusanmartin.com/wirelingo/studio/">Studio</a>
+      <a data-page="guide" href="https://josusanmartin.com/wirelingo/lab/guide.html">Guide</a>
+    </nav>
+    <div class="wl-tools">
+      <a href="https://josusanmartin.com/wirelingo/" target="_blank" rel="noopener">3D die ↗</a>
+      <a href="https://github.com/josusanmartin/wirelingo" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</div>
+<!--SUITE END-->
   <!-- ================================================================ TOP BAR -->
   <header class="studio-header">
     <div class="topbar">
       <div class="topbar-left">
-        <span class="wordmark"><strong>wirelingo</strong><span class="wordmark-sub">studio</span></span>
+        <span class="wordmark">Studio</span>
         <span class="topbar-sep" aria-hidden="true"></span>
         <nav class="main-tabs" role="tablist" aria-label="Wirelingo Studio views">
           <button id="tab-btn-ide" class="main-tab" role="tab" type="button" aria-selected="true" aria-controls="panel-ide">
@@ -36,7 +55,6 @@
         <span class="chip-spec mono" title="Shipping Tiny Tapeout IHP SG13CMOS5L v0.4 layout">ttihp27a · v0.4 · 3×256 SRAM · 50 MHz · 0x50453304</span>
         <nav class="header-links" aria-label="Related resources">
           <a class="nav-link" id="manual-link" href="https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md" target="_blank" rel="noopener">ISA Manual</a>
-          <a class="nav-link nav-link-strong" href="https://josusanmartin.com/wirelingo/" target="_blank" rel="noopener">3D GDS ↗</a>
         </nav>
       </div>
     </div>
