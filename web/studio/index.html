@@ -83,9 +83,10 @@
               <button id="ide-mode-pasm" class="seg-btn" type="button" aria-pressed="true">.pasm</button>
               <button id="ide-mode-wld" class="seg-btn" type="button" aria-pressed="false">.wld (wlcc)</button>
             </div>
-            <span id="preset-kicker" class="toolbar-label">Presets</span>
-            <div id="preset-chips" class="preset-list" role="group" aria-label="Select PASM protocol preset"></div>
-            <div id="wld-preset-chips" class="preset-list hidden" role="group" aria-label="Select WLD protocol preset"></div>
+            <label id="preset-kicker" class="toolbar-label" for="pasm-preset">Preset</label>
+            <select id="pasm-preset" class="program-picker" aria-label="PASM preset"></select>
+            <select id="wld-preset" class="program-picker hidden" aria-label="WLD preset"></select>
+            <button class="btn-sm" id="preset-reset" type="button" title="Reload the selected example and discard edits">Reset</button>
           </div>
 
           <div class="preset-right">

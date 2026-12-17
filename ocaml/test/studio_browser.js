@@ -47,6 +47,23 @@ const { chromium } = require("playwright");
       }
     }
     await key("#tab-btn-receipts", "Home", "#tab-btn-ide");
+    for (const [lang, count] of [["pasm", 8], ["wld", 4]]) {
+      await page.click("#ide-mode-" + lang);
+      const picker = page.locator("#" + lang + "-preset");
+      assert.ok(await picker.isVisible());
+      const ids = await picker.locator("option:enabled").evaluateAll(opts => opts.map(o => o.value));
+      assert.equal(ids.length, count);
+      for (const id of ids) {
+        await picker.selectOption(id);
+        assert.equal(await picker.inputValue(), id);
+        assert.ok(await page.locator("#" + lang + "-run-status").evaluate(el => el.classList.contains("ok")), id);
+        await fit(id);
+      }
+      await page.click("#preset-reset");
+      assert.equal(await picker.inputValue(), ids.at(-1));
+    }
+    await page.click("#ide-mode-pasm");
+    assert.equal(await page.inputValue("#pasm-preset"), "ws2812_scratchpad");
     await key("#tab-btn-ide", "End", "#tab-btn-receipts");
     await open("#recorded");
     await page.waitForFunction(() => {

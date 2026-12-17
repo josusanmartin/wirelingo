@@ -25,12 +25,16 @@ The Zynq UltraScale+ PS talks to the Tiny Tapeout pin interface through three AX
 
 ## Building & Testing
 
-### RTL Simulation (No Board Required)
+### Check the staged FPGA RTL locally
 
 ```bash
-# Verify the FPGA-staged RTL and kv260_top wrapper in Icarus + cocotb:
-make -C fpga/kv260/sim
+# From the repository root with Python 3 and Icarus Verilog 13
+python3 flow/fpga_profile.py --output build/kv260-check --cores 3 --fifo-log2 3
+iverilog -g2012 -tnull -Ibuild/kv260-check/src -s tt_um_josusanmartin_protoemu \
+  build/kv260-check/src/project.v build/kv260-check/src/*.sv
 ```
+
+This checks elaboration of the staged three-core tile only. The public tree omits the KV260 wrapper simulation harness. Studio and Workbench run a browser cycle model and do not program the FPGA.
 
 ### Vivado Bitstream Build (KV260)
 
@@ -46,7 +50,7 @@ make -C fpga/kv260/sim
 
 ### Host Scripts (`host/`)
 
-- `host/bringup_kria.py` — checks build identity via `pe_lab`, verifies chip ID `0x50453304`, runs host-port and core smoke tests.
-- `host/board_smoke.py` — end-to-end fabric smoke suite (SPI, quad-SPI, pattern generator, loopback).
+- `host/bringup_kria.py` checks build identity via `pe_lab` and can read chip ID `0x50453304`. Its CRC-32 step requires `host/crc32_sink.pasm`, which is absent from this package.
+- `board_smoke.py` orchestrates installation, loading and tests. The full sequence also requires `host/v2_demo.py`, which is absent here. Do not use this checkout as a complete board smoke kit.
 - `host/pe_spim.py` / `host/pe_lab.py` — `ProtoEmu` transport and lab-fabric Python drivers.
 - `host/fabric_guard.py` — safety interlock verifying PMOD pin direction before external wiring.

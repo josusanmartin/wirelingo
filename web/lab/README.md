@@ -12,7 +12,10 @@ The model checks and capture generator require a repository checkout.
 ## A short tour
 
 - Workbench shares Studio’s syntax colors, line numbers and diagnostics.
-  In UART, move the cursor to inspect V0 and the sampled PC at that cycle.
+  UART runs once when opened. Press **Assemble & Run** to get a numbered
+  6,000-cycle result beside the button, including the received byte.
+  A mismatch means the program assembled but the receiver did not recover
+  the expected byte. Move the cursor to inspect V0 and the sampled PC.
   The selected line can repeat during delays and stalls. Edit the program
   and press Ctrl+Enter or Cmd+Enter. Other examples assemble locally.
   Check their behavior with the model commands shown. The word listing

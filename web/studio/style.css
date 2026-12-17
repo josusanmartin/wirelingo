@@ -410,53 +410,22 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 
-.preset-list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.preset-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.preset-chip:hover {
-  border-color: var(--rule-strong);
+select.program-picker {
+  max-width: 100%;
+  min-width: 0;
+  height: 30px;
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-sub);
+  font: 12.5px var(--sans);
+  border: 1px solid var(--rule-strong);
+  padding: 0 8px;
+  cursor: pointer;
 }
-
-.preset-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-weight: 600;
+@media (max-width: 670px) {
+  .preset-left { width: 100%; }
+  .preset-left .program-picker { order: 3; width: 100%; }
+  #preset-kicker { display: none; }
 }
-
-.preset-chip-badge {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.preset-chip[aria-pressed="true"] .preset-chip-badge {
-  color: #92f5df;
-}
-
 .preset-row-meta {
   display: flex;
   align-items: baseline;
@@ -2069,12 +2038,11 @@ input:focus, select:focus, textarea:focus {
 .topbar{height:46px;background:var(--ground)}
 .main-tab{font-size:13px}
 .main-tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);background:transparent}
-.main-tab:hover,.preset-chip:hover,.btn:hover:not(:disabled){background:var(--chrome-hi)}
+.main-tab:hover,.btn:hover:not(:disabled){background:var(--chrome-hi)}
 .btn-primary:hover:not(:disabled){background:#95ffe6;color:var(--ground)}
 .seg-btn[aria-pressed=true]{background:var(--accent-bg);color:var(--accent)}
-.nav-link,.btn,.btn-sm,.btn-icon,.preset-chip,select,input[type=text],input[type=number],.rec-subcard{border-radius:6px}
+.nav-link,.btn,.btn-sm,.btn-icon,select,input[type=text],input[type=number],.rec-subcard{border-radius:6px}
 .seg-group,.sheet,.card,.modal{border-radius:10px}
-.preset-chip[aria-pressed=true]{border-color:var(--accent-rule)}
 .preset-toolbar{background:var(--surface);padding-block:10px}
 .epistemic-bar{font-size:12px}
 .epistemic-bar:not(.pill-recorded){background:#101f29}

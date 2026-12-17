@@ -15,6 +15,11 @@ To run Studio directly from a checkout use
 xdg-open web/studio/index.html   # or: python3 -m http.server -d web/studio 8080
 ```
 
+Select a PASM or WLD preset from the dropdown. **Reset** reloads that
+preset and discards edits. **Assemble & Run** simulates the enabled cores
+and shows a run number, elapsed time and cycle count beside the controls.
+It does not send commands to a board.
+
 ## Tabs & Epistemic Boundaries
 
 1. **IDE & Analyzer (LIVE CYCLE MODEL):** Compiles `.pasm` and `.wld` protocols in-browser via the Js_of_ocaml-compiled `WirelingoCore` (`wirelingo_core.js`, Gate-0 verified against Python across 95 firmware programs and 4 Pulse-Teach seeds with `0` mismatches) and simulates all 3 cores with ideal clocks.

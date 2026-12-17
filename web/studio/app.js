@@ -440,21 +440,41 @@
   // =========================================================================
   // Tab 1: Presets, Editor & Live Assembly
   // =========================================================================
-  function renderPresetButtons() {
-    const container = byId("preset-chips");
-    container.replaceChildren();
-    for (const p of window.WIRELINGO_STUDIO_PRESETS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "preset-chip";
-      btn.dataset.presetId = p.id;
-      btn.setAttribute("aria-pressed", String(p.id === state.presetId));
-      btn.innerHTML =
-        "<span>" + escapeHtml(p.shortTitle) + "</span>" +
-        '<span class="preset-chip-badge">' + escapeHtml(p.badge) + "</span>";
-      btn.addEventListener("click", () => loadPreset(p.id));
-      container.appendChild(btn);
+  function initPresetPicker() {
+    for (const [id, presets, load] of [
+      ["pasm-preset", window.WIRELINGO_STUDIO_PRESETS, loadPreset],
+      ["wld-preset", window.WIRELINGO_WLD_PRESETS, loadWldPreset],
+    ]) {
+      const select = byId(id);
+      const custom = document.createElement("option");
+      custom.textContent = "Custom program";
+      custom.disabled = true;
+      custom.value = "";
+      select.appendChild(custom);
+      for (const p of presets || []) {
+        const option = document.createElement("option");
+        option.value = p.id;
+        option.textContent = p.shortTitle.replace(" (Accel.)", "") + " · " + p.badge;
+        select.appendChild(option);
+      }
+      select.addEventListener("change", () => load(select.value));
     }
+    byId("preset-reset").addEventListener("click", () => {
+      if (state.ideMode === "wld") loadWldPreset(state.wldPresetId);
+      else loadPreset(state.presetId);
+    });
+    syncPresetPicker();
+  }
+
+  function syncPresetPicker() {
+    const wld = state.ideMode === "wld";
+    byId("pasm-preset").classList.toggle("hidden", wld);
+    byId("wld-preset").classList.toggle("hidden", !wld);
+    const id = wld ? "wld-preset" : "pasm-preset";
+    byId("preset-kicker").htmlFor = id;
+    const selected = wld ? state.wldPresetId : state.presetId;
+    byId(id).value = selected || "";
+    byId("preset-reset").disabled = !selected;
   }
 
   function loadPreset(presetId) {
@@ -470,10 +490,7 @@
     const firstEnabled = state.project.cores.findIndex(c => c.enabled);
     state.selectedCore = firstEnabled >= 0 ? firstEnabled : 0;
 
-    // Update preset button active state
-    document.querySelectorAll(".preset-chip").forEach(el => {
-      el.setAttribute("aria-pressed", String(el.dataset.presetId === preset.id));
-    });
+    syncPresetPicker();
     byId("preset-desc").textContent = preset.description;
     byId("preset-expected").textContent = preset.expectedNote;
 
@@ -842,7 +859,7 @@
       const lblCount = Object.keys(res.labels || {}).length;
       diagEl.textContent =
         "OK · " + (res.name || "program") + " · " + res.wordCount + "/256 words · " +
-        lblCount + " labels · wrap [" + res.wrapBottom + ".." + res.wrapTop + "]";
+        lblCount + (lblCount === 1 ? " label" : " labels") + " · wrap [" + res.wrapBottom + ".." + res.wrapTop + "]";
     } else {
       diagEl.className = "asm-diag diag-err";
       const e = (res.errors && res.errors[0]) || { line: null, msg: "Assembly failed" };
@@ -1897,11 +1914,9 @@
     const isWld = mode === "wld";
     byId("ide-mode-pasm").setAttribute("aria-pressed", String(!isWld));
     byId("ide-mode-wld").setAttribute("aria-pressed", String(isWld));
-    byId("preset-chips").classList.toggle("hidden", isWld);
-    byId("wld-preset-chips").classList.toggle("hidden", !isWld);
+    syncPresetPicker();
     byId("pasm-editor-card").classList.toggle("hidden", isWld);
     byId("wld-editor-card").classList.toggle("hidden", !isWld);
-    byId("preset-kicker").textContent = isWld ? "Examples" : "Presets";
 
     if (isWld) {
       if (!state.wldPresetObj) {
@@ -1929,24 +1944,6 @@
     }
   }
 
-  function renderWldPresetButtons() {
-    const container = byId("wld-preset-chips");
-    if (!container || !window.WIRELINGO_WLD_PRESETS) return;
-    container.replaceChildren();
-    for (const p of window.WIRELINGO_WLD_PRESETS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "preset-chip";
-      btn.dataset.wldPresetId = p.id;
-      btn.setAttribute("aria-pressed", String(p.id === state.wldPresetId));
-      btn.innerHTML =
-        "<span>" + escapeHtml(p.shortTitle) + "</span>" +
-        '<span class="preset-chip-badge">' + escapeHtml(p.badge) + "</span>";
-      btn.addEventListener("click", () => loadWldPreset(p.id));
-      container.appendChild(btn);
-    }
-  }
-
   function updateWldSramHeader() {
     const c = state.wldCoreIdx;
     const bankLo = "0x" + (c * 256).toString(16).padStart(3, "0").toUpperCase();
@@ -1964,9 +1961,7 @@
     state.wldTxFifo = deepClone(preset.txFifo || []);
     state.wldMaxCycles = preset.maxCycles || 820;
 
-    document.querySelectorAll("[data-wld-preset-id]").forEach(el => {
-      el.setAttribute("aria-pressed", String(el.dataset.wldPresetId === preset.id));
-    });
+    syncPresetPicker();
     byId("preset-desc").textContent = preset.description;
     byId("preset-expected").textContent = preset.expectedNote;
 
@@ -2326,7 +2321,7 @@
     state.cursorIdx = 0;
 
     setIdeMode("pasm", { skipRestore: true });
-    document.querySelectorAll("#preset-chips .preset-chip").forEach(el => el.setAttribute("aria-pressed", "false"));
+    syncPresetPicker();
     byId("preset-desc").textContent = proj.description;
     byId("preset-expected").textContent = proj.expectedNote;
     syncProjectInputsToDom();
@@ -3171,7 +3166,7 @@
       ],
     };
 
-    document.querySelectorAll("#preset-chips .preset-chip").forEach(el => el.setAttribute("aria-pressed", "false"));
+    syncPresetPicker();
     byId("preset-desc").textContent = state.project.description;
     state.selectedCore = 1;
     state.savedPasmProject = null;
@@ -4136,8 +4131,7 @@
       exportMicroPython: () => generateMicroPythonSnippet(),
     };
     bindEvents();
-    renderPresetButtons();
-    renderWldPresetButtons();
+    initPresetPicker();
     syncDrawInputsFromState();
     renderReceiptsTab();
     initRecordedSdfViewer();

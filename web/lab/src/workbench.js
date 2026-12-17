@@ -102,7 +102,8 @@ function draw() {
 function loopback() {
   const clkdiv = 52 + 21 / 256
   trace = null
-  let text = 'No simulation yet'
+  let text = 'No simulation yet',
+    kind = 'error'
   if (assembled) {
     try {
       const r = WirelingoCore.studio.simulateMultiCore({
@@ -128,15 +129,19 @@ function loopback() {
         'TX FIFO A5 · received ' +
         (got.map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ') || 'nothing') +
         (ok ? ' · match' : ' · mismatch')
+      kind = ok ? 'ok' : 'warning'
       get('result').style.color = ok ? 'var(--ok)' : 'var(--warn)'
     } catch (e) {
-      text = e.message
+      trace = txCore = null
+      get('result').style.color = 'var(--danger)'
+      text = 'Simulation failed · ' + e.message
     }
   }
   get('result').textContent = text
   get('cursor').disabled = !trace
   if (trace) inspectCycle()
   else draw()
+  return { kind, text }
 }
 window.addEventListener('resize', draw)
 get('shorten').onclick = () => {
@@ -190,7 +195,17 @@ function clearTrace() {
   get('result').style.color = 'var(--muted)'
   draw()
 }
-function compile() {
+let runNumber = 0,
+  assemblyNumber = 0
+function notifyRun(message, kind = '') {
+  const note = get('run-note')
+  note.dataset.kind = get('run-bar').dataset.kind = kind
+  note.textContent = message
+  note.classList.remove('fresh')
+  void note.offsetWidth
+  note.classList.add('fresh')
+}
+function compile(preview = false) {
   const item = recipes[selected]
   let res
   try {
@@ -229,8 +244,23 @@ function compile() {
   if (selected === 0) {
     clearTrace()
     get('shorten').disabled = !ok || !/bitloop\s+\[6\]/.test(source.value)
-    if (ok) loopback()
+    if (ok) {
+      const result = loopback()
+      const label = preview ? 'Auto-run' : 'Run #' + ++runNumber
+      const count = trace ? trace.length.toLocaleString('en-US') + ' cycles · ' : ''
+      notifyRun(label + ' · ' + count + result.text, result.kind)
+      return
+    }
   }
+  if (!ok) {
+    notifyRun(
+      'Assembly failed · ' + (res.errors[0]?.raw || res.errors[0]?.msg || 'Expected 1–256 words.'),
+      'error',
+    )
+    return
+  }
+  const prefix = preview ? 'Auto-assembled' : 'Assembly #' + ++assemblyNumber
+  notifyRun(prefix + ' · ' + used + ' words · no simulation', 'ok')
 }
 function choose(i) {
   selected = i
@@ -257,21 +287,20 @@ function choose(i) {
     r.test.split('::')[0] +
     '.py'
   get('cmd').textContent = 'python3 web/lab/check.py ' + r.name + ' ./' + r.name + '.pasm'
-  Array.from(get('recipes').children).forEach((button, j) =>
-    button.setAttribute('aria-pressed', String(i === j)),
-  )
-  compile()
+  get('recipes').value = r.name
+  compile(true)
 }
-recipes.forEach((r, i) => {
-  let b = document.createElement('button')
-  b.className = 'preset-chip'
-  b.textContent = r.label
-  b.onclick = () => {
-    if (location.protocol !== 'file:') history.replaceState(null, '', '#' + r.name)
-    choose(i)
-  }
-  get('recipes').append(b)
+recipes.forEach((r) => {
+  const option = document.createElement('option')
+  option.value = r.name
+  option.textContent = r.label + ' · ' + r.words.length + ' words'
+  get('recipes').append(option)
 })
+get('recipes').onchange = (e) => {
+  const name = e.target.value
+  if (location.protocol !== 'file:') history.replaceState(null, '', '#' + name)
+  choose(recipes.findIndex((r) => r.name === name))
+}
 source.oninput = (e) => {
   edits[selected] = e.target.value
   highlight()
@@ -280,6 +309,7 @@ source.oninput = (e) => {
   get('shorten').disabled = get('hex').disabled = true
   get('state').className = 'diag-bar mono'
   get('state').textContent = 'Edited · assemble to check'
+  notifyRun(selected ? 'Assemble to update the listing' : 'Run to update the UART trace')
   get('compile').classList.add('btn-dirty')
   get('usage').textContent = '— / 256 words'
   get('fill').style.width = '0'
@@ -303,7 +333,7 @@ get('restore').onclick = () => {
   edits[selected] = recipes[selected].src
   choose(selected)
 }
-get('compile').onclick = compile
+get('compile').onclick = () => compile()
 get('hex').onclick = () => {
   if (assembled) saveFile(recipes[selected].name + '.hex', assembled.join('\n') + '\n')
 }

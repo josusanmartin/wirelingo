@@ -19,7 +19,20 @@
 .wb-top{padding:10px 14px;background:var(--chrome);border-bottom:1px solid var(--rule)}
 .wb-top h1{font-size:16px;letter-spacing:-.4px;margin:0}
 .wb-top .mono,small{color:var(--muted);font-size:11.5px}
-#recipes{flex:1}
+#recipes{width:min(255px,70%)}
+#run-note{font-size:12px;overflow-wrap:anywhere;color:var(--muted)}
+#run-note[data-kind=ok]{color:var(--ok)}
+#run-note[data-kind=warning]{color:var(--warn)}
+#run-note[data-kind=error]{color:var(--danger)}
+#run-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface-sub);padding:10px 12px;border-bottom:1px solid var(--rule)}
+#run-note{flex:1 1 175px}
+#run-bar[data-kind=ok]{background:var(--ok-bg)}
+#run-bar[data-kind=warning]{background:var(--warn-bg)}
+#run-bar[data-kind=error]{background:var(--danger-bg)}
+@media(prefers-reduced-motion:no-preference){
+ #run-note.fresh{animation:confirm .55s ease-out}
+ @keyframes confirm{from{transform:translateY(3px);opacity:.55}to{transform:none;opacity:1}}
+}
 .wb-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .brief h3{margin:14px 0 3px;font-size:13px}
 .brief h3:first-child{margin-top:0}
@@ -35,7 +48,7 @@ summary{cursor:pointer;color:var(--ink-2);padding:10px 14px;background:var(--chr
 #state{white-space:normal;overflow-wrap:anywhere}
 #defines{overflow-wrap:anywhere}
 #panes .pane-bar-right{flex-wrap:wrap}
-@media(max-width:950px){#panes{grid-template-columns:minmax(0,1fr)}.wb-row .seg-group{display:none}#recipes{flex-basis:100%}.wb-top .mono{display:none}#panes .code-editor-shell{height:438px}}
+@media(max-width:950px){#panes{grid-template-columns:minmax(0,1fr)}.wb-row .seg-group{display:none}.wb-top .mono{display:none}#panes .code-editor-shell{height:438px}}
 </style>
 <body>
 <!--SUITE-->
@@ -45,7 +58,7 @@ summary{cursor:pointer;color:var(--ink-2);padding:10px 14px;background:var(--chr
  <div class="wb-row"><a href="guide.html">Protocol guide</a><button class="btn-sm" id="agent">Agent brief ↓</button></div>
 </div>
 <div class="preset-toolbar">
- <div class="wb-row"><span class="toolbar-label">Examples</span><div id="recipes" class="preset-list" role="group" aria-label="Firmware examples"></div>
+ <div class="wb-row"><label class="toolbar-label" for="recipes">Example</label><select id="recipes" class="program-picker" aria-label="Firmware example"></select>
  <div class="seg-group" role="group" aria-label="Pane layout"><button class="seg-btn" data-layout="split" aria-pressed="true">Split</button><button class="seg-btn" data-layout="stack" aria-pressed="false">Stacked</button></div></div>
  <div class="preset-row-meta"><span id="behavior" class="preset-desc"></span><span id="budget" class="mono"></span></div>
 </div>
@@ -61,8 +74,11 @@ summary{cursor:pointer;color:var(--ink-2);padding:10px 14px;background:var(--chr
  </div>
  <div id="state" role="status" class="diag-bar mono"></div>
  <div id="status" role="alert" class="mono"></div>
- <div class="editor-actions">
+ <div id="run-bar">
   <button class="btn btn-primary" id="compile" aria-keyshortcuts="Control+Enter Meta+Enter"><span id="compile-label"></span> <kbd>Ctrl+↵</kbd></button>
+  <span class="mono" id="run-note" role="status" aria-live="polite" aria-atomic="true"></span>
+ </div>
+ <div class="editor-actions">
   <button id="download" class="btn">Export .pasm</button><button id="hex" class="btn">Export .hex</button>
   <small>Edits stay in this tab until exported.</small>
  </div>
