@@ -97,7 +97,7 @@ EXAMPLES = [
         "USB",
         {"DP": 0, "DM": 1, "TURN": 4},
         "usb_enum_ep1::test_lost_host_ack_repeats_the_toggle",
-        "Core 0 at address zero · LINE on UIO0/1 · full-speed D+ on UIO1.",
+        "Core 0 · LINE on UIO0/1. DP selects the first LINE pin. Full speed uses D+ on UIO1 and D− on UIO0.",
         "48 MHz · 12 Mb/s · 4 clocks per bit",
         "Use pe.usbenum.load_writes for CRC and LINE configuration. The 256 words include descriptors. There is no spare instruction slot.",
         "Withhold ACK, change inputs and poll again. Check the PID, both bytes and CRC. The paired test also exercises low speed with its own TURN value.",

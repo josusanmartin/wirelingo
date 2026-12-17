@@ -2,7 +2,14 @@
 
 **Offline-first browser IDE, 3-core logic analyzer, interactive Pulse-Teach Lab, and recorded `v0.4` post-PnR signoff & SDF receipt viewer.**
 
-Zero servers, zero external CDN requests, works directly over `file://` or static HTTP:
+[Download the standalone IDE](https://josusanmartin.com/wirelingo/lab/Wirelingo-Studio.zip)
+or get the [full offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip).
+Extract the archive and open `index.html`. Both include the ISA manual and
+a `SHA256SUMS` file. The browser runs the compiler and simulator locally.
+The standalone package links to the companion tools online.
+
+Build both packages with `python3 web/lab/build.py out/lab` at the repository root.
+To run Studio directly from a checkout use
 
 ```bash
 xdg-open web/studio/index.html   # or: python3 -m http.server -d web/studio 8080

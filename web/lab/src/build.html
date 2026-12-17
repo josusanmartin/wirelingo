@@ -1,166 +1,95 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wirelingo · Build a protocol</title>
+<title>Wirelingo · Workbench</title>
 <style>/*STYLE*/
-a{color:var(--a);text-decoration:none}a:hover{text-decoration:underline}
-#recipes{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:17px}
-#recipes button{padding:7px 12px;border:1px solid var(--line);flex:auto}
-#recipes .on{background:#153235;color:var(--a);border-color:#449f90}
-.edit-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);gap:17px}
-.card{border:1px solid var(--line);border-radius:13px;background:var(--s);min-width:0;padding:20px}
-.codecard{padding:0;overflow:hidden}
-.codecard .row{padding:12px 17px;flex-wrap:wrap}
-#source{display:block;width:100%;height:362px;resize:vertical;background:#09111b;color:#d1eaf7;font:14px/1.62 var(--mono);border:none;border-block:1px solid var(--line);padding:16px;tab-size:4;white-space:pre}
-#compile{background:var(--a);color:#0a1520;font-weight:bold}
-.meter{height:6px;background:#253443;border-radius:5px;margin:11px 0 3px;overflow:hidden}
-#fill{height:100%;background:var(--a)}
-#status,#bar,pre,code{font:13px/1.55 var(--mono);overflow-wrap:anywhere}
-#status{max-height:145px;overflow:auto;padding:0 18px 13px;white-space:pre-wrap}
-#loop{border-top:1px solid var(--line);padding:13px 17px}
-#loop .row{padding:0}#trace{width:100%;height:76px;display:block;margin:10px 0}
-#result{font:14px var(--mono);color:var(--a)}
-#pname{color:var(--a);font:14px var(--mono)}#bar{padding:0 18px 11px;color:var(--sub)}
-h2{font-size:23px;margin:5px 0 12px}h3{font-size:16px;margin:15px 0 5px}
-#cmd,pre{background:#0a131d;border-radius:5px;padding:10px;display:block;white-space:pre-wrap}
-#cmd{color:var(--a);margin-bottom:8px}
-.guide{margin:18px 0 46px}.guide summary{cursor:pointer;font-size:17px;color:var(--a)}.guide pre{padding:20px;max-height:57vh;overflow:auto;line-height:1.65}
-small{font-size:12px;color:var(--dim)}
-#brief{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-#introtext{margin:0 0 16px}#status.error{color:#ffae97}
-@media(max-width:880px){.edit-grid{display:flex;flex-direction:column}.bar{height:auto;min-height:57px;padding:10px 0}#brief{margin-top:12px}.card{padding:14px}.codecard{padding:0}.codecard .row{gap:4px}#recipes button{padding:6px}.brand{height:auto}}
+[hidden]{display:none!important}
+#panes{display:grid;grid-template-columns:minmax(0,57fr) minmax(395px,43fr);gap:1px;background:var(--rule);border-block:1px solid var(--rule)}
+#panes.stacked{grid-template-columns:minmax(0,1fr)}
+#panes .code-editor-shell{resize:vertical;min-height:200px;height:clamp(390px,52vh,610px)}
+#pname,#result{color:var(--accent)}
+#trace{width:100%;height:76px;display:block;margin-top:12px;cursor:crosshair}
+#cursor{width:100%;accent-color:var(--warn);margin:4px 0}
+#readout{white-space:pre-wrap;color:var(--warn);font-size:12px}
+#result{font-size:13px;margin-top:7px}
+#status{white-space:pre-wrap;max-height:144px;overflow:auto;color:var(--danger);overflow-wrap:anywhere}
+#status:not(:empty){padding:8px 12px;background:var(--danger-bg)}
+#loop,.brief{border-bottom:1px solid var(--rule);padding:13px 16px}
+#loop{background:var(--surface-sub)}
+#loop .scope-head,.wb-links,.wb-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.wb-top{padding:10px 14px;background:var(--chrome);border-bottom:1px solid var(--rule)}
+.wb-top h1{font-size:16px;letter-spacing:-.4px;margin:0}
+.wb-top .mono,small{color:var(--muted);font-size:11.5px}
+#recipes{flex:1}
+.wb-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brief h3{margin:14px 0 3px;font-size:13px}
+.brief h3:first-child{margin-top:0}
+.brief p{margin:2px 0;color:var(--ink-2);line-height:1.55}
+#budget{color:var(--accent);font-size:12px}
+#cmd{display:block;overflow-wrap:anywhere;padding:8px;margin:6px 0;border:1px solid var(--rule);background:var(--chrome);color:var(--accent)}
+.wb-links{margin-top:8px}
+#words{overflow:auto;max-height:305px}
+summary{cursor:pointer;color:var(--ink-2);padding:10px 14px;background:var(--chrome);font-size:12px}
+.listing{display:block;min-width:100%;text-align:left;padding:4px 14px;border:none;font:12px var(--mono);white-space:pre;color:var(--ink-2);background:transparent;cursor:pointer}
+.listing:hover,.listing:focus{background:var(--chrome-hi);color:var(--ink)}
+.listing.changed{color:var(--warn)}
+#state{white-space:normal;overflow-wrap:anywhere}
+#defines{overflow-wrap:anywhere}
+#panes .pane-bar-right{flex-wrap:wrap}
+@media(max-width:950px){#panes{grid-template-columns:minmax(0,1fr)}.wb-row .seg-group{display:none}#recipes{flex-basis:100%}.wb-top .mono{display:none}#panes .code-editor-shell{height:438px}}
 </style>
 <body>
 <!--SUITE-->
-<main class="wide"><div class="intro"><div><div class="kicker">Workbench &nbsp; / &nbsp; Firmware · v0.4.0</div><h1>Build a protocol</h1></div>
-<div id="brief"><a href="guide.html">Guide →</a><button class="quiet" id="agent">Download agent brief ↓</button></div></div>
-<p id="introtext">Start from a working program. Edit it here, assemble locally, then run its model test from your checkout. Edits stay in this tab until you download them.</p>
-<div id="recipes" aria-label="Firmware examples"></div>
-<section class="edit-grid">
-<div class="card codecard">
-<div class="row"><div id="pname"></div><div><button id="restore">Reset</button><button id="download" class="quiet">Save .pasm ↓</button></div></div>
-<textarea id="source" autocapitalize="off" spellcheck="false" aria-label="Assembly source" wrap="off"></textarea>
-<div class="row"><button id="compile">Assemble</button><span id="state" role="status"></span><button id="hex" class="quiet">Words ↓</button></div>
-<div id="bar"><span id="usage"></span><div class="meter"><div id="fill"></div></div></div>
-<div id="loop">
-<div class="row"><strong>Live UART · Core 0 → V0 → Core 1</strong><button class="quiet" id="shorten">Shorten the bit</button></div>
-<canvas id="trace" aria-label="Virtual pin V0 over 6,000 simulated clocks"></canvas>
-<div id="result" role="status"></div>
-<small>Studio cycle model · 48 MHz · 6,000 clocks · vertical lines mark ideal bit boundaries</small></div>
-<div id="status"></div>
+<main>
+<div class="wb-top">
+ <div class="wb-row"><h1>Workbench</h1><span class="mono">PASM · v0.4 · Core 0 · base 0x000</span></div>
+ <div class="wb-row"><a href="guide.html">Protocol guide</a><button class="btn-sm" id="agent">Agent brief ↓</button></div>
 </div>
-<div class="card">
-<div class="cap" id="example"></div><h2 id="what"></h2>
-<p id="behavior"></p><h3>Wiring and timing</h3><p id="pins"></p>
-<p class="teal" id="budget"></p>
-<h3>Try one change</h3><p id="experiment"></p>
-<h3>Test your saved file</h3><code id="cmd"></code>
-<small>From the repo root with Python 3.11+ and pytest. Put the saved file at the path shown. Only the temporary copy uses your edit.</small>
-<div class="row sp"><a id="testlink">Read the test ↗</a><a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md">ISA manual ↗</a></div>
-</div></section>
-
-</main>
+<div class="preset-toolbar">
+ <div class="wb-row"><span class="toolbar-label">Examples</span><div id="recipes" class="preset-list" role="group" aria-label="Firmware examples"></div>
+ <div class="seg-group" role="group" aria-label="Pane layout"><button class="seg-btn" data-layout="split" aria-pressed="true">Split</button><button class="seg-btn" data-layout="stack" aria-pressed="false">Stacked</button></div></div>
+ <div class="preset-row-meta"><span id="behavior" class="preset-desc"></span><span id="budget" class="mono"></span></div>
+</div>
+<section id="panes">
+<section class="pane" aria-label="PASM editor">
+ <div class="pane-bar"><strong id="pname" class="mono"></strong><div class="pane-bar-right"><span id="usage" class="sram-inline-cnt mono"></span><div class="sram-track-inline"><div class="sram-fill" id="fill"></div></div><button class="btn-sm" id="restore">Reset</button></div></div>
+ <div class="code-editor-shell">
+  <div class="code-gutter" id="code-gutter" aria-hidden="true"></div>
+  <div class="code-input-wrap">
+   <div id="code-highlight-layer" class="code-highlight-layer" aria-hidden="true"></div>
+   <textarea id="source" class="code-editor" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Assembly source" wrap="off"></textarea>
+  </div>
+ </div>
+ <div id="state" role="status" class="diag-bar mono"></div>
+ <div id="status" role="alert" class="mono"></div>
+ <div class="editor-actions">
+  <button class="btn btn-primary" id="compile" aria-keyshortcuts="Control+Enter Meta+Enter"><span id="compile-label"></span> <kbd>Ctrl+↵</kbd></button>
+  <button id="download" class="btn">Export .pasm</button><button id="hex" class="btn">Export .hex</button>
+  <small>Edits stay in this tab until exported.</small>
+ </div>
+ <details id="listing"><summary>Word listing · address / hex / source line · Δ changed</summary><div id="words"></div></details>
+</section>
+<section class="pane" aria-label="Example inspector">
+ <div class="pane-bar"><strong id="what" class="pane-bar-title"></strong><span class="toolbar-label" id="example"></span></div>
+ <div id="loop">
+  <div class="scope-head"><strong>Core 0 → V0 → Core 1</strong><button class="btn-sm" id="shorten">Shorten the bit</button></div>
+  <canvas id="trace" aria-label="V0 over 6,000 simulated clocks"></canvas>
+  <input type="range" min="0" max="5999" step="1" id="cursor" value="833" aria-label="Inspect UART cycle">
+  <div class="mono" id="readout"></div><div class="mono" id="result" role="status"></div>
+  <small>Studio cycle model · 6,000 clocks · grid shows nominal 8N1 timing. Select a cycle to locate the sampled PC.</small>
+ </div>
+ <div class="brief">
+  <h3>Reference wiring</h3><p id="pins"></p>
+  <p>Assembler defines &nbsp; <code id="defines"></code></p>
+  <h3>Try one change</h3><p id="experiment"></p>
+  <h3>Test your saved file</h3><code id="cmd"></code>
+  <small>From the repo root with Python 3.11+ and pytest. Put the saved file at the path shown. Only the temporary copy uses your edit.</small>
+  <div class="wb-links"><a id="testlink">Read the test ↗</a><a href="https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md">ISA manual ↗</a></div>
+ </div>
+</section>
+</section></main>
 <script>/*CORE*/</script>
 <script>
 'use strict'
-const recipes=__RECIPES__,guide=__GUIDE__,get=id=>document.getElementById(id)
-let selected=0,assembled=null,trace=null
-function draw(){
- const canvas=get('trace'),w=canvas.clientWidth,h=canvas.clientHeight
- canvas.width=2*w;canvas.height=2*h
- const ctx=canvas.getContext('2d');ctx.scale(2,2)
- if(!trace)return
- const bit=8*(52+21/256),x=t=>t*w/6000,y=v=>(v&1)?12:43
- ctx.font='11px monospace';ctx.textAlign='center';ctx.fillStyle='#a2b8c9'
- for(let i=0;i<=10;i++){
-  ctx.fillStyle='#334b5e';ctx.fillRect(x((i+1)*bit),2,1,50)
-  if(i<10){ctx.fillStyle='#a2b8c9';ctx.fillText(i===0?'S':i===9?'P':'D'+(i-1),x((i+1.5)*bit),68)}
- }
- ctx.beginPath();ctx.moveTo(0,y(trace[0]));ctx.lineWidth=2;ctx.strokeStyle='#63f4cf'
- for(let i=1;i<trace.length;i++)if(trace[i]!==trace[i-1]){
-  ctx.lineTo(x(i),y(trace[i-1]));ctx.lineTo(x(i),y(trace[i]))
- }
- ctx.lineTo(w,y(trace.at(-1)));ctx.stroke()
-}
-function loopback(){
- const clkdiv=52+21/256
- trace=null
- let text='No simulation yet'
- if(assembled){
-  try{
-   const r=WirelingoCore.studio.simulateMultiCore({maxCycles:6000,sampleStride:1,clockMhz:48,cores:[
-    {id:0,source:get('source').value,overrides:{outPins:[24,1],sidePins:24,clkdiv},txFifo:[165]},
-    {id:1,source:__RX__,defines:{RX:24},overrides:{inPins:24,clkdiv}}]})
-   if(!r.ok)throw Error(r.errors[0]?.msg||'Check the program')
-   trace=r.samples.vpins
-   const got=r.cores[1].rxFifoU32, ok=got.length===1&&got[0]===165
-   text='Sent A5 · received '+(got.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ')||'nothing')+(ok?' · match':' · mismatch')
-   get('result').style.color=ok?'var(--a)':'var(--b)'
-  }catch(e){text=e.message}
- }
- get('result').textContent=text;draw()
-}
-window.addEventListener('resize',draw)
-get('shorten').onclick=()=>{
- const input=get('source')
- input.value=input.value.replace(/(bitloop\s+)\[6\]/,'$1[2]')
- input.dispatchEvent(new Event('input'));compile()
-}
-const edits=recipes.map(x=>x.src)
-function saveFile(name,contents){
- let a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([contents],{type:'text/plain'}))
- a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
-}
-function compile(){
- let item=recipes[selected],res
- try {res=WirelingoCore.studio.assemble(get('source').value,JSON.stringify(item.defs),0)}
- catch(e){res={ok:false,errors:[{msg:e.message}]}}
- let ok=res.ok&&res.wordsHex.length>0&&res.wordsHex.length<=256
- assembled=ok?res.wordsHex:null;get('hex').disabled=!ok
- let used=ok?assembled.length:0
- get('usage').textContent=ok?used+' / 256 words  ·  '+(256-used)+' free  ·  base 0  ·  defines '+JSON.stringify(item.defs):'Fix the source to see memory use.'
- get('fill').style.width=used/2.56+'%'
- get('fill').style.background=used===256?'var(--b)':'var(--a)'
- get('state').textContent=ok?(selected===0?'Assembled':'Assembled · behavior untested'):'Assembly failed'
- if(selected===0){
-  get('shorten').disabled=!/bitloop\s+\[6\]/.test(get('source').value)
-  loopback()
- }
- get('status').className=ok?'':'error'
- get('status').textContent=ok?assembled.map((v,i)=>String(i).padStart(3,'0')+'   '+v+(v!==item.words[i]?'   changed':'')).join('\n'):res.errors.map(e=>e.raw||e.msg).join('\n')||'Expected 1–256 words.'
-}
-function choose(i){
- selected=i
- get('loop').hidden=i!==0
- let r=recipes[i]
- get('source').value=edits[i]
- get('pname').textContent=r.name+'.pasm'
- get('example').textContent='Example '+(i+1)+' / '+recipes.length
- get('what').textContent=r.label
- for(let k of ['behavior','pins','budget','experiment'])get(k).textContent=r[k]
- get('testlink').href='https://github.com/josusanmartin/wirelingo/blob/main/test/model/test_'+r.test.split('::')[0]+'.py'
- get('cmd').textContent='python3 web/lab/check.py '+r.name+' ./'+r.name+'.pasm'
- Array.from(get('recipes').children).forEach((button,j)=>button.classList.toggle('on',i===j))
- compile()
-}
-recipes.forEach((r,i)=>{
- let b=document.createElement('button');b.textContent=r.label
- b.onclick=()=>{if(location.protocol!=='file:')history.replaceState(null,'','#'+r.name);choose(i)}
- get('recipes').append(b)
-})
-get('source').oninput=e=>{
- edits[selected]=e.target.value
- trace=null;draw();get('result').textContent='Assemble to run the updated source'
- get('shorten').disabled=true
- assembled=null;get('hex').disabled=true;get('state').textContent='Edited · assemble to check';get('usage').textContent='';get('fill').style.width='0';get('status').textContent=''
-}
-get('restore').onclick=()=>{edits[selected]=recipes[selected].src;choose(selected)}
-get('compile').onclick=compile
-get('hex').onclick=()=>{if(assembled)saveFile(recipes[selected].name+'.hex',assembled.join('\n')+'\n')}
-get('download').onclick=()=>saveFile(recipes[selected].name+'.pasm',get('source').value)
-
-
-get('agent').onclick=()=>saveFile('Wirelingo-protocol-guide.md',guide+'\n\n## Example index\n\n'+recipes.map(r=>'### '+r.label+'\n\nReference file `firmware/'+r.name+'.pasm` with defines `'+JSON.stringify(r.defs)+'`.\n\n'+r.pins+' '+r.budget+'\n\n'+r.behavior+'\n\n'+r.experiment+'\n\n`python3 web/lab/check.py '+r.name+' ./'+r.name+'.pasm`').join('\n\n'))
-
-choose(Math.max(0,recipes.findIndex(r=>r.name===location.hash.slice(1))))
+/*HIGHLIGHT*/
+/*WORKBENCH*/
 </script></html>

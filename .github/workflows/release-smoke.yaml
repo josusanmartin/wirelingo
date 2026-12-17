@@ -26,7 +26,13 @@ jobs:
         run: |
           python3 web/lab/check.py all
           python3 web/lab/build.py "$RUNNER_TEMP/signal-lab"
-          unzip -t "$RUNNER_TEMP/signal-lab/Wirelingo.zip"
+          for kit in Wirelingo Wirelingo-Studio; do
+            dir="$RUNNER_TEMP/signal-lab/$kit"
+            unzip -q "$dir.zip" -d "$dir"
+            (cd "$dir" && sha256sum --strict -c SHA256SUMS)
+            cmp "$dir/web/studio/wirelingo_core.js" web/studio/wirelingo_core.js
+            test -s "$dir/index.html" && test -s "$dir/docs/isa.md"
+          done
       - name: Verify judge source-manifest.json and ZIP replay
         run: |
           python3 - <<'EOF'

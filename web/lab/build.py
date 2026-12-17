@@ -1,4 +1,4 @@
-"""Build three self-contained offline pages using the standard library and pe.asm."""
+"""Build the suite and standalone Studio from the same checked-in sources."""
 
 import base64
 import hashlib
@@ -15,6 +15,7 @@ LAB = Path(__file__).resolve().parent
 ROOT = LAB.parents[1]
 SRC = LAB / "src"
 ASSETS = LAB / "assets"
+STUDIO = ROOT / "web/studio"
 sys.path.insert(0, str(ROOT / "tools"))
 from pe import asm
 
@@ -28,9 +29,11 @@ def script_value(obj):
 
 
 def template(name, current):
-    studio = ROOT / "web/studio"
+    studio = STUDIO
     page = (SRC / name).read_text()
-    css = (SRC / "style.css").read_text() + (studio / "suite.css").read_text()
+    css = ((studio if current == "workbench" else SRC) / "style.css").read_text() + (
+        studio / "suite.css"
+    ).read_text()
     nav = (
         (studio / "index.html")
         .read_text()
@@ -54,6 +57,17 @@ def template(name, current):
 def site(out):
     out.mkdir(exist_ok=True, parents=True)
     data = read_data("usb-layout.b64")
+    # Bind each GDS box to its actual bank identity using the placement file.
+    cells = json.loads((ROOT / "src/config.json").read_text())["MACROS"]
+    macros = cells["RM_IHPSG13_1P_256x32_c2_bm_bist"]["instances"]
+    positions = {
+        tuple(m["location"]): int(k.split("g_bank[")[1].split("]")[0])
+        for k, m in macros.items()
+    }
+    ids = [positions[tuple(round(v, 6) for v in lo)] for lo, hi in data["geo"]["banks"]]
+    if sorted(ids) != [0, 1, 2]:
+        raise ValueError("SRAM mapping mismatch")
+    data["geo"]["bankIds"] = ids
     data["eth"] = read_data("ethernet.b64")
     for name, sha in data["rtl"].items():
         if hashlib.sha256((ROOT / "src" / name).read_bytes()).hexdigest() != sha:
@@ -106,6 +120,16 @@ def site(out):
         .replace("__ARTICLE__", article)
     )
     manual = template("build.html", "workbench")
+    app = (STUDIO / "app.js").read_text()
+    shared = []
+    for name in ("ESCAPE", "PASM"):
+        shared.append(
+            app.split("// BEGIN SHARED " + name + "\n")[1].split(
+                "// END SHARED " + name + "\n"
+            )[0]
+        )
+    manual = manual.replace("/*WORKBENCH*/", (SRC / "workbench.js").read_text())
+    manual = manual.replace("/*HIGHLIGHT*/", "\n".join(shared))
     manual = manual.replace("__RECIPES__", script_value(recipes)).replace(
         "__GUIDE__", script_value(guide)
     )
@@ -126,12 +150,77 @@ def site(out):
     contents["README.md"] = (LAB / "README.md").read_bytes()
     for r in recipes:
         contents[f"examples/{r['name']}.pasm"] = r["src"].encode()
+    studio_files = {
+        f"web/studio/{name}": (STUDIO / name).read_bytes()
+        for name in (
+            "index.html",
+            "style.css",
+            "suite.css",
+            "wirelingo_core.js",
+            "app.js",
+            "presets.js",
+            "ttihp27a_evidence.js",
+            "recorded_evidence.js",
+            "README.md",
+        )
+    }
+    html = "web/studio/index.html"
+    studio_files[html] = (
+        studio_files[html]
+        .replace(
+            b"https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md",
+            b"../../docs/isa.md",
+        )
+        .replace(b'id="studio-download"', b'id="studio-download" hidden')
+    )
+    studio_files["docs/isa.md"] = (ROOT / "docs/isa.md").read_bytes()
+    studio_files["LICENSE"] = contents["LICENSE"]
+    studio_files["index.html"] = (
+        '<!doctype html><meta charset="utf-8"><title>Wirelingo Studio</title>'
+        '<meta http-equiv="refresh" content="0;url=web/studio/index.html">'
+        '<a href="web/studio/index.html">Open Wirelingo Studio</a>'
+    ).encode()
+    studio_files["README.md"] = (
+        b"# Wirelingo Studio\n\nExtract the whole archive and open index.html in a browser. "
+        b"The IDE, examples, simulator, recorded evidence and docs/isa.md work offline. "
+        b"Signal Lab, Workbench, Guide, 3D die and GitHub links open online.\n"
+    )
+    archive_files(out / "Wirelingo-Studio.zip", studio_files)
+    contents["index.html"] = contents["index.html"].replace(
+        b'class="kit"', b'class="kit" hidden'
+    )
+    for key in ("index.html", "build.html", "guide.html"):
+        contents[key] = (
+            contents[key]
+            .replace(
+                b'href="https://josusanmartin.com/wirelingo/studio/"',
+                b'href="web/studio/index.html"',
+            )
+            .replace(
+                b"https://github.com/josusanmartin/wirelingo/blob/main/docs/isa.md",
+                b"docs/isa.md",
+            )
+        )
+    for key, value in studio_files.items():
+        if key.startswith(("web/", "docs/")):
+            contents[key] = value
+    contents[html] = (
+        contents[html]
+        .replace(b'https://josusanmartin.com/wirelingo/lab/"', b'../../index.html"')
+        .replace(b"https://josusanmartin.com/wirelingo/lab/", b"../../")
+        .replace(b"https://josusanmartin.com/wirelingo/studio/", b"index.html")
+    )
+    archive_files(out / "Wirelingo.zip", contents)
+
+
+def archive_files(path, contents):
+    contents = contents.copy()
     manifest = "".join(
         f"{hashlib.sha256(body).hexdigest()}  {fn}\n"
         for fn, body in sorted(contents.items())
     )
     contents["SHA256SUMS"] = manifest.encode()
-    with zipfile.ZipFile(out / "Wirelingo.zip", "w") as archive:
+    with zipfile.ZipFile(path, "w") as archive:
         for name, body in sorted(contents.items()):
             z = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             z.external_attr = 0o100644 << 16

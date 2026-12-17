@@ -34,11 +34,15 @@ Wirelingo has not been fabricated yet. Results here come from software models, f
 - [USB at 12 and 1.5 Mb/s](https://josusanmartin.com/wirelingo/lab/#usb) · Drop an ACK, change both inputs and inspect the branch that preserves the original report.
 - [Three cores at once](https://josusanmartin.com/wirelingo/lab/#tri) · Watch SD, ARINC 429 and T-Format transactions overlap, then follow the state after a malformed word.
 - [Physical layout](https://josusanmartin.com/wirelingo/lab/#die) · Separate three routing layers sampled from the released GDS and locate each SRAM bank.
-- [Build your own protocol](https://josusanmartin.com/wirelingo/lab/build.html#uart_tx) · Choose **Shorten the bit**. The four-word UART still assembles. A second core now receives FC instead of A5. Reset to restore the original timing.
+- [Build your own protocol](https://josusanmartin.com/wirelingo/lab/build.html#uart_tx) · Choose **Shorten the bit**. The four-word UART still assembles. A second core now receives FC instead of A5. Select a cycle to see the sampled Core 0 PC and source line. Reset to restore the original timing.
 
-The lab replays digital RTL captures. Its editable UART runs the Studio cycle model. [Reproduce the experiments](web/lab/) or give the [implementation guide](docs/protocol-guide.md) to a coding agent. Run `python3 web/lab/check.py all` with pytest from this checkout to exercise the ten examples. These additions live on main. The v0.4.0 release remains pinned.
+The three SRAM outlines follow the released GDS in every view. Select a bank to see its address range and program size. Core blocks and paths are schematic. The lab replays digital RTL captures. Its editable UART runs the Studio cycle model. [Reproduce the experiments](web/lab/) or give the [implementation guide](docs/protocol-guide.md) to a coding agent. Run `python3 web/lab/check.py all` with pytest from this checkout to exercise the ten examples. These additions live on main. The v0.4.0 release remains pinned.
 
 ## Studio
+
+[Download Studio](https://josusanmartin.com/wirelingo/lab/Wirelingo-Studio.zip) · [Download the complete offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip)
+
+Extract either ZIP and open `index.html`. Studio includes the IDE, analyzer, examples, recorded evidence and ISA manual. The full kit adds Signal Lab, Workbench and the guide. Both archives include `SHA256SUMS`.
 
 The OCaml compiler, assembler, three-core cycle simulator, and Pulse-Teach synthesizer run locally in the browser using a 361 KB JavaScript bundle ([launch live](https://josusanmartin.com/wirelingo/studio/) or open [web/studio/index.html](web/studio/index.html) from disk with zero network requests), matching the Python reference across 95 firmware files and 95,703 relocated instruction words with zero mismatches.
 

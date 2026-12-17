@@ -33,6 +33,21 @@ with sync_playwright() as pw:
         assert ev(expr), expr
 
     check("crosscheck()===18 && tick===712 && row()[6]===112")
+    # Compare projected macro outlines after a camera change across all tabs.
+    check("data.geo.bankIds.join()==='0,2,1'")
+    ev("()=>{cam.yaw=-.17;cam.tilt=.88;scene()}")
+    banks = "hit.filter(t=>t.id.startsWith('sram'))"
+    original = ev(banks)
+    assert len(original) == 3
+    for view in ["eth", "tri", "die", "usb"]:
+        tab(view)
+        assert ev(banks) == original, view
+        if view != "die":
+            for bank in original:
+                ev("id=>inspect(id)", bank["id"])
+                assert "Word addresses" in p.inner_text("#detail")
+                click("#close")
+    click("#home")
     action("fork")
     assert "T714" in p.inner_text("#detail")
     action("forktick1-714")
@@ -135,6 +150,11 @@ with sync_playwright() as pw:
     p.locator("#gap").fill("10")
     check("spread===.1")
     action("top")
+    check("""footprint().banks.every(({x,y,id})=>{
+      const b=$('chip').getBoundingClientRect()
+      const [u,v]=projection(x,y,26)
+      return locate(b.left+u,b.top+v)==='sram'+id
+    })""")
     action("pane2")
     assert "uio_in[1]" in p.inner_text("#panel")
     for i in range(4):
@@ -160,14 +180,36 @@ with sync_playwright() as pw:
     click('[data-page="workbench"]')
     p.wait_for_selector("#shorten")
     assert "received A5" in p.inner_text("#result")
+    check("document.querySelectorAll('.tok-op').length===4")
+    check("layer.children.length===source.value.split('\\n').length")
+    p.locator("#cursor").fill("0")
+    check("activeLine===18 && txCore.pc[0]===0")
+    p.locator("#cursor").fill("833")
+    check("activeLine===21 && txCore.pc[833]===2")
+    click('[data-layout="stack"]')
+    check("get('panes').classList.contains('stacked')")
+    click('[data-layout="split"]')
     click("#shorten")
+    check("document.querySelectorAll('.listing.changed').length===1")
     assert "received FC" in p.inner_text("#result")
     click("#restore")
     check(
         "recipes.every((r,i)=>{choose(i);return JSON.stringify(r.words)===JSON.stringify(assembled)})"
     )
+    ev("()=>{source.scrollTop=99999;source.scrollLeft=99999;sync()}")
+    check(
+        "source.scrollTop>0 && layer.scrollTop===source.scrollTop && gutter.scrollTop===source.scrollTop && layer.scrollLeft===source.scrollLeft"
+    )
+    for w in (360, 768, 980, 1440):
+        p.set_viewport_size(dict(width=w, height=844))
+        check("document.documentElement.scrollWidth<=innerWidth")
+    p.fill("#source", "; <b>literal</b>\nnop")
+    check("!layer.querySelector('b') && !assembled && !trace && get('hex').disabled")
+    p.press("#source", "Control+Enter")
+    check("assembled.length===1 && !get('hex').disabled")
     p.fill("#source", "unknown_instruction")
     click("#compile")
+    check("layer.children[0].classList.contains('err-line')")
     assert p.is_disabled("#hex") and "failed" in p.inner_text("#state")
     with p.expect_download() as down:
         click("#agent")

@@ -31,13 +31,15 @@ function physical() {
       g.banks
         .map(
           ([[x, y], [u, v]], i) =>
-            '<div class="listrow"><b>RAM ' +
-            [0, 2, 1][i] +
+            '<button class="listrow" data-act="picksram' +
+            g.bankIds[i] +
+            '"><b>SRAM ' +
+            g.bankIds[i] +
             '</b> ' +
             x.toFixed(2) +
             ' – ' +
             u.toFixed(2) +
-            ' µm</div>',
+            ' µm</button>',
         )
         .join('') +
       '<p class="short">X coordinates from the macro bounding boxes. The colored masks omit internal cell polygons.</p>'
@@ -49,7 +51,13 @@ function physical() {
       .filter(([s]) => /^uio.*[01]\]$/.test(s))
       .map(
         ([s, [x, y]]) =>
-          '<div class="mono listrow">' + s + ' &nbsp; ' + x.toFixed(2) + ', ' + y.toFixed(2) + '</div>',
+          '<div class="mono listrow">' +
+          s +
+          ' &nbsp; ' +
+          x.toFixed(2) +
+          ', ' +
+          y.toFixed(2) +
+          '</div>',
       )
       .join('') +
     cap('X, Y in µm · bottom-left origin')
@@ -102,8 +110,8 @@ function setup(at) {
   }
   $('kicker').textContent = [
     '01   /   USB  ·  48 MHz RTL replay',
-    '02   /   Parallel I/O  ·  50 MHz RTL replay',
-    '03   /   Physical design  ·  8 × 4 tile',
+    '03   /   Parallel I/O  ·  50 MHz RTL replay',
+    '04   /   Physical design  ·  8 × 4 tile',
   ][idx]
   $('title').textContent = [
     [
@@ -121,7 +129,7 @@ function setup(at) {
       ? '<span class="mono">622 words · 3 banks</span>'
       : '<span class="mono">1,724.16 × 710.64 µm</span>'
   if (usb) group('rates', ['12 Mb/s', '1.5 Mb/s'], 'rate', rate === 'full' ? 0 : 1)
-  $('corner').textContent = (die ? 'GDS layers' : 'Logical view') + '  ·  drag to orbit'
+  $('corner').textContent = (die ? 'GDS layers' : 'Logic + GDS SRAM') + '  ·  drag to orbit'
   $('extra').innerHTML = usb
     ? '<button class="quiet" data-act="lab">Try your own inputs</button>' +
       link(
@@ -199,7 +207,13 @@ function setup(at) {
 }
 function panel() {
   let s =
-    tab === 'eth' ? ethPanel() : tab === 'usb' ? usbPanel() : tab === 'tri' ? triPanel() : physical()
+    tab === 'eth'
+      ? ethPanel()
+      : tab === 'usb'
+        ? usbPanel()
+        : tab === 'tri'
+          ? triPanel()
+          : physical()
   if ($('panel').cache !== s) {
     $('panel').innerHTML = s
     $('panel').cache = s
@@ -212,6 +226,38 @@ function seek(x) {
   wave()
 }
 function inspect(id) {
+  if (id.startsWith('sram')) {
+    pause()
+    const i = Number(id.slice(-1)),
+      g = data.geo,
+      [[x, y], [u, v]] = g.banks[g.bankIds.indexOf(i)]
+    const size = programWords()[i]
+    const usage =
+      tab === 'die'
+        ? '256 × 32 bits'
+        : size
+          ? size + ' of 256 words used'
+          : 'Unused in this capture'
+    modal(
+      title('Instruction SRAM · Core ' + i, 'Bank ' + i + ' · ' + usage) +
+        '<p>Each core owns a 1 KiB bank for firmware and data. The fill bar shows the program footprint, independent of the current instruction or bus activity.</p>' +
+        '<pre>Word addresses  0x' +
+        hex(i * 256, 3) +
+        ' – 0x' +
+        hex(i * 256 + 255, 3) +
+        '\nX   ' +
+        x.toFixed(2) +
+        ' – ' +
+        u.toFixed(2) +
+        ' µm\nY   ' +
+        y.toFixed(3) +
+        ' – ' +
+        v.toFixed(3) +
+        ' µm</pre>' +
+        '<p>Macro bounds come from the released GDS. Logic blocks and paths are schematic.</p>',
+    )
+    return
+  }
   if (tab === 'die') {
     layer = id.slice(-1)
     pane = 0
@@ -239,7 +285,7 @@ function inspect(id) {
         dp +
         ' is D+ and UIO' +
         (1 - dp) +
-        ' is D− in this run. The testbench holds the idle line at J. Each output enable covers both pins. We check for simultaneous drive on every captured tick.',
+        ' is D− in this run. The firmware defines DP and DM as the first and second LINE pins. The testbench holds the idle line at J. Each output enable covers both pins. We check for simultaneous drive on every captured tick.',
       regs([
         ['Host OE', r[2] & 3],
         ['Chip OE', r[1] & 3],

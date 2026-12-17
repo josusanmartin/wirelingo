@@ -1,11 +1,26 @@
 # Wirelingo Signal Lab
 
 Open [Signal Lab](https://josusanmartin.com/wirelingo/lab/) or use the
-[workbench](https://josusanmartin.com/wirelingo/lab/build.html). The offline
-ZIP includes index.html, build.html, [guide.html](https://josusanmartin.com/wirelingo/lab/guide.html), ten program sources and a Markdown copy of the guide. Keep the three pages together. No install is needed for the browser.
+[workbench](https://josusanmartin.com/wirelingo/lab/build.html). The
+[offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip) includes
+Studio, the ISA manual, Signal Lab, Workbench, ten program sources and the guide.
+Extract the full ZIP and open `index.html` in a current browser. The four
+tools link to one another locally. External references and the 3D die link
+require a connection. To check the extracted files run `sha256sum -c SHA256SUMS`.
 The model checks and capture generator require a repository checkout.
 
 ## A short tour
+
+- Workbench shares Studio’s syntax colors, line numbers and diagnostics.
+  In UART, move the cursor to inspect V0 and the sampled PC at that cycle.
+  The selected line can repeat during delays and stalls. Edit the program
+  and press Ctrl+Enter or Cmd+Enter. Other examples assemble locally.
+  Check their behavior with the model commands shown. The word listing
+  compares addresses with the original assembly, including table data.
+- Switch protocols without moving the camera. The SRAM macros follow
+  the released GDS, left to right 0, 2, 1 at the default orientation.
+  Their bars show the fraction of each 256-word bank occupied by code
+  and data. The bars say nothing about the read rate.
 
 - Select Ethernet, Bad FCS, then Compare the two programs. The RMII input
   delivers two bits every 20 ns. On the matching frame the final field

@@ -15,7 +15,7 @@ const crc32 = (raw) => {
 const wire32 = (v) => hex(v, 8).match(/../g).reverse().join('').toLowerCase()
 function ethSetup(at) {
   const compare = trial === 2
-  $('kicker').textContent = 'ETHERNET   /   50 MHz RTL REPLAY   ·   CORE 0'
+  $('kicker').textContent = '02   /   Ethernet  ·  50 MHz RTL replay  ·  Core 0'
   $('title').textContent = compare
     ? 'Can a corrupt frame trigger a match?'
     : fast
@@ -25,7 +25,7 @@ function ethSetup(at) {
   group('etherRates', ['100 Mb/s · RMII', '10 Mb/s · Manchester'], 'phy', fast ? 0 : 1)
   group('modes', cases, 'case', trial)
   $('extra').innerHTML = link('Compare the two programs', 'ethcmp')
-  $('corner').textContent = 'Logical view · drag to orbit'
+  $('corner').textContent = 'Logic + GDS SRAM · drag to orbit'
   $('legend').innerHTML = [
     ['pads', fast ? 'PHY input' : 'Comparator', 'amber'],
     ['line', fast ? 'Synchronizer' : 'LINE', 'blue'],
@@ -130,7 +130,9 @@ function ethPanel() {
             : trial === 3
               ? '88 B4 differs from the programmed 88 B5. Even with a field of 2,000 the program rejects it.'
               : 'T149 is ten clocks after the last field dibit. HIT rises 167 clocks before the first FCS dibit. ' +
-                (trial === 2 ? 'The later error cannot undo it.' : 'Treat it as a speculative signal.'),
+                (trial === 2
+                  ? 'The later error cannot undo it.'
+                  : 'Treat it as a speculative signal.'),
         ],
         [
           'The FCS arrives now',
@@ -301,7 +303,8 @@ function ethRaw() {
       '</strong></p>'
   }
   function flip(i, k) {
-    raw = raw.slice(0, i) + hex(parseInt(raw.slice(i, i + 2), 16) ^ k).toLowerCase() + raw.slice(i + 2)
+    raw =
+      raw.slice(0, i) + hex(parseInt(raw.slice(i, i + 2), 16) ^ k).toLowerCase() + raw.slice(i + 2)
     refresh()
   }
   $('flipField').onclick = () => flip(30, 4)
@@ -317,6 +320,14 @@ function ethRaw() {
   refresh()
 }
 function ethInspect(id) {
+  if (id === 'core1' || id === 'core2') {
+    modal(
+      title('Core ' + id.slice(-1), 'Unused in this capture') +
+        '<p>Only Core 0 runs the Ethernet firmware. The other two cores and their SRAM banks remain available.</p>' +
+        link('See three cores', 'tri'),
+    )
+    return
+  }
   let r = row()
   let [name, body] = {
     pads: fast

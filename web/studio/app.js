@@ -101,6 +101,7 @@
     return (us * 1000).toFixed(0) + " ns";
   }
 
+  // BEGIN SHARED ESCAPE
   function escapeHtml(s) {
     return String(s)
       .replace(/&/g, "&amp;")
@@ -109,6 +110,7 @@
       .replace(/"/g, "&quot;");
   }
 
+  // END SHARED ESCAPE
   function copyText(text, btn) {
     const done = ok => {
       if (!btn) return;
@@ -182,29 +184,18 @@
 
   // Zero-dependency syntax highlighters (.pasm, .wld, JSON) for transparent-textarea
   // editors and read-only artifact previews (GitHub-Light / Datasheet palette).
+  // BEGIN SHARED PASM
   const PASM_OPS = new Set([
     "pull", "push", "out", "in", "ldi", "mov", "jmp", "call", "ret",
-    "wait", "set", "pin", "nop", "irq", "add", "sub", "and", "or", "xor",
-    "shl", "shr", "rol", "ror", "cmp", "cmpw", "crc", "halt", "flag", "tbl",
-    "ld", "st", "not", "neg", "inc", "dec", "clr", "tst"
+    "wait", "set", "pin", "nop", "add", "sub", "and", "or", "xor",
+    "shl", "shr", "cmp", "cmpw", "halt", "flag"
   ]);
   const PASM_KWS = new Set([
     "side", "block", "noblock", "opt", "pindirs", "pindir", "pins", "pin",
     "null", "isr", "osr", "line", "ticks", "timeout", "rise", "fall", "edge",
     "hi", "lo", "left", "right", "autopull", "autopush", "txne", "rxne",
-    "txf", "rxf", "ifempty", "iffull", "status", "pc", "x", "y"
+    "txf", "rxf", "ifempty", "iffull", "status", "pc", "lr", "crc", "tog", "clr", "hiz", "toggle"
   ]);
-  const WLD_KWS = new Set([
-    "protocol", "loop", "repeat", "if", "else", "reg", "pin", "const",
-    "drive", "shift_out", "shift_in", "pull", "push", "wait", "wait_rise",
-    "wait_fall", "wait_edge", "delay", "for", "side", "avoid", "clk", "clkdiv",
-    "bit", "side_set", "out_pins", "side_pins", "in_pins", "set_pins",
-    "crc_init", "crc_feed", "crc_read", "crc", "opt", "block", "noblock",
-    "left", "right", "autopull", "autopush", "line", "flag", "irq", "halt",
-    "nop", "txne", "rxne", "timeout", "from", "to", "return", "call", "fn"
-  ]);
-  const WLD_UNITS = new Set(["MHz", "kHz", "Hz", "ns", "us", "ms", "s", "cycles", "cycle", "ticks", "tick"]);
-
   function highlightCommentBody(cmtText) {
     return escapeHtml(cmtText).replace(
       /(@(?:assume|deadline|point|budget|origin)\b)/g,
@@ -213,7 +204,7 @@
   }
 
   function highlightPasmCode(code) {
-    const tokRe = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\.[A-Za-z_][A-Za-z0-9_]*)|(\[[0-9A-Za-z_+\-]+\])|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*:)|(!?r[0-3](?:--|\+\+)?\b|!t\b|\b(?:uo|ui|uio)[0-7]\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+    const tokRe = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\.[A-Za-z_][A-Za-z0-9_]*)|(\[(?!r[0-3]\])[^\]\n]+\])|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*:)|(!?r[0-3](?:--|\+\+)?\b|!t\b|\b(?:uo|ui|uio)[0-7]\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
     let out = "";
     let last = 0;
     let m;
@@ -256,6 +247,18 @@
     const tail = line.slice(semi);
     return highlightPasmCode(head) + '<span class="tok-cmt">' + highlightCommentBody(tail) + "</span>";
   }
+
+  // END SHARED PASM
+  const WLD_KWS = new Set([
+    "protocol", "loop", "repeat", "if", "else", "reg", "pin", "const",
+    "drive", "shift_out", "shift_in", "pull", "push", "wait", "wait_rise",
+    "wait_fall", "wait_edge", "delay", "for", "side", "avoid", "clk", "clkdiv",
+    "bit", "side_set", "out_pins", "side_pins", "in_pins", "set_pins",
+    "crc_init", "crc_feed", "crc_read", "crc", "opt", "block", "noblock",
+    "left", "right", "autopull", "autopush", "line", "flag", "irq", "halt",
+    "nop", "txne", "rxne", "timeout", "from", "to", "return", "call", "fn"
+  ]);
+  const WLD_UNITS = new Set(["MHz", "kHz", "Hz", "ns", "us", "ms", "s", "cycles", "cycle", "ticks", "tick"]);
 
   function highlightWldCode(code) {
     const tokRe = /("(?:[^"\\]|\\.)*")|(@[A-Za-z_][A-Za-z0-9_]*)|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:uo|ui|uio|r)[0-7]\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)|(->|==|!=|<=|>=)/g;
@@ -3658,6 +3661,7 @@
   // Event Binding
   // =========================================================================
   function bindEvents() {
+    if (window.location.protocol === "file:" && byId("studio-download")) byId("studio-download").hidden = true;
     if (window.location.protocol === "file:") byId("manual-link").href = "../../docs/isa.md";
     wireTabKeys(document.querySelector(".main-tabs"));
     wireTabKeys(document.querySelector("#recorded-sdf-viewer [role=tablist]"));

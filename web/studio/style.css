@@ -196,6 +196,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   white-space: nowrap;
 }
 
+.nav-link[hidden] { display: none; }
 .nav-link:hover {
   background: var(--chrome-hi);
   border-color: var(--rule-strong);
@@ -2084,3 +2085,12 @@ input:focus, select:focus, textarea:focus {
 .tok-reg{color:var(--wl-amber)}
 .tok-kw{color:var(--wl-mint)}
 @media(max-width:970px){.topbar{height:auto}}
+
+/* Keep the last line and column aligned with classic OS scrollbars. */
+.code-highlight-layer, .code-gutter { padding-bottom: 32px; }
+.code-highlight-layer { padding-right: 36px; }
+.code-editor-shell:focus-within { box-shadow: inset 0 0 0 1px var(--accent-rule); }
+@media (forced-colors: active) {
+  .code-highlight-layer { display: none; }
+  .code-editor { color: CanvasText; -webkit-text-fill-color: CanvasText; }
+}

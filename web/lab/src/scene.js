@@ -1,5 +1,27 @@
-// Orthographic 3D scene. All geometry shares one camera. The logical block placement
-// is deliberately independent of the foundry geometry in layout mode.
+// One orthographic camera and one GDS coordinate transform across every view.
+// Logic tiles and interconnect are functional annotations, not cell placements.
+const dieWidth = 798
+function footprint() {
+  const g = data.geo
+  const scale = dieWidth / g.size[0],
+    height = g.size[1] * scale
+  return {
+    height,
+    banks: g.banks.map(([[a, b], [d, e]], j) => ({
+      id: g.bankIds[j],
+      x: ((a + d) * scale) / 2 - dieWidth / 2,
+      y: height / 2 - ((b + e) * scale) / 2,
+      w: (d - a) * scale,
+      h: (e - b) * scale,
+    })),
+  }
+}
+function programWords() {
+  if (tab === 'die') return []
+  if (tab === 'tri') return [241, 154, 227]
+  if (tab === 'eth') return [run.prog.length, 0, 0]
+  return [data.core[rate].prog.length, data.core[rate].source.length, 0]
+}
 const col = {
   mint: '#63f4cf',
   amber: '#ffb068',
@@ -23,7 +45,12 @@ let ctx,
   yaw0 = -0.29
 const rgba = (c, a) =>
   'rgba(' +
-  [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), a].join() +
+  [
+    parseInt(c.slice(1, 3), 16),
+    parseInt(c.slice(3, 5), 16),
+    parseInt(c.slice(5, 7), 16),
+    a,
+  ].join() +
   ')'
 function size(canvas) {
   const box = canvas.getBoundingClientRect(),
@@ -161,11 +188,13 @@ function scene() {
     st = Math.sin(tilt),
     ct = Math.cos(tilt)
   const physical = tab === 'die',
-    yspan = physical ? 342 : 387,
-    high = physical ? 56 + spread * 167 : 105
+    { height, banks } = footprint(),
+    yspan = height + 12
+  // Keep the same view volume even when the layer separation changes.
+  const high = 148
   const sx = 820 * Math.abs(cy) + yspan * Math.abs(sy),
     syy = (820 * Math.abs(sy) + yspan * Math.abs(cy)) * st + high * ct
-  sc = Math.min((W - 38) / sx, (H - (W < 510 ? 95 : physical ? 76 : 44)) / syy) * cam.zoom
+  sc = Math.min((W - 38) / sx, (H - (W < 510 ? 95 : 55)) / syy) * cam.zoom
   projection = (x, y, z = 0) => [
     W / 2 + sc * (x * cy - y * sy),
     H / 2 + sc * ((x * sy + y * cy) * st - (z - (high / 2 - 30)) * ct) - (W < 510 ? 12 : 0),
@@ -217,45 +246,74 @@ function scene() {
     '#648395',
     9,
   )
+  if (!physical) {
+    plane(textures[0], -399, -height / 2, 3, dieWidth, height, 0.15)
+    plane(textures[1], -399, -height / 2, 4, dieWidth, height, 0.18)
+  }
+  const words = programWords(),
+    colors = [col.mint, col.lilac, col.amber]
+  for (const { x, y, w, h, id } of banks) {
+    const c = physical || words[id] ? colors[id] : col.steel
+    const key = 'sram' + id
+    box(x, y, 5, w, h, 21, '#102331', '#264657', hot === key || picked === key ? '#fff' : c, 2, key)
+    for (let u = 6; u < w - 4; u += 4)
+      line(
+        [
+          [x - w / 2 + u, y - h / 2 + 3, 27],
+          [x - w / 2 + u, y + h / 2 - 3, 27],
+        ],
+        rgba(c, 0.24),
+      )
+    const suffix = physical ? '256 × 32' : words[id] ? words[id] + ' / 256' : 'UNUSED'
+    label(
+      x,
+      y - 2,
+      28,
+      '#effaff',
+      'SRAM ' + id + (sc > 0.62 ? '  ·  ' + suffix : ''),
+      14,
+      650,
+      true,
+    )
+    if (!physical) {
+      const start = x - w / 2 + 7,
+        end = x + w / 2 - 7
+      line(
+        [
+          [start, y + 18, 28],
+          [end, y + 18, 28],
+        ],
+        '#415969',
+        3,
+      )
+      if (words[id])
+        line(
+          [
+            [start, y + 18, 28],
+            [start + ((end - start) * words[id]) / 256, y + 18, 28],
+          ],
+          c,
+          3,
+        )
+    }
+  }
   if (physical) {
-    layout()
+    layout(height)
+    // On the top view the transparent mask covers the whole tile.
+    // Give the SRAM footprints priority over the layer selection.
+    hit.sort((a, b) => Number(a.id.startsWith('sram')) - Number(b.id.startsWith('sram')))
     return
   }
-  let r = row(),
-    isTri = tab === 'tri',
-    rx = !isTri && r[2] & 3,
-    tx = !isTri && r[1] & 3,
-    cache = !isTri && mode != 'descriptor' && r[7] !== 0
-  let { mint, amber, blue, lilac, steel } = col
-  const active0 = !isTri || inWin(run.sd_cmd.active_window_ps),
-    active1 = isTri ? inWin(run.arinc_429.active_window_ps) : !r[13],
-    active2 = isTri && inWin(run.tamagawa.active_window_ps)
+  const r = row(),
+    tri = tab === 'tri',
+    usb = tab === 'usb',
+    { mint, amber, blue, lilac } = col
+  const active = tri
+    ? [run.sd_cmd, run.arinc_429, run.tamagawa].map((t) => inWin(t.active_window_ps))
+    : [true, usb && !r[13], false]
   const flow = (tick % 64) / 64
-  plane(textures[0], -390, -177, 3, 780, 355, 0.15)
-  plane(textures[1], -390, -177, 4, 780, 355, 0.18)
-  // Bond-like edge contacts are diagrammatic in this view.
-  for (let side of [-1, 1]) {
-    for (let x = -375; x < 380; x += 13)
-      line(
-        [
-          [x, side * 181, 4],
-          [x, side * 190, 4],
-        ],
-        '#daae73',
-        Math.max(1.5, sc * 6),
-      )
-    for (let y = -161; y <= 161; y += 14)
-      line(
-        [
-          [389 * side, y, 4],
-          [401 * side, y, 4],
-        ],
-        '#b8986b',
-        Math.max(1.5, sc * 5),
-      )
-  }
   const bodies = []
-  function block(id, x, y, z, w, h, c, name, sub, on, value = '', type = 'logic') {
+  function block(id, x, y, z, w, h, c, name, sub, on, value = '') {
     bodies.push({
       depth: x * sy + y * cy,
       render() {
@@ -298,400 +356,189 @@ function scene() {
             rgba(clr, 0.48),
             0.85,
           )
-        if (type === 'ram') {
-          for (let i = -w / 2 + 10; i < w / 2 - 6; i += 4)
+        for (let j = -1; j <= 1; j += 2)
+          for (let i = -w / 2 + 15; i < w / 2 - 10; i += 6)
             line(
               [
-                [x + i, y - h / 2 + 6, z + 1],
-                [x + i, y + h / 2 - 6, z + 1],
+                [x + i, y + j * (h / 2 - 11), z + 1],
+                [x + i, y + j * (h / 2 - 6), z + 1],
               ],
-              rgba(clr, 0.3),
+              rgba(clr, 0.54),
               1,
             )
-          label(x, y, z + 1, '#e4f4ff', name, 14, 650, true)
-        } else {
-          for (let j = -1; j <= 1; j += 2)
-            for (let i = -w / 2 + 15; i < w / 2 - 10; i += 6)
-              line(
-                [
-                  [x + i, y + j * (h / 2 - 11), z + 1],
-                  [x + i, y + j * (h / 2 - 6), z + 1],
-                ],
-                rgba(clr, 0.54),
-                1,
-              )
-          if (w > 77 && h > 77 && sc > 0.62) label(x, y - 28, z + 2, clr, sub, 12, 500, true)
-          label(
-            x,
-            y + (value ? 0 : 2),
-            z + 1,
-            k ? '#f3fffe' : '#a9bece',
-            name,
-            w < 117 ? 16 : 21,
-            620,
-            true,
-          )
-          if (value && sc > 0.52) label(x, y + 28, z + 1, clr, value, 14, 600, true)
-          lamp(x - w / 2 + 8, y, z, clr, 2.5)
-        }
+        if (w > 77 && h > 77 && sc > 0.62) label(x, y - 28, z + 2, clr, sub, 12, 500, true)
+        label(
+          x,
+          y + (value ? 0 : 2),
+          z + 1,
+          k ? '#f3fffe' : '#a9bece',
+          name,
+          w < 130 ? 15 : 20,
+          620,
+          true,
+        )
+        if (value && sc > 0.52) label(x, y + 28, z + 1, clr, value, 14, 600, true)
+        lamp(x - w / 2 + 8, y, z, clr, 2.5)
       },
     })
   }
-  if (tab === 'eth') {
-    const valid = fast ? r[1] : tick >= 50 && tick < 2945,
-      active = fast ? r[2] : r[1],
-      sending = !fast && r[2]
+  // Every core stays above its private bank, including unused cores.
+  for (const { id: i, x } of banks) {
+    const c = colors[i],
+      on = active[i],
+      key = 'core' + i
+    const role = tri
+      ? ['SD CMD', 'ARINC 429', 'T-FORMAT'][i]
+      : !words[i]
+        ? 'UNUSED'
+        : i === 1
+          ? 'SOURCE'
+          : usb
+            ? 'USB'
+            : fast
+              ? 'RMII'
+              : '10BASE-T'
+    const value = tri
+      ? on
+        ? 'IN WINDOW'
+        : 'OUTSIDE'
+      : !words[i]
+        ? '—'
+        : i === 1
+          ? r[13]
+            ? 'HALTED'
+            : 'PC ' + r[12]
+          : 'PC ' + r[usb ? 6 : 3]
+    // Program use is static. The traces do not measure SRAM port activity.
     tracks(
       [
-        [-393, -40, 6],
-        [-340, -40, 6],
-        [-210, -40, 6],
+        [x, 5, 7],
+        [x, 107, 7],
       ],
-      amber,
-      valid,
-      fast ? 3 : 2,
-      flow,
-    )
-    tracks(
-      [
-        [-211, -40, 8],
-        [-32, -40, 8],
-      ],
-      blue,
-      valid || sending,
-      5,
-      flow,
-    )
-    tracks(
-      [
-        [-31, -40, 8],
-        [130, -40, 8],
-        [315, -40, 8],
-        [389, -40, 8],
-      ],
-      mint,
-      active,
-      5,
-      flow,
-    )
-    tracks(
-      [
-        [-31, -40, 8],
-        [-31, 100, 8],
-      ],
-      mint,
-      true,
-      4,
-      flow,
-    )
-    tracks(
-      [
-        [140, -40, 8],
-        [140, 118, 8],
-        [303, 118, 8],
-      ],
-      lilac,
-      true,
-      4,
-      flow,
-    )
-    block(
-      'pads',
-      -337,
-      -40,
-      38,
-      92,
-      102,
-      amber,
-      fast ? 'RXD' : 'RXP',
-      'INPUT',
-      !!valid,
-      fast ? r[0].toString(2).padStart(2, '0') : String(r[0]),
-    )
-    block(
-      'line',
-      -206,
-      -40,
-      56,
-      129,
-      111,
-      blue,
-      fast ? 'SYNC' : 'LINE',
-      fast ? 'TWO FLOPS' : 'MANCHESTER',
-      !!(valid || sending),
-      fast ? '2 BITS' : sending ? 'TX' : valid ? 'RX' : 'IDLE',
-    )
-    block('core0', -27, -40, 78, 155, 139, mint, 'CORE 0', 'FIRMWARE', true, 'PC ' + r[3])
-    block(
-      'cache',
-      149,
-      -40,
-      54,
-      139,
-      114,
-      lilac,
-      fast ? 'COMPARE' : 'CRC-32',
-      fast ? 'LIMIT 1000' : 'RESIDUE',
-      true,
-      fast ? 'R1 ' + hex(r[4], 4) : hex(r[7], 8),
-    )
-    block(
-      'core0',
-      314,
-      -40,
-      45,
-      112,
-      105,
-      mint,
-      fast ? 'HIT' : 'BUSY',
-      fast ? 'UO3' : 'UO2',
-      !!active,
-      active ? 'HIGH' : 'LOW',
-    )
-    block(
-      'bank',
-      -173,
-      111,
-      38,
-      378,
-      71,
-      mint,
-      'SRAM 0   /   ' + run.prog.length + ' WORDS',
-      '',
-      true,
-      '',
-      'ram',
-    )
-    block(
-      'cache',
-      192,
-      111,
-      40,
-      332,
-      68,
-      lilac,
-      fast
-        ? 'RX FIFO  /  LOG'
-        : sending
-          ? 'TD PAIR   /   ' + r[2].toString(2).padStart(2, '0')
-          : 'TD PAIR   /   IDLE',
-      '',
-      !!(fast ? active : sending),
-    )
-  } else if (!isTri) {
-    tracks(
-      [
-        [-397, -44, 6],
-        [-340, -44, 7],
-        [-300, -38, 7],
-        [-228, -38, 7],
-      ],
-      tx ? mint : amber,
-      rx || tx,
-      2,
-      flow,
-    )
-    tracks(
-      [
-        [-219, -38, 8],
-        [-135, -38, 8],
-        [-99, -38, 8],
-        [-29, -38, 8],
-      ],
-      mint,
-      active0,
-      6,
-      flow,
-    )
-    tracks(
-      [
-        [148, -60, 8],
-        [148, -128, 8],
-        [112, -149, 8],
-        [6, -149, 8],
-        [-29, -118, 8],
-        [-29, -55, 8],
-      ],
-      lilac,
-      true,
-      6,
-      flow,
-    )
-    tracks(
-      [
-        [-218, 34, 9],
-        [-218, 77, 9],
-        [-43, 77, 9],
-        [-43, 22, 9],
-      ],
-      amber,
-      cache,
-      4,
-      flow,
-    )
-    block(
-      'line',
-      -222,
-      -38,
-      61,
-      133,
-      122,
-      blue,
-      'LINE',
-      'NRZI',
-      true,
-      rx ? 'RECEIVE' : tx ? 'TRANSMIT' : 'LISTEN',
-    )
-    block('core0', -35, -38, 85, 155, 134, mint, 'CORE 0', 'USB / FW', true, 'PC ' + r[6])
-    block('core1', 155, -38, 65, 131, 115, lilac, 'CORE 1', 'SOURCE', true, 'V ' + hex(r[4] >>> 24))
-    block('core2', 309, -38, 44, 115, 107, steel, 'CORE 2', 'SPARE', false, 'PARKED')
-    block('pads', -348, -42, 36, 64, 96, amber, 'I/O', '', !!(rx || tx), rx ? 'IN' : tx ? 'OUT' : 'Z')
-    block(
-      'cache',
-      -213,
-      128,
-      43,
-      277,
-      59,
-      amber,
-      mode === 'descriptor'
-        ? 'EP0  /  TABLE'
-        : isTemp(r)
-          ? 'ISR  /  ' + hex(r[18] & 65535, 4)
-          : cache
-            ? 'R1  /  ' + hex(r[7], 4)
-            : 'R1  /  EMPTY',
-      '',
-      true,
-    )
-    block('bank', -15, 128, 41, 99, 60, mint, 'RAM 0', '', active0, '', 'ram')
-    block('core1', 144, 128, 37, 137, 60, lilac, 'RAM 1', '', active1, '', 'ram')
-    block('core2', 302, 128, 32, 120, 60, steel, 'RAM 2', '', false, '', 'ram')
-    tracks(
-      [
-        [-10, 5, 8],
-        [-10, 102, 8],
-      ],
-      mint,
-      true,
-      5,
-      flow,
-    )
-    tracks(
-      [
-        [146, 5, 8],
-        [146, 102, 8],
-      ],
-      lilac,
-      active1,
-      4,
-      flow,
-    )
-    tracks(
-      [
-        [307, 5, 8],
-        [307, 102, 8],
-      ],
-      steel,
+      c,
       false,
-      4,
+      5,
     )
-  } else {
-    const cs = [mint, lilac, amber],
-      active = [active0, active1, active2]
-    cs.forEach((c, i) => {
-      let x = -247 + 247 * i,
-        id = 'core' + i
+    block(key, x, 0, 68, 168, 112, c, 'CORE ' + i, role, on, value)
+    if (tri) {
       tracks(
         [
-          [x, -185, 7],
-          [x, -44, 7],
-          [x, 100, 7],
+          [x, -133, 8],
+          [x, -36, 8],
         ],
         c,
-        active[i],
-        8,
+        on,
+        4,
         flow,
       )
-      block(id, x, -126, 34, 149, 47, c, ['SD CMD', 'RZ PAIR', 'ENCODER'][i], '', active[i])
-      block(
-        id,
-        x,
-        0,
-        78,
-        185,
-        125,
-        c,
-        'CORE ' + i,
-        ['CRC-7', 'PARITY', 'CRC-8'][i],
-        active[i],
-        active[i] ? 'IN WINDOW' : 'IDLE',
+      block(key, x, -121, 45, 162, 53, c, ['CMD ↔', 'RZ PAIR', '8N1 ↔'][i], '', on)
+    }
+  }
+  if (!tri) {
+    const rx = usb ? !!(r[2] & 3) : fast ? !!r[1] : tick >= 50 && tick < 2930
+    const tx = usb ? !!(r[1] & 3) : !fast && !!r[2]
+    const bus = usb
+      ? rx
+        ? 'HOST → IN'
+        : tx
+          ? 'OUT → HOST'
+          : 'BUS IDLE'
+      : fast
+        ? 'RXD ' + r[0].toString(2).padStart(2, '0')
+        : 'RX ' + r[0]
+    const detail = usb
+      ? mode === 'descriptor'
+        ? 'EP0 TABLE'
+        : isTemp(r)
+          ? 'ISR ' + hex(r[18] & 65535, 4)
+          : 'R1 ' + hex(r[7], 4)
+      : fast
+        ? 'R1 ' + hex(r[4], 4)
+        : 'CRC ' + hex(r[7], 8)
+    tracks(
+      [
+        [-310, -165, 7],
+        [-310, -116, 7],
+        [-150, -116, 7],
+        [-150, -7, 7],
+        [-295, -7, 7],
+      ],
+      blue,
+      rx || tx,
+      3,
+      flow,
+    )
+    tracks(
+      [
+        [-296, -36, 7],
+        [-296, -77, 7],
+        [40, -77, 7],
+        [40, -122, 7],
+      ],
+      usb ? amber : lilac,
+      true,
+      3,
+      flow,
+    )
+    if (usb)
+      tracks(
+        [
+          [300, 4, 7],
+          [300, -116, 7],
+          [154, -116, 7],
+          [154, 75, 7],
+          [-300, 75, 7],
+          [-300, 4, 7],
+        ],
+        lilac,
+        active[1],
+        3,
+        flow,
       )
+    block('pads', -301, -121, 45, 164, 53, amber, bus, '', rx || tx)
+    block(
+      'line',
+      -150,
+      0,
+      48,
+      103,
+      103,
+      blue,
+      usb || !fast ? 'LINE' : 'SYNC',
+      usb ? 'NRZI' : fast ? 'TWO FLOPS' : 'MANCHESTER',
+      rx || tx,
+      rx ? 'RX' : tx ? 'TX' : 'IDLE',
+    )
+    block('cache', -75, -121, 45, 216, 53, usb ? amber : lilac, detail, '', true)
+    if (usb) block('core1', 300, -121, 45, 162, 53, lilac, 'V[7:0] ' + hex(r[4] >>> 24), '', true)
+    else {
+      const flag = fast ? r[2] : r[1]
       block(
-        id,
-        x,
-        129,
-        42,
-        170,
-        60,
-        c,
-        ['241 WORDS', '154 WORDS', '227 WORDS'][i],
+        'core0',
+        175,
+        -121,
+        45,
+        202,
+        53,
+        mint,
+        (fast ? 'UO3 HIT ' : 'UO2 BUSY ') + (flag ? '1' : '0'),
         '',
-        active[i],
-        '',
-        'ram',
+        !!flag,
       )
-    })
+    }
   }
   bodies.sort((a, b) => a.depth - b.depth).forEach((v) => v.render())
-  if (
-    tab === 'usb' &&
-    W > 760 &&
-    cam.zoom === 1 &&
-    Math.abs(cam.yaw - yaw0) < 0.14 &&
-    Math.abs(cam.tilt - 0.78) < 0.16
-  ) {
-    callout(
-      -348,
-      -72,
-      38,
-      23,
-      H * 0.29,
-      tx ? mint : amber,
-      rx ? 'HOST → CHIP' : tx ? 'CHIP → HOST' : 'BUS IDLE',
-      packet()?.tag || 'J',
-    )
-    callout(155, 0, 68, W - 120, H * 0.71, lilac, 'VIRTUAL PINS', '0x' + hex(r[4] >>> 24))
-  }
 }
-function layout() {
-  const colors = [col.amber, col.mint, col.lilac],
-    g = data.geo
+function layout(height) {
+  const colors = [col.amber, col.mint, col.lilac]
+  const g = data.geo
   const show = [0, 1, 2].filter((i) => layer === 'all' || i === +layer)
-  for (let j = 0; j < 3; j++) {
-    let [[a, b], [d, e]] = g.banks[j],
-      x = ((a + d) * 399) / g.size[0] - 399,
-      y = 165 - ((b + e) * 165) / g.size[1]
-    box(
-      x,
-      y,
-      4,
-      ((d - a) * 798) / g.size[0],
-      ((e - b) * 330) / g.size[1],
-      6,
-      '#284d52',
-      '#18414a',
-      '#75cdca',
-      2,
-    )
-    label(x, y, 12, '#aaffee', 'SRAM ' + [0, 2, 1][j], 15, 600, true)
-  }
   for (let i of show) {
-    const z = layer === 'all' ? 17 + (i + 1) * spread * 62 : 23 + spread * 66
+    const z = layer === 'all' ? 33 + (49 + i * 25) * spread : 33 + spread * 55
     const c = colors[i]
-    box(0, 0, z, 798, 330, 2, '#101c2b42', '#243547', rgba(c, 0.63), 2, 'mask' + i)
-    plane(textures[i], -399, -165, z + 2, 798, 330, 0.96)
-    label(-340, 139, z + 6, c, 'GDS ' + g.layers[i][0] + '/0', 16, 700, true)
+    box(0, 0, z, dieWidth, height, 2, '#101c2b42', '#243547', rgba(c, 0.63), 2, 'mask' + i)
+    plane(textures[i], -399, -height / 2, z + 2, dieWidth, height, 0.96)
+    label(-272 + i * 273, 82, z + 6, c, 'GDS ' + g.layers[i][0] + '/0', 16, 700, true)
   }
 }
 function locate(x, y) {
@@ -753,29 +600,4 @@ $('minus').onclick = () => {
 $('plus').onclick = () => {
   cam.zoom = Math.min(cam.zoom + 0.15, 2.5)
   scene()
-}
-
-function callout(x, y, z, px, py, c, desc, val) {
-  let [a, b] = projection(x, y, z),
-    left = px < W / 2
-  let edge = left ? px + 86 : px
-  path(
-    [
-      [a, b],
-      [a + (left ? -26 : 26), py + 32],
-      [edge, py + 32],
-    ],
-    null,
-    rgba(c, 0.63),
-    1,
-    false,
-  )
-  lamp(x, y, z, c, 3)
-  ctx.textAlign = 'left'
-  ctx.fillStyle = c
-  ctx.font = '11px monospace'
-  ctx.fillText(desc, px, py)
-  ctx.font = 'bold 16px monospace'
-  ctx.fillStyle = '#f0fafc'
-  ctx.fillText(val, px, py + 23)
 }
