@@ -227,6 +227,8 @@ jobs:
         uses: actions/checkout@v6
         with:
           path: site-src
+      - name: Build the offline Signal Lab, workbench and protocol kit
+        run: python3 site-src/web/lab/build.py gh-pages/lab
       - name: Stage Browser Studio and print PDFs for GitHub Pages
         shell: bash
         run: |

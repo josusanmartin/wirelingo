@@ -3,12 +3,16 @@
 </p>
 
 <p align="center">
+  <a href="https://josusanmartin.com/wirelingo/lab/#fcs"><strong>Signal Lab</strong></a> ·
+  <a href="https://josusanmartin.com/wirelingo/lab/build.html"><strong>Build a protocol</strong></a> ·
   <a href="https://josusanmartin.com/wirelingo/studio/"><strong>Studio</strong></a> ·
   <a href="https://josusanmartin.com/wirelingo/"><strong>3D Die</strong></a> ·
   <a href="docs/info.md">Datasheet</a> ·
   <a href="docs/isa.md">ISA Manual</a> ·
   <a href="https://github.com/josusanmartin/wirelingo/releases/tag/v0.4.0">Release v0.4.0</a>
 </p>
+
+**[Try the 100 Mb/s Ethernet experiment](https://josusanmartin.com/wirelingo/lab/#fcs)** · [USB retry, clock by clock](https://josusanmartin.com/wirelingo/lab/#usb) · [Ten editable examples](https://josusanmartin.com/wirelingo/lab/build.html) · [Guide for coding agents](docs/protocol-guide.md) · [Offline kit](https://josusanmartin.com/wirelingo/lab/Wirelingo.zip)
 
 Wirelingo is a three-core programmable protocol emulator ASIC in 130 nm CMOS, built for the [Jane Street Protocol Emulator ASIC Competition](https://blog.janestreet.com/protocol-emulator-asic-competition/) on Tiny Tapeout ttihp27a. Instead of hard-coding UART, SPI, or I²C blocks in Verilog, three deterministic 32-bit timing cores share one die — each with its own private 256×32 SRAM bank — so a host can capture an unseen signal, compile a verified state machine for it, hot-swap one core while the other two stay on the wire, and disconnect.
 
@@ -19,7 +23,20 @@ Wirelingo is a three-core programmable protocol emulator ASIC in 130 nm CMOS, bu
 - **Machine-checked RTL** — [288 Lean 4 theorems](formal/lean/README.md) across all 9 RTL files, [35 SymbiYosys tasks](formal/README.md), and a formally equivalent [Hardcaml twin](ocaml/rtl/).
 - **50 MHz post-route closure** — +861.6 ps slow setup and +243.8 ps fast hold on stock clock synthesis, 0 DRC/LVS errors, 10/10 Tiny Tapeout precheck ([signoff & limits](docs/physical-limits.md)).
 
-Wirelingo has not been fabricated yet; every result in this repository comes from formal proofs, post-route static timing analysis, or digital gate-level simulation rather than silicon measurements.
+Wirelingo has not been fabricated yet. Results here come from software models, formal proofs, RTL and gate-level simulation, and post-route analysis.
+
+## Signal Lab
+
+**Can a corrupt Ethernet frame trigger a match?** In the [100 Mb/s RMII experiment](https://josusanmartin.com/wirelingo/lab/#fcs), an external PHY model supplies two bits per 50 MHz clock. The last field dibit arrives at T139. Core 0 raises HIT at T149, **200 ns later**. The first checksum bits arrive at T316. Flip one FCS bit and the early match still fires. Switch to the 10 Mb/s Manchester responder and it stays silent on the same damaged frame.
+
+[![Signal Lab showing the 100 Mb/s Ethernet header match, firmware blocks and pin traces](docs/figures/signal-lab.jpg)](https://josusanmartin.com/wirelingo/lab/#fcs)
+
+- [USB at 12 and 1.5 Mb/s](https://josusanmartin.com/wirelingo/lab/#usb) · Drop an ACK, change both inputs and inspect the branch that preserves the original report.
+- [Three cores at once](https://josusanmartin.com/wirelingo/lab/#tri) · Watch SD, ARINC 429 and T-Format transactions overlap, then follow the state after a malformed word.
+- [Physical layout](https://josusanmartin.com/wirelingo/lab/#die) · Separate three routing layers sampled from the released GDS and locate each SRAM bank.
+- [Build your own protocol](https://josusanmartin.com/wirelingo/lab/build.html#uart_tx) · Choose **Shorten the bit**. The four-word UART still assembles. A second core now receives FC instead of A5. Reset to restore the original timing.
+
+The lab replays digital RTL captures. Its editable UART runs the Studio cycle model. [Reproduce the experiments](web/lab/) or give the [implementation guide](docs/protocol-guide.md) to a coding agent. Run `python3 web/lab/check.py all` with pytest from this checkout to exercise the ten examples. These additions live on main. The v0.4.0 release remains pinned.
 
 ## Studio
 

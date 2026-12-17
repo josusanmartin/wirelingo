@@ -22,6 +22,11 @@ jobs:
       - name: Install Python packages
         run: pip install -r test/requirements.txt pytest
 
+      - name: Check ten Signal Lab firmware examples and the offline kit
+        run: |
+          python3 web/lab/check.py all
+          python3 web/lab/build.py "$RUNNER_TEMP/signal-lab"
+          unzip -t "$RUNNER_TEMP/signal-lab/Wirelingo.zip"
       - name: Verify judge source-manifest.json and ZIP replay
         run: |
           python3 - <<'EOF'

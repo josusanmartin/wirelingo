@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wirelingo · Signal Lab</title>
+<style>/*STYLE*/</style>
+<body>
+<header><div class="bar wide">
+<div class="brand"><svg width="36" height="30" viewBox="0 0 36 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M1 5h5l6 20 8-20h4l6 20h4"/><path d="M11 5h3l7 20h2L31 5h4" opacity=".6"/></svg>Wirelingo <span>Signal Lab</span></div>
+<nav id="nav" aria-label="Experiments"><button data-tab="usb">USB device</button><button data-tab="eth">Ethernet</button><button data-tab="tri">Three cores</button><button data-tab="die">Layout</button><a href="build.html">Build a protocol ↗</a></nav>
+<button id="evidence" class="quiet"><i class="dot"></i> Evidence <span>↗</span></button>
+</div></header>
+<main class="wide" id="main" hidden>
+<div class="intro"><div><div class="kicker" id="kicker"></div><h1 id="title"></h1></div><div id="settings"></div></div>
+<div class="tools"><div class="pills" id="modes"></div><div id="extra"></div></div>
+<div class="work">
+<section class="stage" id="stage">
+<canvas id="chip" tabindex="0" aria-label="Interactive orthographic chip model. Drag to orbit. Use the component buttons to inspect individual blocks."></canvas>
+<div id="corner"></div><div class="camera"><button title="Zoom out" aria-label="Zoom out" id="minus">−</button><button title="Zoom in" aria-label="Zoom in" id="plus">+</button><button id="home" title="Reset camera" aria-label="Reset camera">⟲</button></div>
+<div id="legend"></div></section>
+<aside><div class="side-tabs" id="sides"></div><div id="panel"></div></aside>
+</div>
+<section id="scope">
+<div class="transport">
+<div class="controls"><button id="play" title="Play or pause (space)"></button><button id="before" aria-label="Previous tick" title="Previous tick (←)">‹</button><button id="after" aria-label="Next tick" title="Next tick (→)">›</button><button id="speed" title="Playback speed">1×</button></div>
+<div id="stamp" class="mono"></div><div class="pills" id="zooms"></div><button id="jump">Next event →</button></div>
+<div class="timeline"><canvas id="wave" tabindex="0" role="slider" aria-label="Trace cursor" aria-valuemin="0"></canvas></div>
+<div id="readout"></div>
+</section>
+<section id="physical"></section>
+<footer><span>WIRELINGO &nbsp;/&nbsp; v0.4.0 &nbsp;·&nbsp; 8458cc5 &nbsp;·&nbsp; IHP SG13CMOS5L</span><span id="foot"></span></footer>
+</main>
+<div id="loading">Opening the capture…</div>
+<dialog id="modal"><button aria-label="Close" id="close">×</button><div id="detail"></div></dialog>
+<script id="data" type="application/octet-stream">__DATA__</script>
+<script>'use strict';
+const masks=['__L10__','__L30__','__L50__'];
+/*SCRIPT*/
+</script></body></html>
