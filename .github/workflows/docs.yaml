@@ -13,10 +13,10 @@ jobs:
         with:
           submodules: recursive
 
-      # Pinned as in gds.yaml: tt-gds-action at ttihp27a (715292c3) and
+      # Pinned as in gds.yaml: tt-gds-action at ttihp27a (cb8b4224) and
       # tt-support-tools at a329b99e (flow/release_pins.json).
       - name: Build docs
-        uses: TinyTapeout/tt-gds-action/docs@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        uses: TinyTapeout/tt-gds-action/docs@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a
         with:
           pdk: ihp-sg13cmos5l
           tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd

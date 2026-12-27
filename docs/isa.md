@@ -86,7 +86,7 @@ Cores see a 32-entry **logical pin space**:
   logic. It buys a clock of input latency, which a fast synchronous master
   needs: `spi_master_fast` runs SPI at 4 clocks per SCK (12.5 MHz at 50 MHz)
   with two clocks for the device to answer, where the synchronised input
-  needs 8 clocks per SCK (docs/pio-comparison.md). The two clocks must hold
+  needs 8 clocks per SCK (see `test/model/test_spi_fast.py`). The two clocks must hold
   the chip's clock-to-SCK-pad delay, both board flight times, the device's
   SCK-to-MISO delay, the input pad delay and the flop's setup (40 ns at
   50 MHz); none of the pad terms is characterised yet.
@@ -155,12 +155,9 @@ Bank *b* is core *b*'s: its fetch port serves core *b* only. Every core has
 a 10-bit PC; if a core is about to execute outside its own bank, it
 **faults** and halts (`STATUS.fault = 1`).
 
-(Earlier versions let a register, `BANK_OWNER`, give any bank to any core, so
-one core could run a program longer than 256 words. Every bank's 32-bit
-output then had to reach every core and every core's address every bank:
-about 128 wires across the die on its only horizontal routing layer. Fixing
-the mapping removed the routing congestion and about 1 ns from the slowest
-path; docs/physical.md.)
+Fixed ownership keeps the 32-bit instruction data and fetch address local
+to each core and its SRAM. A program cannot borrow instruction space from an
+idle core.
 
 IMEM is loaded by the host and is write-only from the host's side. Fetches
 are registered (SRAM-like): the core presents its next PC every cycle, so
@@ -968,7 +965,7 @@ assumptions in place of measurements:
 
 * **MOSI/IO** change within ±1 ns of the SCK fall (`PROTOEMU_HOST_SKEW_NS`).
   SCK and the data are assumed to have equal flights, so the flight cancels;
-  a mismatch spends input margin (several ns are left, docs/physical.md).
+  a mismatch spends input margin. See `docs/physical-limits.md` for the timing budget.
 * **CS_n** changes at least 1 clk before the next SCK rise and 1 clk after
   the last fall (setup and recovery, hold and removal).
 * **MISO/IO out:** SCK's flight in, the data's flight back
@@ -1042,9 +1039,8 @@ a two-core v0.4 build reads `0x50452204`; v0.3 builds read `0x5045BC03` (e.g.
 revision and core/bank geometry directly from `ID`.
 
 **Configuration registers are write-only** (W: reads return 0); the host
-keeps its own copy of what it wrote. State and status stay readable. Dropping
-the configuration read path took a third of the chip's routing congestion away
-(docs/physical.md).
+keeps its own copy of what it wrote. State and status stay readable. This
+keeps configuration data off the shared readback path.
 
 Core block (offset from `0x0400 + 0x20·c`):
 

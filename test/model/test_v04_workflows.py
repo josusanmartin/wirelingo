@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WF_DIR = ROOT / ".github/workflows"
 PINS = json.loads((ROOT / "flow/release_pins.json").read_text())
 
-ACTION_SHA = "715292c32fb10dbb8efe8e4378e66828e6977c05"
+ACTION_SHA = "cb8b42247b1281559588339aa31dc0229e10a273"
 TOOLS_SHA = "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd"
 PDK_SHA = "e73adb4045731ddec21634146d536380057f6a26"
 
@@ -320,3 +320,50 @@ def test_replay_git_probe_handles_missing_git_binary(monkeypatch, tmp_path):
 
     monkeypatch.setattr(replay.subprocess, "run", raise_enoent)
     assert replay._git_has_revision(tmp_path, replay.SOURCE_REVISION) is False
+
+
+@pytest.mark.parametrize("status,corrupt", [(503, False), (503, True), (200, True), (404, False)])
+def test_pdk_fetch_only_falls_back_on_transient_errors(monkeypatch, tmp_path, status, corrupt):
+    import hashlib
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    monkeypatch.syspath_prepend(str(ROOT / "docs/judge"))
+    import fetch_pdk_models as pdk
+
+    good = b"module cell_model; endmodule\n"
+    manifest = tmp_path / "models.json"
+    manifest.write_text(json.dumps({
+        "pdk_revision": PDK_SHA,
+        "sha256": {"cell.v": hashlib.sha256(good).hexdigest()},
+        "upstream_paths": {"cell.v": "src/cell.v"},
+    }))
+    monkeypatch.setattr(pdk, "MANIFEST", manifest)
+    calls = []
+
+    def retrieve(request, timeout):
+        calls.append(request)
+        if len(calls) == 1:
+            assert request == f"{pdk.UPSTREAM}{PDK_SHA}/src/cell.v"
+            if status != 200:
+                raise HTTPError(request, status, "test", {}, BytesIO())
+        else:
+            assert request.full_url == f"{pdk.CONTENTS}src/cell.v?ref={PDK_SHA}"
+            assert request.get_header("Accept") == "application/vnd.github.raw+json"
+        return BytesIO(good + b"!" if corrupt else good)
+
+    monkeypatch.setattr(pdk, "urlopen", retrieve)
+    out = tmp_path / "pdk"
+    if corrupt:
+        with pytest.raises(ValueError, match="digest mismatch"):
+            pdk.fetch(out)
+    elif status == 404:
+        with pytest.raises(HTTPError) as exc:
+            pdk.fetch(out)
+        assert exc.value.code == 404
+    else:
+        assert pdk.fetch(out) == 1
+        assert (out / "cell.v").read_bytes() == good
+    assert len(calls) == (2 if status == 503 else 1)
+    if corrupt or status == 404:
+        assert not out.exists()

@@ -12,6 +12,7 @@ This document is the single authoritative record of Wirelingo `v0.4` (`0x5045330
 |---|---|
 | Shuttle / PDK | Tiny Tapeout `ttihp27a` · `ihp-sg13cmos5l` (`IHP-Open-PDK` `e73adb4045731ddec21634146d536380057f6a26`) |
 | Hardening tool | `LibreLane 3.1.0rc1` (`tt-gds-action` `715292c3`, `tt-support-tools` `a329b99e`), zero monkey patches |
+| Submission packaging | The current workflows use the `ttihp27a` actions at `cb8b4224`. The custom GDS, precheck, docs and viewer action files are unchanged from `715292c3`. The original hardening toolchain above produced the released layout. |
 | GDS (`gds/tt_um_josusanmartin_protoemu.gds`) | SHA-256 `747a797a…` · normalized (zeroed BGNLIB/BGNSTR timestamps) `572c9d3f…` |
 | LEF (`lef/tt_um_josusanmartin_protoemu.lef`) | SHA-256 `8d579a7a…` |
 | Gate netlist (`gds/tt_um_josusanmartin_protoemu.v`) | SHA-256 `f774452c…` |
@@ -24,11 +25,13 @@ This document is the single authoritative record of Wirelingo `v0.4` (`0x5045330
 
 All signoff numbers use post-route extracted nominal RC (`OpenROAD.RCX` + `OpenSTA`), **propagated** `clk` (`20.0 ns`) and `sck` (`20.0 ns`), `600 ps` input slew on both clocks, **`250 ps` setup and hold uncertainty**, and **5% timing derate** (`src/protoemu.sdc`):
 
-| Corner | `clk` setup slack (`fmax`) | `clk` hold slack | `sck` setup slack | `sck` hold slack | Slew / Cap / Fanout / Antenna vio |
+| Corner | `clk` non-latch setup slack (`fmax`) | `clk` hold slack | `sck` setup slack | `sck` hold slack | Slew / Cap / Fanout / Antenna vio |
 |---|---:|---:|---:|---:|---:|
 | `nom_slow_1p08V_125C` | **`+861.595 ps`** (`52.26 MHz`) | `+910.967 ps` | `+2,754.320 ps` | `+1,152.466 ps` | `0 / 0 / 0 / 0` |
 | `nom_typ_1p20V_25C` | **`+5,857.607 ps`** (`83.60 MHz`) | `+491.002 ps` | `+3,438.423 ps` | `+623.165 ps` | `0 / 0 / 0 / 0` |
 | `nom_fast_1p32V_m40C` | **`+5,865.141 ps`** (`127.75 MHz`) | **`+243.783 ps`** | `+3,866.374 ps` | `+320.128 ps` | `0 / 0 / 0 / 0` |
+
+The [raw LibreLane metrics](../evidence/v04-metrics.json) report `timing__setup__ws = 0` in all three nominal corners. They include the FIFO latch endpoints. A latch that borrows time reports zero setup slack. Its remaining borrowing allowance is given below. The table uses the [per-clock timing summary](../evidence/v04-signoff-summary.json) for non-latch setup. OpenSTA computes `fmax` separately from its minimum-period report for each clock. Use the 50 MHz constraints and interface budgets when designing a system.
 
 - **Worst slow setup path:** `SRAM bank 1 A_DOUT[29] → _52066_/D` (architecturally shared `PIN_OUT[14]`, `UO6` in single-SPI mode, `pe_chip.sv:114,213`), `+861.595 ps` slack (`0` setup violations across all `2,428 + 141` data endpoints).
 - **Worst fast hold path:** `+243.783 ps` (`0` endpoints below `200 ps`).

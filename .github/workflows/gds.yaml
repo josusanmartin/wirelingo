@@ -10,9 +10,9 @@ on:
 # competition FAQ for >6 h builds.
 #
 # Packaging and verification use the official Tiny Tapeout custom_gds, precheck
-# and viewer actions pinned to ttihp27a (715292c3) + tt-support-tools (a329b99e).
+# and viewer actions pinned to ttihp27a (cb8b4224) + tt-support-tools (a329b99e).
 #
-# Note on gl_test: custom_gds/action.yml@715292c3 writes tt_submission/pdk.json
+# Note on gl_test: custom_gds/action.yml@cb8b4224 writes tt_submission/pdk.json
 # with only {"PDK": "ihp-sg13cmos5l"} (omitting PDK_VERSION), whereas stock
 # gl_test/action.yml passes .PDK_VERSION directly to ciel-action@v1 (yielding
 # literal "null"). The gl_test job below therefore downloads the exact
@@ -121,7 +121,7 @@ jobs:
           sha256sum --strict -c evidence/v04-release-layout.sha256
 
       - name: Package and publish tt_submission via official custom_gds action
-        uses: TinyTapeout/tt-gds-action/custom_gds@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        uses: TinyTapeout/tt-gds-action/custom_gds@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a
         with:
           pdk: ihp-sg13cmos5l
           top_module: ${{ steps.top_module.outputs.TOP_MODULE }}
@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+        uses: TinyTapeout/tt-gds-action/precheck@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a
         with:
           tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 
@@ -249,4 +249,4 @@ jobs:
           fi
           touch gh-pages/.nojekyll
           rm -rf site-src
-      - uses: TinyTapeout/tt-gds-action/viewer@715292c32fb10dbb8efe8e4378e66828e6977c05 # ttihp27a
+      - uses: TinyTapeout/tt-gds-action/viewer@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a

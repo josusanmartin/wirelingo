@@ -157,6 +157,46 @@ def test_spi_transfer_all_modes(mode):
     assert not mh.chip.enable & 1                    # core 0 stopped after the transfer
 
 
+def test_bringup_receivers_on_buffer_only_bytearray(monkeypatch):
+    """MicroPython 1.22.1 requires a buffer operand even for extend([])."""
+    class BufferOnly(bytearray):
+        def extend(self, source):
+            memoryview(source)
+            return super().extend(source)
+
+    monkeypatch.setattr(bringup, "bytearray", BufferOnly, raising=False)
+    mh = ModelHost(ncores=3, nbanks=3)
+    wire = Wire(mh)
+    pe = protoemu.ProtoEmu(FakeTT(mh))
+    assert pe.read_id() == 0x50453304
+    assert bringup.uart_loopback(pe, b"\x00\xff") == b"\x00\xff"
+    pair = (b"\x91", b"\xb2")
+    assert bringup.three_cores(pe, *pair) == pair
+    peer, device = spi_device(0, [(b"\xb1", b"\x96")])
+    wire.devices.append(device)
+    assert bringup.spi_transfer(pe, b"\xb1", timeout_ms=LONG) == b"\x96"
+    assert len(peer.frames) == 1
+
+
+@pytest.mark.parametrize("mode", [0, 2])
+def test_spi_transfer_waits_for_last_clock_edge(mode):
+    """CPHA 0 queues the byte before the trailing edge. A slow target
+    clock lets even the bit-banged host try to release CS too early."""
+    mh = ModelHost(ncores=3, nbanks=3)
+    wire = Wire(mh)
+    pe = protoemu.ProtoEmu(FakeTT(mh))
+    assert pe.read_id() == 0x50453304
+    tx, reply = b"\xb1", b"\x96"
+    peer, device = spi_device(mode, [(tx, reply)])
+    wire.devices.append(device)
+    div = 8192
+    assert bringup.spi_transfer(pe, tx, mode=mode, div=div, timeout_ms=LONG) == reply
+    assert len(peer.frames) == 1 and len(peer.edges) == 16
+    assert peer.edges[-1][0] - peer.edges[-2][0] == 2 * div
+    assert peer.frames[0]["end"] > peer.edges[-1][0]
+    assert not mh.chip.enable & 1
+
+
 def test_spi_transfer_divider_and_rejects():
     mh, wire, pe = board()
     msgs = messages([3])

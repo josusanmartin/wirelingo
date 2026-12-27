@@ -4,7 +4,7 @@ exceptions per corner, utilization, the SRAM timing view each STA corner
 loaded, and the netlist/GDS hashes. Ends with a verdict on what Tiny Tapeout
 signs off: no DRC/LVS/antenna errors, setup met at the typical corner, hold
 met at every corner, and each corner timed with its own SRAM view. The slow
-corner's setup slack is reported, not required (docs/physical.md).
+corner's setup slack is reported, not required (docs/physical-limits.md).
 
     python3 flow/signoff.py <run dir, e.g. runs/wokwi>     # exit 1 if it fails
 """
@@ -54,7 +54,7 @@ def main(run):
     for c in CORNERS:
         g = lambda k: m.get(f"{k}__corner:{c}")
         # setup WS is over every endpoint, latches included: a FIFO latch that borrows
-        # time reads 0 (flow/sta_nonlatch.py measures the worst non-latch endpoint)
+        # time reads 0. See docs/physical-limits.md for the non-latch comparison.
         print(f"{c:28s} setup WS {g('timing__setup__ws')} (all endpoints, latches included), "
               f"hold WS {g('timing__hold__ws')}, "
               f"setup/hold violators {g('timing__setup_vio__count')}/{g('timing__hold_vio__count')}, "

@@ -27,8 +27,8 @@ setup (`52.26 MHz`) and **`+243.8 ps`** worst fast hold (`0` misses). Nothing
 has been fabricated. Full-speed USB requires an exact 48 MHz clock; line-unit
 10BASE-T uses 40 or 50 MHz, so with the line unit USB and 10BASE-T still use
 different clocks. Firmware-only programs (`eth10_48_*`) run 10BASE-T at 48 MHz
-beside full-speed USB in simulation. See [architecture.md](architecture.md),
-[physical-limits.md](physical-limits.md), and [verification.md](verification.md).
+beside full-speed USB in simulation. See [architecture.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/architecture.md),
+[physical-limits.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/physical-limits.md), and [verification.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/verification.md).
 
 Programs live in on-chip SRAM: each core has its own bank of 256 instructions.
 In the pin table, P*n* is logical pin *n*, the number firmware uses: P0-P7
@@ -65,14 +65,14 @@ I2S, Wiegand, DShot600 (also bidirectional), DALI, Modbus RTU, MIDI, a
 quadrature encoder counter, HDMI-CEC, ISO 7816-3 T=0, SMBus with PEC, RC-5
 infrared, a 10BASE-T transmitter that appends the FCS and a receiver that checks
 it in the engine (`eth10_tx_fcs`, `eth10_rx_fcs`), and the autonomous USB device
-with an interrupt IN endpoint (`usb_enum_ep1`). See [verification.md](verification.md)
+with an interrupt IN endpoint (`usb_enum_ep1`). See [verification.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/verification.md)
 for exact verification scope across model, 3-core RTL, SymbiYosys/Lean 4 formal
 proofs, extracted OpenSTA, and 3-corner digital SDF. The FPGA profile in
 `fpga/kv260/` has been updated to `v0.4` RTL/host scripts and is pending
 physical board re-measurement; historical `v0.2`/`v0.3` FPGA bench runs are not
 claimed as `v0.4` hardware results. None of the design has run on silicon yet.
 Timing is checked by extracted OpenSTA (`50.0 MHz` across all three PVT corners)
-and 3-corner digital SDF simulation ([physical-limits.md](physical-limits.md)).
+and 3-corner digital SDF simulation ([physical-limits.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/physical-limits.md)).
 
 The full specification is in `docs/isa.md` in the repository.
 
@@ -126,22 +126,27 @@ on the cycle model only (`test/model/test_board_three_cores.py`).
 
 SPI master and UART receive helpers use core 0 and the `uio` pins (the driver
 writes all of `ui_in`): SCK `uio[2]`, MOSI `uio[3]`, MISO `uio[4]`, CS `uio[5]`
-(add a pull-up: CS floats until the first SPI call), UART RX `uio[6]`.
+(add a pull-up because CS floats until the first SPI call), UART RX `uio[6]`.
+
+The SPI examples below send test patterns. Use a test peer configured for
+the selected mode and payloads. For the UART example, have a source send
+16 bytes after the receiver is armed.
 
 ```
 rx = bringup.spi_transfer(pe, b"\x9f\0\0\0", mode=3)  # modes 0-3, CS held low by the host
 bringup.spi_packed_setup(pe, mode=0)                   # firmware CS: exact 8N-bit frames
-rx = bringup.spi_packed_transfer(pe, [b"\x06", b"\x02\0\x10" + data])  # queued, 1-8192 B each
+rx = bringup.spi_packed_transfer(pe, [b"\xa5", b"\x5a\x3c\xc3"])  # two frames
 bringup.spi_preloaded_setup(pe)                        # mode 0, 1-32 B preloaded, halts after
 rx = bringup.spi_preloaded_transfer(pe, bytes(range(32)))
 data, framing_error = bringup.uart_capture(pe, 16)     # 8N1: 1-32 B, or a multiple of 4 above
 ```
 
-SCK is 1 MHz by default (`div=12`: 4 ticks of 12 clocks per bit). The
-packed/preloaded framing and the capture's framing-error rule are those of
-`docs/spi-packed-host.md` and `docs/uart-capture-host.md`. These helpers pass
-model tests (`test/model/test_micropython_spi_uart.py`); none has run on a
-demo board yet.
+At 48 MHz the default divider of 12 gives a 1 MHz SCK. Packed SPI keeps
+CS low for exactly eight clocks per byte of each message (1–8,192 bytes).
+Preloaded SPI sends one frame of 1–32 bytes and halts. UART capture retains
+the byte when a stop bit is low and sets a sticky framing error. See
+`tools/micropython/bringup.py` and `test/model/test_micropython_spi_uart.py`.
+These helpers have passed model tests. Demo-board testing is pending.
 
 `protoemu_fw.py` holds assembled programs (UART, UART capture, SPI in modes 0-3,
 packed and preloaded SPI, I2C, WS2812, USB, 10BASE-T TX)
@@ -152,7 +157,7 @@ interrupt endpoint, from `protoemu_fw3.py`), and the UART-to-USB pairs for
 `uio[6]`, reports read by a PC; wiring below). Assemble your own with `tools/pe/asm.py`.
 Clock per demo: 48 MHz for UART/I2C/SPI/USB, 40 MHz for 10BASE-T
 (`bringup.setup(40_000_000)`, then `pe.eth10_send(core, frame)`).
-The optional PIO/DMA transport (`tools/micropython/quad_spi.py`, see [physical-limits.md](physical-limits.md)) keeps the same driver
+The optional PIO/DMA transport (`tools/micropython/quad_spi.py`, see [physical-limits.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/physical-limits.md)) keeps the same driver
 interface. It requires explicit state-machine/GPIO ownership and a compatible
 PIO GPIO window; its board throughput and sampling margin are unmeasured.
 
@@ -188,7 +193,7 @@ demo board.
 * The default demo-board driver (`tools/micropython/protoemu.py`) bit-bangs
   the port from MicroPython and is far slower than any of these figures (an
   estimate: it has not been measured). The optional PIO/DMA transport
-  (`quad_spi.py`, see [physical-limits.md](physical-limits.md)) defaults to SCK at an eighth of
+  (`quad_spi.py`, see [physical-limits.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/physical-limits.md)) defaults to SCK at an eighth of
   the project clock (6 MHz at 48 MHz, 24 Mbit/s on the wire), because the
   board's pad and mux delays are unmeasured; it takes up to half the project
   clock on request (`sck_hz=`: at most 96 Mbit/s on the wire at 48 MHz). It
@@ -233,7 +238,7 @@ derived from the specifications, not yet validated on silicon):
   tested good pair on `v0.4` SDF: `≤ 10,061 ps` pulse width, `61/51/31 ps`
   slow/typ/fast PRBS9 skew) into an RJ45 jack with 1:1 magnetics. Avoid routing
   glitch-sensitive `pe_line` TX onto combinational `uo[6:0]` pins
-  ([physical-limits.md](physical-limits.md)). 802.3 asks for 2.2–2.8 V peak
+  ([physical-limits.md](https://github.com/josusanmartin/wirelingo/blob/main/docs/physical-limits.md)). 802.3 asks for 2.2–2.8 V peak
   differential into 100 Ω; the proposed 15–20 Ω series resistors per leg are an
   unmeasured starting point. No electrical compliance result is established.
 * **10BASE-T RX:** the digital test drives a binary comparator output on `ui[0]`

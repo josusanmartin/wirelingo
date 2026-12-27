@@ -4,21 +4,38 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 
 UPSTREAM = "https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/"
+CONTENTS = "https://api.github.com/repos/IHP-GmbH/IHP-Open-PDK/contents/"
 MANIFEST = Path(__file__).with_name("pdk-models.json")
+
+
+def _download(revision, source):
+    try:
+        with urlopen(f"{UPSTREAM}{revision}/{source}", timeout=30) as response:
+            return response.read()
+    except HTTPError as error:
+        if error.code not in (500, 502, 503, 504):
+            raise
+        error.close()
+
+    # A raw CDN error can affect a single file. Request the identical Git
+    # object via the Contents API and use the same digest check for both paths.
+    request = Request(f"{CONTENTS}{source}?ref={revision}",
+                      headers={"Accept": "application/vnd.github.raw+json"})
+    with urlopen(request, timeout=30) as response:
+        return response.read()
 
 
 def fetch(output):
     manifest = json.loads(MANIFEST.read_text())
-    upstream = UPSTREAM + manifest["pdk_revision"] + "/"
     models = {}
     for path, expected in manifest["sha256"].items():
         source = manifest["upstream_paths"].get(path, path)
-        with urlopen(upstream + source, timeout=30) as response:
-            contents = response.read()
+        contents = _download(manifest["pdk_revision"], source)
         if hashlib.sha256(contents).hexdigest() != expected:
             raise ValueError(f"upstream PDK model digest mismatch for {path}")
         models[path] = contents

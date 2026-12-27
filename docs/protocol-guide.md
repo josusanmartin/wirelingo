@@ -3,8 +3,10 @@
 Use this file as a field guide or give it to a coding agent with a checkout of
 https://github.com/josusanmartin/wirelingo. No service, special agent plugin,
 board or network connection is required once the checkout and Python test
-dependencies are available. The examples target v0.4.0, commit
-`8458cc535c8a49440900c176a89f03ba683f8f88`. The lab and guide live on main.
+dependencies are available. The v0.4.1 release includes this guide, Signal Lab
+and all ten examples. They use the v0.4 instruction set. The reference RTL
+and firmware are unchanged from v0.4.0, commit
+`8458cc535c8a49440900c176a89f03ba683f8f88`.
 
 ## First experiment in five minutes
 

@@ -105,7 +105,7 @@ function evidence() {
   const u = tab === 'usb',
     key = rate + '-' + mode
   modal(
-    title('Wirelingo v0.4.0 · 8458cc5', 'Where the evidence comes from') +
+    title('Reference RTL · v0.4.0 · 8458cc5', 'Where the evidence comes from') +
       '<p>Signal Lab replays recorded digital simulations. Changing a scenario selects a separate run. Play advances a slowed clock. Each tick remains available with the arrow keys. SRAM locations follow the GDS. The bars show program size. Core positions and moving lights illustrate logical roles and connections. They do not measure memory activity.</p>' +
       '<h3>USB · eight simulations</h3><p>Icarus 13 and cocotb drive the three-core top with SRAM at 20.834 ns per clock. Firmware runs on the RTL. The test host configures address 7 before capture, then uses compressed poll intervals. SPI stays deselected. The viewer samples falling edges, including the PC for the next rising edge. A PC sample alone does not prove retirement.</p>' +
       '<p>The packer decodes pin levels, checks re-encoding, compares the host log, verifies CRCs and checks bus ownership. The one intentional CRC5 fault is marked. This experiment covers digital behavior only. Electrical compliance, operating-system interoperability and silicon timing require separate evidence.</p>' +

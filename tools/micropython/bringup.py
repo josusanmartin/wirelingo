@@ -100,6 +100,13 @@ def load(pe, prog, start=True):
         pe.start(1 << prog["core"])
 
 
+def _append_low_bytes(dst, words):
+    # MicroPython 1.22.1 bytearray.extend requires a buffer. Append in
+    # place so even a nonempty poll needs no temporary list of bytes.
+    for word in words:
+        dst.append(word & 0xFF)
+
+
 def uart_loopback(pe, msg=b"Hello, protoemu!", timeout=2000):
     """Core 0 sends to core 1 over virtual pin 24; drain RX while feeding TX.
     The transport must service RX within its eight-byte buffering window.
@@ -114,7 +121,7 @@ def uart_loopback(pe, msg=b"Hello, protoemu!", timeout=2000):
     got, sent = bytearray(), 0
     try:
         for _ in range(timeout):
-            got.extend([w & 0xFF for w in pe.pop_all(1)])   # a list: MicroPython before 1.26 rejects a generator here
+            _append_low_bytes(got, pe.pop_all(1))
             if len(got) >= len(msg):
                 break
             rx = pe.status(1)
@@ -156,8 +163,8 @@ def three_cores(pe, uart=b"three cores", spi=b"\x9f\x00\xa5\x5a", timeout=4000):
     got, back, sent, clocked = bytearray(), bytearray(), 0, 0
     try:
         for _ in range(timeout):
-            got.extend([w & 0xFF for w in pe.pop_all(1)])
-            back.extend([w & 0xFF for w in pe.pop_all(2)])
+            _append_low_bytes(got, pe.pop_all(1))
+            _append_low_bytes(back, pe.pop_all(2))
             if len(got) >= len(uart) and len(back) >= len(spi):
                 break
             st = [pe.status(c) for c in range(3)]
@@ -373,8 +380,8 @@ def _halted(pe):
 
 
 def _spi_pins(pe, mode, cs):
-    """CS (uio5) and SCK = CPOL through PIN_OUT. Called only while the core
-    holds SCK idle, so the write never makes an SCK edge."""
+    """Drive CS (uio5) and idle SCK for setup, selection or abort.
+    Recovery after a failed transfer can truncate an unfinished frame."""
     m = (1 << SPI_SCK) | (1 << SPI_CS)
     pe.write(A_POUT, (pe.read(A_POUT) & ~m) | (cs << SPI_CS) | ((mode >> 1) << SPI_SCK))
 
@@ -417,6 +424,11 @@ def spi_transfer(pe, tx, mode=0, div=SPI_DIV, timeout_ms=2000):
     with SCK idle when TX runs dry and in the sample phase when RX is full,
     so the device must tolerate pauses. Loads spi_master_modes on core 0
     each call. SCK: 4 ticks of `div` clocks per bit, 2 more per byte.
+
+    Host writes replace all of PIN_OUT and PIN_OE. Use this helper while
+    other cores leave those registers stable. For concurrent pin traffic,
+    call spi_packed_setup before starting the other outputs, then use
+    spi_packed_transfer on disjoint pins. The resident program drives CS.
     """
     tx = _payload(tx, 1 << 30, "SPI transfer")
     mode = _mode(mode)
@@ -430,21 +442,27 @@ def spi_transfer(pe, tx, mode=0, div=SPI_DIV, timeout_ms=2000):
         st = pe.status(0)
         if st & (ST_HALTED | ST_FAULT):
             raise RuntimeError("SPI core halted or faulted (STATUS %08x)" % st)
-        rx.extend([w & 0xFF for w in _pop(pe, 0, (st >> 4) & 15)])
+        _append_low_bytes(rx, _pop(pe, 0, (st >> 4) & 15))
         room = min(pe.depth - (st & 15), len(tx) - sent)
         if room > 0:
             pe.write(pe.core_reg(0, C_FIFO), [b << 24 for b in tx[sent:sent + room]], fixed=True)
             sent += room
-        return len(rx) >= len(tx)
+        if len(rx) < len(tx):
+            return False
+        # In CPHA 0 the final IN queues RX one tick before JMP restores
+        # SCK. At a large divider the host can beat JMP. Keep CS low and
+        # use the existing timeout until the core has made that last edge.
+        pins = pe.read(A_POUT)
+        if ((pins >> SPI_SCK) & 1) != (mode >> 1):
+            return False
+        pe.write(A_POUT, pins | (1 << SPI_CS))
+        return True
     try:
         _wait(pe, step, timeout_ms, "SPI transfer")
         ok = True
     finally:
-        if ok:
-            _spi_pins(pe, mode, 1)      # every byte is complete: SCK is idle
-            pe.stop(1)
-        else:
-            pe.stop(1)
+        pe.stop(1)
+        if not ok:
             pe.clear_fifos(1)
             _spi_pins(pe, mode, 1)
     return bytes(rx)

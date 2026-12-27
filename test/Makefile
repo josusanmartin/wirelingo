@@ -5,7 +5,7 @@
 #   make TB=chip              # lockstep RTL-vs-model tests on pe_chip (tb_chip.v)
 #   make TB=chip IMEM=flop    # same, flop IMEM with 16-word banks (faster)
 #   make GATES=yes            # gate-level top-level tests
-#   make GATES=yes SDF=<file> # ... with SDF timing (prepared by flow/gl_sdf_test.sh)
+#   make GATES=yes SDF=<file> # ... with SDF timing (see ../docs/demos.md for the replay commands)
 
 # defaults
 SIM ?= icarus
